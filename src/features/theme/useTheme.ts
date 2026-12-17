@@ -17,11 +17,12 @@ export function useTheme() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const changeTheme = (next: Theme) => {
     localStorage.setItem(storageKey, next);
     setTheme(next);
   };
 
-  return { theme, toggleTheme };
+  const toggleTheme = () => changeTheme(theme === "dark" ? "light" : "dark");
+
+  return { theme, setTheme: changeTheme, toggleTheme };
 }

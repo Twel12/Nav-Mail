@@ -6,6 +6,8 @@ mod config;
 mod error;
 mod gmail;
 mod imap;
+#[cfg(target_os = "macos")]
+mod menu;
 mod model;
 mod notifications;
 mod session;
@@ -35,6 +37,8 @@ pub fn run() {
             fs::create_dir_all(&config_dir)?;
             app.manage(SettingsStore::open(config_dir.join("settings.json")));
             tray::create(app)?;
+            #[cfg(target_os = "macos")]
+            menu::create(app)?;
             background::stay_awake();
             match session::restore(&app.state::<AppState>()) {
                 Ok(true) => background::start(app.handle()),
@@ -55,6 +59,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_session,
+            commands::get_settings,
+            commands::set_settings,
             commands::sign_in,
             commands::sign_out,
             commands::list_labels,

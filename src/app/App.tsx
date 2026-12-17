@@ -10,6 +10,7 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
+import { Settings } from "@/features/settings/Settings";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
@@ -17,6 +18,7 @@ import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import type { SavedDraft, Thread, View } from "@/types/mail";
 
+import { useAppMenu } from "./useAppMenu";
 import { useLayout } from "./useLayout";
 
 interface Undo {
@@ -29,11 +31,12 @@ import "./App.css";
 
 export function App() {
   const mailbox = useMailbox();
-  const { theme, toggleTheme } = useTheme();
-  const [layout, toggleLayout] = useLayout();
+  const { theme, setTheme, toggleTheme } = useTheme();
+  const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
   const [composing, setComposing] = useState<{ saved?: SavedDraft } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -87,9 +90,14 @@ export function App() {
 
   const compose = () => setComposing({});
   const search = () => setPaletteOpen(true);
+  const openSettings = () => setSettingsOpen(true);
+  const shortcutsEnabled = !composing && !paletteOpen && !settingsOpen;
+
+  useAppMenu({ settings: openSettings, compose, sync: mailbox.sync, search });
 
   const hotkeys: Hotkeys = {
     "mod+k": () => setPaletteOpen((open) => !open),
+    "mod+,": openSettings,
     j: () => nav.step(1),
     k: () => nav.step(-1),
     ArrowDown: () => nav.step(1),
@@ -110,7 +118,7 @@ export function App() {
       if (action.hotkey) hotkeys[action.hotkey] = () => runAction(targets, action);
     }
   }
-  useHotkeys(hotkeys, !composing && !paletteOpen);
+  useHotkeys(hotkeys, shortcutsEnabled);
 
   return (
     <div className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}>
@@ -122,6 +130,7 @@ export function App() {
         onCompose={compose}
         onSearch={search}
         onToggleTheme={toggleTheme}
+        onOpenSettings={openSettings}
         onClose={() => setSidebarOpen(false)}
       />
       <main className="app__main">
@@ -149,7 +158,7 @@ export function App() {
             onClose={nav.close}
             onStep={nav.step}
             onAction={runAction}
-            hotkeysEnabled={!composing && !paletteOpen}
+            hotkeysEnabled={shortcutsEnabled}
             theme={theme}
           />
         )}
@@ -166,11 +175,21 @@ export function App() {
         />
       )}
       {composing && <Composer saved={composing.saved} onClose={() => setComposing(null)} />}
+      {settingsOpen && (
+        <Settings
+          theme={theme}
+          layout={layout}
+          onTheme={setTheme}
+          onLayout={setLayout}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {paletteOpen && (
         <CommandPalette
           onClose={() => setPaletteOpen(false)}
           onCompose={compose}
           onToggleTheme={toggleTheme}
+          onOpenSettings={openSettings}
           onSelectView={selectView}
           onSelectPerson={(person) => selectView(personView(person))}
           onOpenThread={openFromPalette}

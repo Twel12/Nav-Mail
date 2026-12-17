@@ -39,10 +39,10 @@ impl SettingsStore {
         *self.current.lock().expect("settings lock poisoned")
     }
 
-    pub fn set_close_to_tray(&self, close_to_tray: bool) -> Result<()> {
+    pub fn set(&self, settings: Settings) -> Result<()> {
         let mut current = self.current.lock().expect("settings lock poisoned");
-        current.close_to_tray = close_to_tray;
-        fs::write(&self.path, serde_json::to_vec_pretty(&*current)?)?;
+        fs::write(&self.path, serde_json::to_vec_pretty(&settings)?)?;
+        *current = settings;
         Ok(())
     }
 }
@@ -71,7 +71,9 @@ mod tests {
     fn remembers_changes_across_launches() {
         let path = temp_path("saved");
         SettingsStore::open(path.clone())
-            .set_close_to_tray(false)
+            .set(Settings {
+                close_to_tray: false,
+            })
             .unwrap();
         assert!(!SettingsStore::open(path).get().close_to_tray);
     }

@@ -11,6 +11,7 @@ use crate::{
         ThreadChange,
     },
     session,
+    settings::{Settings, SettingsStore},
     state::AppState,
     sync,
 };
@@ -20,6 +21,16 @@ type AppStateRef<'a> = State<'a, AppState>;
 #[tauri::command]
 pub fn get_session(state: AppStateRef) -> Result<Session> {
     session::current(&state)
+}
+
+#[tauri::command]
+pub fn get_settings(settings: State<SettingsStore>) -> Settings {
+    settings.get()
+}
+
+#[tauri::command]
+pub fn set_settings(store: State<SettingsStore>, settings: Settings) -> Result<()> {
+    store.set(settings)
 }
 
 #[tauri::command]

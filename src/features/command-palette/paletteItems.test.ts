@@ -6,6 +6,7 @@ import { paletteItems } from "./paletteItems";
 const handlers = {
   onCompose: vi.fn(),
   onToggleTheme: vi.fn(),
+  onOpenSettings: vi.fn(),
   onSync: vi.fn(),
   onSelectView: vi.fn(),
   onSelectPerson: vi.fn(),

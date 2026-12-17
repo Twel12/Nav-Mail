@@ -15,6 +15,6 @@ export function useLayout() {
     localStorage.setItem(storageKey, layout);
   }, [layout]);
 
-  const toggle = () => setLayout((current) => (current === "split" ? "full" : "split"));
-  return [layout, toggle] as const;
+  const toggleLayout = () => setLayout((current) => (current === "split" ? "full" : "split"));
+  return { layout, setLayout, toggleLayout };
 }

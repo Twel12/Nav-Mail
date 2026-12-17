@@ -1,28 +1,15 @@
 use tauri::{
-    App, AppHandle, Manager, Wry,
+    App, AppHandle, Manager,
     image::Image,
-    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
-use crate::{error::Result, settings::SettingsStore};
-
 pub fn create(app: &App) -> tauri::Result<()> {
-    let close_to_tray = app.state::<SettingsStore>().get().close_to_tray;
-    let keep_running = CheckMenuItem::with_id(
-        app,
-        "keep-running",
-        "Keep running when closed",
-        true,
-        close_to_tray,
-        None::<&str>,
-    )?;
     let menu = Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, "open", "Open Mail", true, None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &keep_running,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, "quit", "Quit Mail", true, None::<&str>)?,
         ],
@@ -33,13 +20,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
         .tooltip("Mail")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
-        .on_menu_event(move |app, event| match event.id().as_ref() {
+        .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_window(app),
-            "keep-running" => {
-                if let Err(error) = save_keep_running(app, &keep_running) {
-                    eprintln!("could not save the setting: {error}");
-                }
-            }
             "quit" => app.exit(0),
             _ => {}
         })
@@ -68,11 +50,6 @@ pub fn show_window(app: &AppHandle) {
     if let Err(error) = shown {
         eprintln!("could not show the window: {error}");
     }
-}
-
-fn save_keep_running(app: &AppHandle, item: &CheckMenuItem<Wry>) -> Result<()> {
-    app.state::<SettingsStore>()
-        .set_close_to_tray(item.is_checked()?)
 }
 
 #[cfg(target_os = "macos")]

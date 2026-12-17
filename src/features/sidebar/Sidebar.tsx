@@ -1,4 +1,4 @@
-import { Moon, Search, SquarePen, Sun } from "lucide-react";
+import { Moon, Search, Settings, SquarePen, Sun } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
@@ -22,6 +22,7 @@ interface Props {
   onCompose: () => void;
   onSearch: () => void;
   onToggleTheme: () => void;
+  onOpenSettings: () => void;
   onClose: () => void;
 }
 
@@ -83,6 +84,11 @@ export function Sidebar(props: Props) {
             icon={theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             name={theme === "dark" ? "Light mode" : "Dark mode"}
             onClick={props.onToggleTheme}
+          />
+          <SidebarItem
+            icon={<Settings size={16} />}
+            name="Settings"
+            onClick={props.onOpenSettings}
           />
         </div>
         <SidebarResizer width={width} onResize={setWidth} />
