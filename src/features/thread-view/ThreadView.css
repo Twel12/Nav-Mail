@@ -187,3 +187,43 @@
     display: none;
   }
 }
+
+.message__body--loading {
+  color: var(--text-3);
+}
+
+.email-frame {
+  margin: 0 0 24px 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.email-frame iframe {
+  display: block;
+  width: 100%;
+  min-height: 80px;
+  border: 0;
+  background: #fff;
+}
+
+.email-frame__notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.email-frame__notice span {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .email-frame {
+    margin-left: 0;
+  }
+}

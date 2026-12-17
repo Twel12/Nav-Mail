@@ -1,0 +1,45 @@
+import { ImageOff } from "lucide-react";
+import { useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { emailDocument, hasRemoteContent, isExternalLink } from "@/lib/emailHtml";
+import { openExternal } from "@/lib/openExternal";
+
+export function EmailFrame({ html }: { html: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [allowRemote, setAllowRemote] = useState(false);
+  const [height, setHeight] = useState(0);
+  const blocked = !allowRemote && hasRemoteContent(html);
+
+  const handleLoad = () => {
+    const doc = frame.current!.contentDocument!;
+    const resize = () => setHeight(doc.documentElement.scrollHeight);
+    resize();
+    new ResizeObserver(resize).observe(doc.body);
+    doc.addEventListener("click", (event) => {
+      const link = (event.target as Element).closest("a[href]") as HTMLAnchorElement | null;
+      if (!link) return;
+      event.preventDefault();
+      if (isExternalLink(link.href)) openExternal(link.href);
+    });
+  };
+
+  return (
+    <div className="email-frame">
+      {blocked && (
+        <div className="email-frame__notice">
+          <ImageOff size={14} />
+          <span>Remote images are hidden to protect your privacy.</span>
+          <Button onClick={() => setAllowRemote(true)}>Show images</Button>
+        </div>
+      )}
+      <iframe
+        ref={frame}
+        title="Email content"
+        sandbox="allow-same-origin"
+        srcDoc={emailDocument(html, allowRemote)}
+        style={{ height }}
+        onLoad={handleLoad}
+      />
+    </div>
+  );
+}

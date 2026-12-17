@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/Avatar";
 import { formatFullDate } from "@/lib/format";
 import type { Message } from "@/types/mail";
+import { MessageBody } from "./MessageBody";
 
 interface Props {
   message: Message;
@@ -23,7 +24,7 @@ export function MessageItem({ message, expanded, onToggle }: Props) {
         </span>
         <span className="message__date">{formatFullDate(message.date)}</span>
       </button>
-      {expanded && <div className="message__body">{message.body?.text ?? message.snippet}</div>}
+      {expanded && <MessageBody message={message} />}
     </div>
   );
 }
