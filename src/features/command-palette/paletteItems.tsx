@@ -1,7 +1,7 @@
 import { LogOut, Moon, RefreshCw, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
-import { lastMessage } from "@/features/mailbox/selectors";
+import { lastMessage, matchesPerson } from "@/features/mailbox/selectors";
 import type { Person, Thread, View } from "@/types/mail";
 
 export interface PaletteItem {
@@ -31,10 +31,6 @@ function matchesThread(thread: Thread, query: string) {
       (m) => m.from.name.toLowerCase().includes(query) || m.snippet.toLowerCase().includes(query),
     )
   );
-}
-
-function matchesPerson(person: Person, query: string) {
-  return person.name.toLowerCase().includes(query) || person.email.toLowerCase().startsWith(query);
 }
 
 export function paletteItems(

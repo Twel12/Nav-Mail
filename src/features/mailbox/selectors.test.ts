@@ -11,6 +11,7 @@ import {
   latestDraft,
   neighbor,
   rangeIds,
+  recipientSuggestions,
   senders,
   threadsInView,
   unreadCount,
@@ -168,5 +169,22 @@ describe("drafts", () => {
   it("leaves drafts out of the senders", () => {
     expect(senders(makeThread({ messages: [sent, draft] }), account.email)).toBe("Maya Chen");
     expect(senders(makeThread({ messages: [draft] }), account.email)).toBe("");
+  });
+});
+
+describe("recipientSuggestions", () => {
+  const people = [maya, leo, { name: "Ana Souza", email: "ana@studio.com" }];
+
+  it("matches the start of a name, a word in it, or the email", () => {
+    expect(recipientSuggestions(people, "chen")).toEqual([maya]);
+    expect(recipientSuggestions(people, "maya c")).toEqual([maya]);
+    expect(recipientSuggestions(people, "leo@")).toEqual([leo]);
+    expect(recipientSuggestions(people, "hen")).toEqual([]);
+    expect(recipientSuggestions(people, "studio")).toEqual([]);
+  });
+
+  it("only looks at the address being typed and skips ones already added", () => {
+    expect(recipientSuggestions(people, "Maya Chen <maya@example.com>, a")).toEqual([people[2]]);
+    expect(recipientSuggestions(people, "maya@example.com, ")).toEqual([]);
   });
 });

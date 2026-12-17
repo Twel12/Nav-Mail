@@ -1,3 +1,4 @@
+import { parseAddresses, typedAddress } from "@/lib/addresses";
 import { dateGroup } from "@/lib/format";
 import type { Label, Person, Thread, View } from "@/types/mail";
 
@@ -53,6 +54,24 @@ export function contacts(threads: Thread[], accountEmail: string): Person[] {
     }
   }
   return [...seen.values()].sort((a, b) => b.count - a.count).map((entry) => entry.person);
+}
+
+export function matchesPerson(person: Person, query: string) {
+  const name = person.name.toLowerCase();
+  return (
+    name.startsWith(query) ||
+    name.split(/\s+/).some((word) => word.startsWith(query)) ||
+    person.email.toLowerCase().startsWith(query)
+  );
+}
+
+export function recipientSuggestions(people: Person[], value: string) {
+  const query = typedAddress(value).toLowerCase();
+  if (!query) return [];
+  const chosen = new Set(parseAddresses(value).map((person) => person.email.toLowerCase()));
+  return people
+    .filter((person) => !chosen.has(person.email.toLowerCase()) && matchesPerson(person, query))
+    .slice(0, 5);
 }
 
 export function threadsInView(threads: Thread[], view: View) {

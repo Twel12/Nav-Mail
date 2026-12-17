@@ -1,5 +1,8 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { contacts } from "@/features/mailbox/selectors";
+import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Recipients } from "@/types/mail";
+import { RecipientInput } from "./RecipientInput";
 import "./RecipientFields.css";
 
 type Field = keyof Recipients;
@@ -17,6 +20,8 @@ export function RecipientFields({ value, onChange, autoFocus = false }: Props) {
     (["to", "cc", "bcc"] as const).filter((field) => field === "to" || value[field] !== ""),
   );
   const [focused, setFocused] = useState<Field | null>(autoFocus ? "to" : null);
+  const { threads, account } = useMailbox();
+  const people = useMemo(() => contacts(threads, account.email), [threads, account.email]);
   const id = useId();
   const hidden = (["cc", "bcc"] as const).filter((field) => !shown.includes(field));
 
@@ -30,12 +35,12 @@ export function RecipientFields({ value, onChange, autoFocus = false }: Props) {
       {shown.map((field) => (
         <div key={field} className="recipients__field">
           <label htmlFor={`${id}-${field}`}>{labels[field]}</label>
-          <input
+          <RecipientInput
             id={`${id}-${field}`}
-            autoFocus={focused === field}
             value={value[field]}
-            onChange={(e) => onChange({ ...value, [field]: e.target.value })}
-            placeholder="Name or email"
+            people={people}
+            autoFocus={focused === field}
+            onChange={(next) => onChange({ ...value, [field]: next })}
           />
           {field === "to" &&
             hidden.map((other) => (

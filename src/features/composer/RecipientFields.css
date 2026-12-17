@@ -4,19 +4,72 @@
   gap: 12px;
   height: 36px;
   border-bottom: 1px solid var(--border);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .recipients__field label {
   min-width: 28px;
 }
 
-.recipients__field input {
+.recipients__input {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.recipients__field input {
+  width: 100%;
+  color: var(--text);
   border: 0;
   outline: none;
   background: none;
+}
+
+.recipients__suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 20;
+  width: min(380px, calc(100% + 16px));
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--bg-popover);
+  box-shadow: var(--shadow);
+  animation: fade-in 80ms ease-out;
+}
+
+.recipients__suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: default;
+}
+
+.recipients__suggestion.is-active {
+  background: var(--hover);
+}
+
+.recipients__name,
+.recipients__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipients__name {
+  flex-shrink: 0;
+  max-width: 60%;
+}
+
+.recipients__email {
+  font-size: 13px;
+  color: var(--text-3);
 }
 
 .recipients__field input::placeholder {

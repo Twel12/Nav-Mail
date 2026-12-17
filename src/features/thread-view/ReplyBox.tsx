@@ -96,7 +96,13 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
           title="Edit recipients"
           onClick={() => setEditing(true)}
         >
-          <span>{recipientSummary(fields)}</span>
+          <span className="reply-box__summary">
+            {recipientSummary(fields).map(([field, names]) => (
+              <span key={field} className="reply-box__line">
+                <span className="reply-box__label">{field}</span> {names}
+              </span>
+            ))}
+          </span>
           <Pencil size={13} />
         </button>
       )}

@@ -176,10 +176,20 @@
   text-align: left;
 }
 
-.reply-box__recipients span {
+.reply-box__summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
+}
+
+.reply-box__line + .reply-box__line::before {
+  content: " · ";
+  color: var(--text-3);
+}
+
+.reply-box__label {
+  color: var(--text-2);
 }
 
 .reply-box__recipients svg {
@@ -188,7 +198,7 @@
 }
 
 .reply-box__recipients:hover {
-  color: var(--text-2);
+  color: var(--text);
 }
 
 .reply-box__recipients:hover svg {

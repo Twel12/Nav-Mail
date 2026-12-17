@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { maya } from "@/test/fixtures";
 import {
+  completeAddress,
   formatAddress,
   formatAddresses,
   hasRecipients,
   parseAddresses,
   recipientSummary,
   sameAddress,
+  trimRecipients,
+  typedAddress,
 } from "./addresses";
 
 describe("formatAddress", () => {
@@ -65,6 +69,40 @@ describe("recipientSummary", () => {
         cc: '"Okafor, Leo" <leo@x.dev>, ana@x.dev',
         bcc: "",
       }),
-    ).toBe("To Maya Chen · Cc Okafor, Leo, ana@x.dev");
+    ).toEqual([
+      ["To", "Maya Chen"],
+      ["Cc", "Okafor, Leo, ana@x.dev"],
+    ]);
+  });
+});
+
+describe("trimRecipients", () => {
+  it("drops stray commas left by picking a suggestion", () => {
+    expect(trimRecipients({ to: " maya@example.com, ", cc: ",", bcc: "" })).toEqual({
+      to: "maya@example.com",
+      cc: "",
+      bcc: "",
+    });
+  });
+});
+
+describe("typedAddress", () => {
+  it("reads what is being typed after the last comma", () => {
+    expect(typedAddress("maya@example.com, le")).toBe("le");
+    expect(typedAddress("ma")).toBe("ma");
+    expect(typedAddress("maya@example.com, ")).toBe("");
+  });
+
+  it("ignores commas inside quoted names", () => {
+    expect(typedAddress('"Chen, Maya" <maya@example.com>')).toBe('"Chen, Maya" <maya@example.com>');
+  });
+});
+
+describe("completeAddress", () => {
+  it("replaces what is being typed with the full address", () => {
+    expect(completeAddress("ma", maya)).toBe("Maya Chen <maya@example.com>, ");
+    expect(completeAddress("leo@example.com, ma", maya)).toBe(
+      "leo@example.com, Maya Chen <maya@example.com>, ",
+    );
   });
 });

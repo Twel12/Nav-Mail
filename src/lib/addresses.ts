@@ -35,7 +35,27 @@ export function hasRecipients({ to, cc, bcc }: Recipients) {
 }
 
 export function trimRecipients({ to, cc, bcc }: Recipients): Recipients {
-  return { to: to.trim(), cc: cc.trim(), bcc: bcc.trim() };
+  const trim = (field: string) => field.replace(/^[\s,]+|[\s,]+$/g, "");
+  return { to: trim(to), cc: trim(cc), bcc: trim(bcc) };
+}
+
+function lastSeparator(value: string) {
+  let quoted = false;
+  let last = -1;
+  for (let i = 0; i < value.length; i++) {
+    if (value[i] === '"' && value[i - 1] !== "\\") quoted = !quoted;
+    else if (value[i] === "," && !quoted) last = i;
+  }
+  return last;
+}
+
+export function typedAddress(value: string) {
+  return value.slice(lastSeparator(value) + 1).trim();
+}
+
+export function completeAddress(value: string, person: Person) {
+  const head = value.slice(0, lastSeparator(value) + 1);
+  return `${head}${head ? " " : ""}${formatAddress(person)}, `;
 }
 
 export function displayNames(people: Person[]) {
@@ -51,6 +71,5 @@ export function recipientSummary(recipients: Recipients) {
     ] as const
   )
     .filter(([, value]) => value.trim() !== "")
-    .map(([label, value]) => `${label} ${displayNames(parseAddresses(value))}`)
-    .join(" · ");
+    .map(([label, value]) => [label, displayNames(parseAddresses(value))] as const);
 }
