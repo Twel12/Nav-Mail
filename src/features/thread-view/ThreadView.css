@@ -194,7 +194,7 @@
   margin-top: 8px;
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 760px) {
   .thread-view {
     border-left: 0;
   }
@@ -206,9 +206,7 @@
   .thread-view__toolbar .thread-view__back {
     display: inline-flex;
   }
-}
 
-@media (max-width: 760px) {
   .thread-view__toolbar {
     padding-top: env(safe-area-inset-top);
     height: calc(52px + env(safe-area-inset-top));

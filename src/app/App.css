@@ -9,13 +9,13 @@
   min-width: 0;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 761px) {
   .app.has-thread .thread-list {
-    flex: 0 0 min(440px, 38%);
+    flex: 0 0 clamp(260px, 38%, 440px);
   }
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 760px) {
   .app.has-thread .thread-list {
     display: none;
   }

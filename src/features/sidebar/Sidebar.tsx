@@ -1,4 +1,5 @@
 import { Moon, Search, SquarePen, Sun } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
@@ -8,7 +9,9 @@ import { viewSections } from "@/features/mailbox/views";
 import type { Theme } from "@/features/theme/useTheme";
 import type { View } from "@/types/mail";
 import { SidebarItem } from "./SidebarItem";
+import { SidebarResizer } from "./SidebarResizer";
 import { SyncStatusItem } from "./SyncStatusItem";
+import { useSidebarWidth } from "./useSidebarWidth";
 import "./Sidebar.css";
 
 interface Props {
@@ -26,11 +29,15 @@ export function Sidebar(props: Props) {
   const { activeView, open, theme, onSelectView } = props;
   const mailbox = useMailbox();
   const { account, threads } = mailbox;
+  const [width, setWidth] = useSidebarWidth();
 
   return (
     <>
       {open && <div className="sidebar-scrim" onClick={props.onClose} />}
-      <aside className={cx("sidebar", open && "is-open")}>
+      <aside
+        className={cx("sidebar", open && "is-open")}
+        style={{ "--sidebar-width": `${width}px` } as CSSProperties}
+      >
         <div className="sidebar__header" data-tauri-drag-region>
           <div className="sidebar__account" data-tauri-drag-region>
             <Avatar person={account} size={22} />
@@ -78,6 +85,7 @@ export function Sidebar(props: Props) {
             onClick={props.onToggleTheme}
           />
         </div>
+        <SidebarResizer width={width} onResize={setWidth} />
       </aside>
     </>
   );
