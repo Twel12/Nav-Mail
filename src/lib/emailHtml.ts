@@ -25,6 +25,22 @@ const darkStyle = `
   a { color: #529cca; }
 `;
 
+const invertedStyle = `
+  html { color-scheme: dark; background: #1a1a1a; }
+  body { filter: invert(1) hue-rotate(180deg) contrast(0.8); }
+  img, video, picture, [background], [style*="background-image"], [style*="url("] {
+    filter: contrast(1.25) hue-rotate(180deg) invert(1);
+  }
+`;
+
+export type Look = "light" | "dark" | "inverted";
+
+const lookStyles: Record<Look, string> = {
+  light: baseStyle,
+  dark: baseStyle + darkStyle,
+  inverted: baseStyle + invertedStyle,
+};
+
 const ownColorsPattern = /<style\b|<[^>]*\b(?:bgcolor|color|background(?:-color)?)\s*[:=]/i;
 
 export function hasOwnColors(html: string) {
@@ -38,10 +54,9 @@ export function hasRemoteContent(html: string) {
   return remotePattern.test(html);
 }
 
-export function emailDocument(html: string, allowRemote: boolean, dark = false) {
+export function emailDocument(html: string, allowRemote: boolean, look: Look = "light") {
   const policy = allowRemote ? remotePolicy : blockedPolicy;
-  const style = dark ? baseStyle + darkStyle : baseStyle;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><base target="_blank"><style>${style}</style></head><body>${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><base target="_blank"><style>${lookStyles[look]}</style></head><body>${html}</body></html>`;
 }
 
 export function isExternalLink(href: string) {

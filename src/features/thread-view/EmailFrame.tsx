@@ -2,7 +2,13 @@ import { ImageOff } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import type { Theme } from "@/features/theme/useTheme";
-import { emailDocument, hasOwnColors, hasRemoteContent, isExternalLink } from "@/lib/emailHtml";
+import {
+  emailDocument,
+  hasOwnColors,
+  hasRemoteContent,
+  isExternalLink,
+  type Look,
+} from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
 
 export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
@@ -10,7 +16,7 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const [allowRemote, setAllowRemote] = useState(false);
   const [height, setHeight] = useState(0);
   const blocked = !allowRemote && hasRemoteContent(html);
-  const dark = theme === "dark" && !hasOwnColors(html);
+  const look: Look = theme === "light" ? "light" : hasOwnColors(html) ? "inverted" : "dark";
 
   const handleLoad = () => {
     const doc = frame.current!.contentDocument!;
@@ -51,12 +57,16 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
           <Button onClick={() => setAllowRemote(true)}>Show images</Button>
         </div>
       )}
-      <div className={dark ? "email-frame__page email-frame__page--dark" : "email-frame__page"}>
+      <div
+        className={
+          look === "light" ? "email-frame__page" : "email-frame__page email-frame__page--dark"
+        }
+      >
         <iframe
           ref={frame}
           title="Email content"
           sandbox="allow-same-origin allow-scripts"
-          srcDoc={emailDocument(html, allowRemote, dark)}
+          srcDoc={emailDocument(html, allowRemote, look)}
           style={{ height }}
           onLoad={handleLoad}
         />

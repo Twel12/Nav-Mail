@@ -48,8 +48,14 @@ describe("hasOwnColors", () => {
 
 describe("emailDocument", () => {
   it("follows the dark theme only when asked", () => {
-    expect(emailDocument("<p>Hi</p>", false, true)).toContain("color-scheme: dark");
+    expect(emailDocument("<p>Hi</p>", false, "dark")).toContain("color-scheme: dark");
     expect(emailDocument("<p>Hi</p>", false)).not.toContain("color-scheme: dark");
+  });
+
+  it("inverts mail with its own colours and turns images back", () => {
+    const doc = emailDocument("<p>Hi</p>", false, "inverted");
+    expect(doc).toContain("body { filter: invert(1) hue-rotate(180deg) contrast(0.8); }");
+    expect(doc).toContain("filter: contrast(1.25) hue-rotate(180deg) invert(1);");
   });
 
   it("blocks remote loads by default", () => {

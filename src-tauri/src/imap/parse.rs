@@ -46,18 +46,29 @@ pub fn read(raw: &[u8], fallback_id: &str, received: i64, with_body: bool) -> Op
             .collect::<Vec<_>>()
             .join(" ")
     });
-    let body = with_body.then(|| Body {
-        text: plain_text(&parsed).map(Cow::into_owned),
-        html: parsed
+    let body = with_body.then(|| {
+        let html = parsed
             .html_body()
             .find(|part| part.is_content_type("text", "html"))
             .and_then(|part| part.text())
-            .map(Cow::into_owned),
-        attachments: parsed
-            .attachments()
-            .enumerate()
-            .map(|(index, part)| attachment(index, &part))
-            .collect(),
+            .map(Cow::into_owned);
+        let (html, embedded) = match html {
+            Some(html) => {
+                let (html, embedded) = embed_inline_images(&parsed, html);
+                (Some(html), embedded)
+            }
+            None => (None, Vec::new()),
+        };
+        Body {
+            text: plain_text(&parsed).map(Cow::into_owned),
+            html,
+            attachments: parsed
+                .attachments()
+                .enumerate()
+                .filter(|(index, _)| !embedded.contains(index))
+                .map(|(index, part)| attachment(index, &part))
+                .collect(),
+        }
     });
     let snippet = if with_body {
         parsed
@@ -140,6 +151,27 @@ pub fn attachment_bytes(raw: &[u8], id: &str) -> Option<Vec<u8>> {
     let parsed = MessageParser::new().parse(raw)?;
     let part = parsed.attachments().nth(index)?;
     Some(part.decoded().into_owned())
+}
+
+fn embed_inline_images(parsed: &mail_parser::Message, mut html: String) -> (String, Vec<usize>) {
+    let mut embedded = Vec::new();
+    for (index, part) in parsed.attachments().enumerate() {
+        let Some(id) = part.content_id() else {
+            continue;
+        };
+        let reference = format!("cid:{id}");
+        if !html.contains(&reference) {
+            continue;
+        }
+        let data = format!(
+            "data:{};base64,{}",
+            mime_type(&part),
+            STANDARD.encode(part.decoded())
+        );
+        html = html.replace(&reference, &data);
+        embedded.push(index);
+    }
+    (html, embedded)
 }
 
 fn plain_text<'m>(parsed: &'m mail_parser::Message<'m>) -> Option<Cow<'m, str>> {
@@ -258,6 +290,48 @@ SGVsbG8=\r\n\
         let incoming = read(raw, "INBOX/7/12", 0, true).unwrap();
         assert_eq!(incoming.message.id, key("INBOX/7/12"));
         assert_eq!(incoming.message.rfc_message_id, None);
+    }
+
+    #[test]
+    fn shows_inline_images_inside_the_message() {
+        let raw = b"From: a@example.com\r\n\
+Message-ID: <logo@example.com>\r\n\
+Content-Type: multipart/related; boundary=\"r\"\r\n\
+\r\n\
+--r\r\n\
+Content-Type: text/html; charset=utf-8\r\n\
+\r\n\
+<img src=\"cid:logo@example.com\"><p>Hi</p>\r\n\
+--r\r\n\
+Content-Type: image/png; name=\"logo.png\"\r\n\
+Content-ID: <logo@example.com>\r\n\
+Content-Disposition: inline; filename=\"logo.png\"\r\n\
+Content-Transfer-Encoding: base64\r\n\
+\r\n\
+SGVsbG8=\r\n\
+--r\r\n\
+Content-Type: application/pdf; name=\"plan.pdf\"\r\n\
+Content-Disposition: attachment; filename=\"plan.pdf\"\r\n\
+Content-Transfer-Encoding: base64\r\n\
+\r\n\
+SGVsbG8=\r\n\
+--r--\r\n";
+        let body = read(raw, "fallback", 0, true)
+            .unwrap()
+            .message
+            .body
+            .unwrap();
+        assert!(
+            body.html
+                .unwrap()
+                .contains("<img src=\"data:image/png;base64,SGVsbG8=\">")
+        );
+        assert_eq!(body.attachments.len(), 1);
+        assert_eq!(body.attachments[0].filename, "plan.pdf");
+        assert_eq!(
+            attachment_bytes(raw, &body.attachments[0].id).unwrap(),
+            b"Hello"
+        );
     }
 
     #[test]
