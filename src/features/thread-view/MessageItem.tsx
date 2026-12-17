@@ -1,7 +1,7 @@
 import { Avatar } from "@/components/Avatar";
-import { formatAddresses } from "@/lib/addresses";
+import { displayNames, formatAddresses } from "@/lib/addresses";
 import { formatFullDate } from "@/lib/format";
-import type { Message, Person } from "@/types/mail";
+import type { Message } from "@/types/mail";
 import { MessageBody } from "./MessageBody";
 
 interface Props {
@@ -10,15 +10,11 @@ interface Props {
   onToggle: () => void;
 }
 
-function names(people: Person[]) {
-  return people.map((person) => person.name || person.email).join(", ");
-}
-
 function recipientLine({ to, cc, bcc }: Message) {
   return [
-    `to ${names(to)}`,
-    cc.length > 0 && `cc ${names(cc)}`,
-    bcc.length > 0 && `bcc ${names(bcc)}`,
+    `to ${displayNames(to)}`,
+    cc.length > 0 && `cc ${displayNames(cc)}`,
+    bcc.length > 0 && `bcc ${displayNames(bcc)}`,
   ]
     .filter(Boolean)
     .join(" · ");

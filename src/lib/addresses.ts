@@ -37,3 +37,20 @@ export function hasRecipients({ to, cc, bcc }: Recipients) {
 export function trimRecipients({ to, cc, bcc }: Recipients): Recipients {
   return { to: to.trim(), cc: cc.trim(), bcc: bcc.trim() };
 }
+
+export function displayNames(people: Person[]) {
+  return people.map((person) => person.name || person.email).join(", ");
+}
+
+export function recipientSummary(recipients: Recipients) {
+  return (
+    [
+      ["To", recipients.to],
+      ["Cc", recipients.cc],
+      ["Bcc", recipients.bcc],
+    ] as const
+  )
+    .filter(([, value]) => value.trim() !== "")
+    .map(([label, value]) => `${label} ${displayNames(parseAddresses(value))}`)
+    .join(" · ");
+}

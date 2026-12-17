@@ -4,6 +4,7 @@ import {
   formatAddresses,
   hasRecipients,
   parseAddresses,
+  recipientSummary,
   sameAddress,
 } from "./addresses";
 
@@ -53,5 +54,17 @@ describe("hasRecipients", () => {
   it("accepts a message with only Cc or Bcc", () => {
     expect(hasRecipients({ to: " ", cc: "", bcc: "" })).toBe(false);
     expect(hasRecipients({ to: "", cc: "", bcc: "boss@x.dev" })).toBe(true);
+  });
+});
+
+describe("recipientSummary", () => {
+  it("lists names for each filled field", () => {
+    expect(
+      recipientSummary({
+        to: "Maya Chen <maya@x.dev>",
+        cc: '"Okafor, Leo" <leo@x.dev>, ana@x.dev',
+        bcc: "",
+      }),
+    ).toBe("To Maya Chen · Cc Okafor, Leo, ana@x.dev");
   });
 });

@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { RecipientFields } from "@/features/composer/RecipientFields";
@@ -12,7 +13,7 @@ import {
 import { lastMessage } from "@/features/mailbox/selectors";
 import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
-import { hasRecipients, trimRecipients } from "@/lib/addresses";
+import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
 import type { Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
@@ -25,6 +26,7 @@ interface Props {
 export function ReplyBox({ thread, mode, onClose }: Props) {
   const { account, send } = useMailbox();
   const [fields, setFields] = useState(() => replyFields(thread, account, mode));
+  const [editing, setEditing] = useState(() => mode === "forward" || !hasRecipients(fields));
   const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
   const forwarding = mode === "forward" ? lastMessage(thread) : null;
   const note = blocksToText(blocks);
@@ -49,11 +51,23 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
       <div className="reply-box__mode">
         <Icon size={14} /> {label}
       </div>
-      <RecipientFields
-        value={fields}
-        onChange={(recipients) => setFields({ ...fields, ...recipients })}
-        autoFocus={forwarding !== null}
-      />
+      {editing ? (
+        <RecipientFields
+          value={fields}
+          onChange={(recipients) => setFields({ ...fields, ...recipients })}
+          autoFocus
+        />
+      ) : (
+        <button
+          type="button"
+          className="reply-box__recipients"
+          title="Edit recipients"
+          onClick={() => setEditing(true)}
+        >
+          <span>{recipientSummary(fields)}</span>
+          <Pencil size={13} />
+        </button>
+      )}
       <BlockEditor
         blocks={blocks}
         onChange={setBlocks}
@@ -62,7 +76,7 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
             ? "Add a note, or press '/' for commands…"
             : "Write a reply, or press '/' for commands…"
         }
-        autoFocus={forwarding === null}
+        autoFocus={!editing}
       />
       {forwarding && (
         <pre className="reply-box__forwarded">{forwardedText(forwarding, thread.subject)}</pre>

@@ -134,6 +134,38 @@
   color: var(--text-2);
 }
 
+.reply-box__recipients {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--text-3);
+  text-align: left;
+}
+
+.reply-box__recipients span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-box__recipients svg {
+  flex-shrink: 0;
+  opacity: 0;
+}
+
+.reply-box__recipients:hover {
+  color: var(--text-2);
+}
+
+.reply-box__recipients:hover svg {
+  opacity: 1;
+}
+
 .reply-box .recipients {
   margin-bottom: 10px;
 }
