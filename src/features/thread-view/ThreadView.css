@@ -34,7 +34,7 @@
 .thread-view__page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 24px 40px 120px;
+  padding: 24px 32px 120px;
 }
 
 .thread-view__subject {
@@ -205,10 +205,13 @@
 }
 
 .email-frame {
-  margin: 0 0 24px 40px;
+  margin: 0 0 24px;
+}
+
+:root[data-theme="dark"] .email-frame__page {
+  padding: 12px;
   border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--border);
+  background: #fff;
 }
 
 .email-frame iframe {
@@ -223,19 +226,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 12px;
   padding: 6px 8px 6px 12px;
+  border-radius: 8px;
   font-size: 13px;
   color: var(--text-2);
   background: var(--bg-sidebar);
-  border-bottom: 1px solid var(--border);
 }
 
 .email-frame__notice span {
   flex: 1;
-}
-
-@media (max-width: 760px) {
-  .email-frame {
-    margin-left: 0;
-  }
 }

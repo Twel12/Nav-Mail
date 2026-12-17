@@ -8,7 +8,7 @@ const baseStyle = `
   body {
     transform-origin: 0 0;
     margin: 0;
-    padding: 20px;
+    padding: 0;
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     color: #222;
     background: #fff;

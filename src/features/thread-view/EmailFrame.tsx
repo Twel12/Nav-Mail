@@ -37,14 +37,16 @@ export function EmailFrame({ html }: { html: string }) {
           <Button onClick={() => setAllowRemote(true)}>Show images</Button>
         </div>
       )}
-      <iframe
-        ref={frame}
-        title="Email content"
-        sandbox="allow-same-origin"
-        srcDoc={emailDocument(html, allowRemote)}
-        style={{ height }}
-        onLoad={handleLoad}
-      />
+      <div className="email-frame__page">
+        <iframe
+          ref={frame}
+          title="Email content"
+          sandbox="allow-same-origin"
+          srcDoc={emailDocument(html, allowRemote)}
+          style={{ height }}
+          onLoad={handleLoad}
+        />
+      </div>
     </div>
   );
 }
