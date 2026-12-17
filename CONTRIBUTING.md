@@ -17,7 +17,9 @@ npm run format:check
 npm test
 ```
 
-If you touched `src-tauri/`, also run `cargo fmt --check` and `cargo clippy -- -D warnings` there.
+If you touched `src-tauri/`, also run `cargo test`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` there.
+
+Never commit `.env` or real OAuth credentials.
 
 ## Guidelines
 

@@ -4,7 +4,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 
 ![Mail inbox with a thread open](docs/screenshot.png)
 
-> **Status:** early. The interface runs on demo data. Gmail support is next, then IMAP/SMTP.
+> **Status:** early. Gmail works on desktop. IMAP/SMTP and mobile builds are next.
 
 ## Features
 
@@ -13,6 +13,8 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Threads open beside the list, with collapsed history and inline replies
 - Block-based composer: `/` commands plus markdown shortcuts (`-`, `1.`, `[]`, `#`, `>`, ` ``` `)
 - Command palette (`⌘K` / `Ctrl+K`) to search mail and jump anywhere
+- Gmail sync with a local cache, so the inbox opens instantly and works offline
+- HTML email in a sandboxed frame, with remote images blocked until you allow them
 - Light and dark themes that follow the system
 - Responsive layout that becomes a single-pane app on phones
 
@@ -41,7 +43,25 @@ npm run tauri dev   # desktop app
 npm run dev         # browser only, at http://localhost:1420
 ```
 
-Build a release bundle with `npm run tauri build`.
+Without Gmail credentials the app runs on built-in demo data. Build a release bundle with `npm run tauri build`.
+
+## Connecting Gmail
+
+Mail talks to Gmail directly from your machine with your own Google OAuth client. Nothing goes through a server.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
+2. Under **Google Auth Platform**, set the audience to **External**, keep it in **Testing** and add your Gmail address as a test user.
+3. Under **Data access**, add the scope `https://www.googleapis.com/auth/gmail.modify`.
+4. Under **Clients**, create a client of type **Desktop app**.
+5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
+
+While the app is in Testing mode, Google asks you to sign in again every 7 days.
+
+How your data is handled:
+
+- Sign-in uses OAuth with PKCE through your browser. Mail never sees your password.
+- Tokens are stored in the system keychain (macOS Keychain, Windows Credential Manager or the Secret Service on Linux).
+- Mail is cached in a local SQLite database in the app data folder and removed when you sign out.
 
 ## Scripts
 
@@ -60,9 +80,11 @@ Build a release bundle with `npm run tauri build`.
 src/
   app/          App shell: layout, view state and keyboard shortcuts
   components/   Shared UI primitives (Button, IconButton, Modal, Avatar, LabelTag)
-  data/         Demo mailbox used until real accounts are connected
   features/
-    mailbox/          State, selectors, thread actions and navigation
+    mailbox/          State, backend interface, selectors, thread actions and navigation
+    gmail/            Gmail backend (talks to the Rust side) and Gmail views
+    demo/             In-memory demo backend and data
+    onboarding/       Sign-in screen
     sidebar/          Account, views, mailboxes and labels
     thread-list/      Date-grouped inbox list
     thread-view/      Reader, messages and reply box
@@ -74,16 +96,24 @@ src/
   lib/          Framework-free helpers
   styles/       Design tokens, label colors and base styles
   test/         Shared test fixtures
-src-tauri/      Rust shell for desktop and mobile
+src-tauri/src/
+  auth/         OAuth with PKCE, loopback redirect and keychain storage
+  gmail/        Gmail API client, message conversion, labels and MIME building
+  store.rs      SQLite cache
+  sync.rs       Full and incremental (history-based) sync
+  commands.rs   Commands the frontend calls
 ```
 
 Each feature folder owns its components, styles, logic and tests. Logic that can be pure lives in plain `.ts` modules next to the components that use it, so it can be unit tested without a DOM.
 
+The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). Gmail and the demo are two implementations of it, so adding IMAP means adding a backend, not changing the UI.
+
 ## Roadmap
 
 - [x] Interface on demo data
-- [ ] Gmail: OAuth sign-in, sync and local cache
-- [ ] Safe HTML email rendering
+- [x] Gmail: OAuth sign-in, sync and local cache
+- [x] Safe HTML email rendering
+- [ ] Rich text (HTML) sending, attachments and reply-all
 - [ ] iOS and Android builds
 - [ ] IMAP/SMTP accounts
 
