@@ -62,7 +62,7 @@ Mail talks to Gmail directly from your machine with your own Google OAuth client
 
 1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
 2. Under **Google Auth Platform**, set the audience to **External**, keep it in **Testing** and add your Gmail address as a test user.
-3. Under **Data access**, add the scopes `https://www.googleapis.com/auth/gmail.modify` and `https://www.googleapis.com/auth/gmail.settings.basic` (used to block senders).
+3. Under **Data access**, add the scopes `https://www.googleapis.com/auth/gmail.modify`, `https://www.googleapis.com/auth/gmail.settings.basic` (used to block senders) and `https://mail.google.com/` (used to hear about new mail instantly over IMAP).
 4. Under **Clients**, create a client of type **Desktop app**.
 5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
 

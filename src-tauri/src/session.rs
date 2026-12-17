@@ -10,14 +10,22 @@ use crate::{
 };
 
 pub fn current(state: &AppState) -> Result<Session> {
+    let account = state
+        .gmail()
+        .ok()
+        .map(|_| state.store.account())
+        .transpose()?
+        .flatten();
+    let reason = match (&account, state.store.account()?) {
+        (None, Some(saved)) => token_store::load(&saved.email)?
+            .filter(|tokens| !tokens.grants(auth::MAIL_SCOPE))
+            .map(|_| Error::MissingPermission.to_string()),
+        _ => None,
+    };
     Ok(Session {
         configured: config::google().is_some(),
-        account: state
-            .gmail()
-            .ok()
-            .map(|_| state.store.account())
-            .transpose()?
-            .flatten(),
+        account,
+        reason,
     })
 }
 
@@ -28,6 +36,9 @@ pub fn restore(state: &AppState) -> Result<bool> {
     let Some(tokens) = token_store::load(&account.email)? else {
         return Ok(false);
     };
+    if !tokens.grants(auth::MAIL_SCOPE) {
+        return Ok(false);
+    }
     state.connect(config, &account.email, tokens);
     Ok(true)
 }

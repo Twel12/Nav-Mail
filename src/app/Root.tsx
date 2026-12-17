@@ -17,7 +17,11 @@ async function initialPhase(): Promise<Phase> {
   if (!isTauri()) return { name: "ready", backend: createDemoBackend() };
   const session = await getSession();
   if (session.account) return { name: "ready", backend: createGmailBackend(session.account) };
-  return { name: "signedOut", configured: session.configured };
+  return {
+    name: "signedOut",
+    configured: session.configured,
+    reason: session.reason ?? undefined,
+  };
 }
 
 export function Root() {

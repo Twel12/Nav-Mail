@@ -12,7 +12,8 @@ use crate::{
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
-const SCOPES: &str = "openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic";
+pub const MAIL_SCOPE: &str = "https://mail.google.com/";
+const SCOPES: &str = "openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic";
 const EXPIRY_MARGIN_SECS: i64 = 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -20,11 +21,17 @@ pub struct Tokens {
     pub access_token: String,
     pub refresh_token: String,
     pub expires_at: i64,
+    #[serde(default)]
+    pub scope: String,
 }
 
 impl Tokens {
     pub fn is_expired(&self) -> bool {
         now() + EXPIRY_MARGIN_SECS >= self.expires_at
+    }
+
+    pub fn grants(&self, scope: &str) -> bool {
+        self.scope.split(' ').any(|granted| granted == scope)
     }
 }
 
@@ -33,6 +40,7 @@ struct TokenResponse {
     access_token: String,
     expires_in: i64,
     refresh_token: Option<String>,
+    scope: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -96,6 +104,7 @@ pub async fn exchange_code(
         access_token: response.access_token,
         refresh_token,
         expires_at: now() + response.expires_in,
+        scope: response.scope.unwrap_or_default(),
     })
 }
 
@@ -116,6 +125,7 @@ pub async fn refresh(http: &Client, config: &GoogleConfig, tokens: &Tokens) -> R
             .refresh_token
             .unwrap_or_else(|| tokens.refresh_token.clone()),
         expires_at: now() + response.expires_in,
+        scope: response.scope.unwrap_or_else(|| tokens.scope.clone()),
     })
 }
 
@@ -172,6 +182,7 @@ mod tests {
         assert_eq!(get("code_challenge_method"), Some("S256"));
         assert_eq!(get("access_type"), Some("offline"));
         assert!(get("scope").unwrap().contains("gmail.modify"));
+        assert!(get("scope").unwrap().contains(MAIL_SCOPE));
         assert!(!url.as_str().contains("secret"));
     }
 
@@ -181,8 +192,23 @@ mod tests {
             access_token: String::new(),
             refresh_token: String::new(),
             expires_at,
+            scope: String::new(),
         };
         assert!(tokens(now() + 30).is_expired());
         assert!(!tokens(now() + 3600).is_expired());
+    }
+
+    #[test]
+    fn reads_granted_scopes_and_treats_old_tokens_as_lacking_them() {
+        let tokens: Tokens =
+            serde_json::from_str(r#"{"access_token":"a","refresh_token":"r","expires_at":0}"#)
+                .unwrap();
+        assert!(!tokens.grants(MAIL_SCOPE));
+        let granted = Tokens {
+            scope: format!("openid {MAIL_SCOPE} email"),
+            ..tokens
+        };
+        assert!(granted.grants(MAIL_SCOPE));
+        assert!(!granted.grants("https://mail.google.com"));
     }
 }

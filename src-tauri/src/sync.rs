@@ -52,11 +52,7 @@ pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
         }
     };
     store.set_history_id(&profile.history_id)?;
-    let backfilled = backfill(gmail, store).await?;
-    Ok(Synced {
-        changed: changed || backfilled,
-        new_mail,
-    })
+    Ok(Synced { changed, new_mail })
 }
 
 fn notable(added: &[AddedMessage], threads: &[Thread]) -> Vec<NewMail> {
@@ -115,7 +111,7 @@ async fn full_sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {
     store.set_backfill(recent.next_page_token.as_deref(), 0)
 }
 
-async fn backfill(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
+pub async fn backfill(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
     let Some((token, walked)) = store.backfill()? else {
         return Ok(false);
     };

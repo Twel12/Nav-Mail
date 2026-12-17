@@ -5,6 +5,7 @@ mod commands;
 mod config;
 mod error;
 mod gmail;
+mod imap;
 mod model;
 mod notifications;
 mod session;
@@ -34,6 +35,7 @@ pub fn run() {
             fs::create_dir_all(&config_dir)?;
             app.manage(SettingsStore::open(config_dir.join("settings.json")));
             tray::create(app)?;
+            background::stay_awake();
             match session::restore(&app.state::<AppState>()) {
                 Ok(true) => background::start(app.handle()),
                 Ok(false) => {}

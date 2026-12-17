@@ -17,6 +17,7 @@ pub struct AppState {
     pub http: Client,
     pub store: Store,
     pub sync_lock: tokio::sync::Mutex<()>,
+    pub backfill_lock: tokio::sync::Mutex<()>,
     gmail: Mutex<Option<Arc<Gmail>>>,
     generation: AtomicU64,
 }
@@ -27,6 +28,7 @@ impl AppState {
             http: Client::new(),
             store,
             sync_lock: tokio::sync::Mutex::new(()),
+            backfill_lock: tokio::sync::Mutex::new(()),
             gmail: Mutex::new(None),
             generation: AtomicU64::new(0),
         }

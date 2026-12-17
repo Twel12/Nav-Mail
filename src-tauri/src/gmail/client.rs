@@ -67,6 +67,17 @@ impl Gmail {
         }
     }
 
+    pub fn account(&self) -> &str {
+        &self.account
+    }
+
+    pub async fn imap_token(&self) -> Result<String> {
+        if !self.tokens.lock().await.grants(auth::MAIL_SCOPE) {
+            return Err(Error::MissingPermission);
+        }
+        self.access_token().await
+    }
+
     pub async fn profile(&self) -> Result<Profile> {
         self.get("/profile", &()).await
     }

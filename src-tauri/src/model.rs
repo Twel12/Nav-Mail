@@ -115,6 +115,7 @@ pub struct SavedDraft {
 pub struct Session {
     pub configured: bool,
     pub account: Option<Person>,
+    pub reason: Option<String>,
 }
 
 impl Thread {

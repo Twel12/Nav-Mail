@@ -12,12 +12,14 @@ pub enum Error {
     Api { status: u16, message: String },
     #[error("Gmail history is too old to sync incrementally")]
     HistoryExpired,
-    #[error("Sign in again to let Mail manage your Gmail filters")]
+    #[error("Sign in again to give Mail the Gmail access it needs")]
     MissingPermission,
     #[error("Gmail sent an attachment that could not be decoded")]
     BadAttachment,
     #[error("Network error: {0}")]
     Http(#[from] reqwest::Error),
+    #[error("Mail server error: {0}")]
+    Imap(#[from] async_imap::error::Error),
     #[error("Database error: {0}")]
     Database(#[from] rusqlite::Error),
     #[error("Keychain error: {0}")]
