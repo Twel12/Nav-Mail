@@ -1,0 +1,84 @@
+.modal.composer {
+  width: min(760px, 100%);
+  height: min(620px, 80vh);
+  background: var(--bg);
+}
+
+.composer__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.composer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 10px 0 20px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.composer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 56px 24px;
+}
+
+.composer__field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+}
+
+.composer__field input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.composer__field input::placeholder,
+.composer__subject::placeholder {
+  color: var(--text-3);
+}
+
+.composer__subject {
+  display: block;
+  width: 100%;
+  margin: 20px 0 12px;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.composer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .modal.composer {
+    height: 100%;
+  }
+
+  .composer__body {
+    padding: 4px 18px 24px;
+  }
+
+  .composer__subject {
+    font-size: 24px;
+  }
+}
