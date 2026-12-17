@@ -1,0 +1,99 @@
+:root {
+  --font:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI",
+    Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+  --font-mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --bg: #ffffff;
+  --bg-sidebar: #f8f8f7;
+  --bg-popover: #ffffff;
+  --bg-input: rgba(242, 241, 238, 0.6);
+  --text: #37352f;
+  --text-2: rgba(55, 53, 47, 0.65);
+  --text-3: rgba(55, 53, 47, 0.45);
+  --sidebar-text: #5f5e5b;
+  --hover: rgba(55, 53, 47, 0.06);
+  --active: rgba(55, 53, 47, 0.09);
+  --border: rgba(55, 53, 47, 0.09);
+  --border-strong: rgba(55, 53, 47, 0.16);
+  --accent: #2383e2;
+  --accent-hover: #0077d4;
+  --row-hover: #f3f3f2;
+  --row-selected: #edf4fc;
+  --overlay: rgba(15, 15, 15, 0.45);
+  --shadow:
+    rgba(15, 15, 15, 0.05) 0 0 0 1px, rgba(15, 15, 15, 0.1) 0 3px 6px,
+    rgba(15, 15, 15, 0.2) 0 9px 24px;
+
+  --c-gray: #9b9a97;
+  --c-brown: #a27763;
+  --c-orange: #d9730d;
+  --c-yellow: #cb912f;
+  --c-green: #448361;
+  --c-blue: #337ea9;
+  --c-purple: #9065b0;
+  --c-pink: #c14c8a;
+  --c-red: #d44c47;
+
+  --tag-gray: rgba(227, 226, 224, 0.5);
+  --tag-brown: rgb(238, 224, 218);
+  --tag-orange: rgb(250, 222, 201);
+  --tag-yellow: rgb(253, 236, 200);
+  --tag-green: rgb(219, 237, 219);
+  --tag-blue: rgb(211, 229, 239);
+  --tag-purple: rgb(232, 222, 238);
+  --tag-pink: rgb(245, 224, 233);
+  --tag-red: rgb(255, 226, 221);
+  --tag-text: rgba(50, 48, 44, 0.9);
+
+  --titlebar: 0px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #191919;
+  --bg-sidebar: #202020;
+  --bg-popover: #252525;
+  --bg-input: rgba(255, 255, 255, 0.055);
+  --text: rgba(255, 255, 255, 0.81);
+  --text-2: rgba(255, 255, 255, 0.46);
+  --text-3: rgba(255, 255, 255, 0.28);
+  --sidebar-text: rgba(255, 255, 255, 0.6);
+  --hover: rgba(255, 255, 255, 0.055);
+  --active: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.094);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --row-hover: #252525;
+  --row-selected: #1b2836;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow:
+    rgba(15, 15, 15, 0.1) 0 0 0 1px, rgba(15, 15, 15, 0.2) 0 3px 6px,
+    rgba(15, 15, 15, 0.4) 0 9px 24px;
+
+  --c-brown: #ba856f;
+  --c-orange: #c77d48;
+  --c-yellow: #ca9849;
+  --c-green: #529e72;
+  --c-blue: #5e87c9;
+  --c-purple: #9d68d3;
+  --c-pink: #d15796;
+  --c-red: #df5452;
+
+  --tag-gray: rgb(90, 90, 90);
+  --tag-brown: rgb(96, 59, 44);
+  --tag-orange: rgb(133, 76, 29);
+  --tag-yellow: rgb(137, 99, 42);
+  --tag-green: rgb(43, 89, 63);
+  --tag-blue: rgb(40, 69, 108);
+  --tag-purple: rgb(73, 47, 100);
+  --tag-pink: rgb(105, 49, 76);
+  --tag-red: rgb(110, 54, 48);
+  --tag-text: rgba(255, 255, 255, 0.88);
+
+  color-scheme: dark;
+}
+
+:root.mac-titlebar {
+  --titlebar: 28px;
+}

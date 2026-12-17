@@ -1,0 +1,44 @@
+[data-color="gray"] {
+  --color: var(--c-gray);
+  --color-bg: var(--tag-gray);
+}
+
+[data-color="brown"] {
+  --color: var(--c-brown);
+  --color-bg: var(--tag-brown);
+}
+
+[data-color="orange"] {
+  --color: var(--c-orange);
+  --color-bg: var(--tag-orange);
+}
+
+[data-color="yellow"] {
+  --color: var(--c-yellow);
+  --color-bg: var(--tag-yellow);
+}
+
+[data-color="green"] {
+  --color: var(--c-green);
+  --color-bg: var(--tag-green);
+}
+
+[data-color="blue"] {
+  --color: var(--c-blue);
+  --color-bg: var(--tag-blue);
+}
+
+[data-color="purple"] {
+  --color: var(--c-purple);
+  --color-bg: var(--tag-purple);
+}
+
+[data-color="pink"] {
+  --color: var(--c-pink);
+  --color-bg: var(--tag-pink);
+}
+
+[data-color="red"] {
+  --color: var(--c-red);
+  --color-bg: var(--tag-red);
+}
