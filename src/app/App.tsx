@@ -17,6 +17,8 @@ import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import type { SavedDraft, Thread, View } from "@/types/mail";
 
+import { useLayout } from "./useLayout";
+
 interface Undo {
   key: number;
   message: string;
@@ -28,6 +30,7 @@ import "./App.css";
 export function App() {
   const mailbox = useMailbox();
   const { theme, toggleTheme } = useTheme();
+  const [layout, toggleLayout] = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
   const [composing, setComposing] = useState<{ saved?: SavedDraft } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -110,7 +113,7 @@ export function App() {
   useHotkeys(hotkeys, !composing && !paletteOpen);
 
   return (
-    <div className={cx("app", nav.openThread && "has-thread")}>
+    <div className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}>
       <Sidebar
         activeView={view}
         open={sidebarOpen}
@@ -132,7 +135,12 @@ export function App() {
           onAction={runAction}
           onMenu={() => setSidebarOpen(true)}
           onCompose={compose}
+          layout={layout}
+          onToggleLayout={toggleLayout}
         />
+        {!nav.openThread && layout === "split" && (
+          <div className="app__empty-pane" data-tauri-drag-region />
+        )}
         {nav.openThread && (
           <ThreadView
             key={nav.openThread.id}

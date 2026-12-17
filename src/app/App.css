@@ -9,15 +9,38 @@
   min-width: 0;
 }
 
+.app__empty-pane {
+  flex: 1;
+  border-left: 1px solid var(--border);
+}
+
 @media (min-width: 761px) {
-  .app.has-thread .thread-list {
+  .app--split .thread-list {
     flex: 0 0 clamp(260px, 38%, 440px);
     flex-basis: round(clamp(260px, 38%, 440px), 1px);
+  }
+
+  .app--full.has-thread .thread-list {
+    display: none;
+  }
+
+  .app--full .thread-view {
+    border-left: 0;
+  }
+
+  .app--full .thread-view__toolbar .thread-view__close {
+    display: none;
+  }
+
+  .app--full .thread-view__toolbar .thread-view__back {
+    display: inline-flex;
   }
 }
 
 @media (max-width: 760px) {
-  .app.has-thread .thread-list {
+  .app.has-thread .thread-list,
+  .app__empty-pane,
+  .thread-list__header .thread-list__layout {
     display: none;
   }
 }

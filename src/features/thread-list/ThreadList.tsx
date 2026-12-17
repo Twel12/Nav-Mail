@@ -1,5 +1,15 @@
-import { MailCheck, Menu, SquareCheck, SquareMinus, SquarePen, X } from "lucide-react";
+import {
+  MailCheck,
+  Menu,
+  PanelRightClose,
+  PanelRightOpen,
+  SquareCheck,
+  SquareMinus,
+  SquarePen,
+  X,
+} from "lucide-react";
 import { type MouseEvent, useCallback, useState } from "react";
+import type { Layout } from "@/app/useLayout";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
 import { groupByDate } from "@/features/mailbox/selectors";
@@ -22,6 +32,8 @@ interface Props {
   onAction: (threads: Thread[], action: ThreadAction) => void;
   onMenu: () => void;
   onCompose: () => void;
+  layout: Layout;
+  onToggleLayout: () => void;
 }
 
 export function ThreadList({
@@ -34,6 +46,8 @@ export function ThreadList({
   onAction,
   onMenu,
   onCompose,
+  layout,
+  onToggleLayout,
 }: Props) {
   const { loaded } = useMailbox();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -85,6 +99,13 @@ export function ThreadList({
             <h1 className="thread-list__title">{view.name}</h1>
             <span className="thread-list__count">{threads.length}</span>
             <div className="thread-list__spacer" data-tauri-drag-region />
+            <IconButton
+              icon={layout === "split" ? PanelRightClose : PanelRightOpen}
+              iconSize={17}
+              label={layout === "split" ? "Full-width view" : "Split view"}
+              className="thread-list__layout"
+              onClick={onToggleLayout}
+            />
             <IconButton
               icon={SquarePen}
               iconSize={17}
