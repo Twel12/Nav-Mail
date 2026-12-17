@@ -2,6 +2,8 @@ import { useEffect } from "react";
 
 export type Hotkeys = Record<string, () => void>;
 
+const textEditingKeys = new Set(["a", "z"]);
+
 function isTyping(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
@@ -15,7 +17,7 @@ export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
       if (e.metaKey || e.ctrlKey) {
         const key = e.key.toLowerCase();
         const handler = hotkeys[`mod+${key}`];
-        if (!handler || (key === "a" && isTyping(e.target))) return;
+        if (!handler || (textEditingKeys.has(key) && isTyping(e.target))) return;
         e.preventDefault();
         handler();
         return;

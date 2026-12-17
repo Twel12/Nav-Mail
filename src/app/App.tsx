@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { Toast } from "@/components/Toast";
 import { type Hotkeys, useHotkeys } from "@/hooks/useHotkeys";
 import { CommandPalette } from "@/features/command-palette/CommandPalette";
 import { Composer } from "@/features/composer/Composer";
 import { threadsInView } from "@/features/mailbox/selectors";
+import { stateOf, type ThreadState } from "@/features/mailbox/threads";
 import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
@@ -14,6 +16,13 @@ import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import type { Thread, View } from "@/types/mail";
+
+interface Undo {
+  key: number;
+  message: string;
+  states: ThreadState[];
+  revert?: () => void;
+}
 import "./App.css";
 
 export function App() {
@@ -23,6 +32,8 @@ export function App() {
   const [composing, setComposing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const dismissUndo = useCallback(() => setUndo(null), []);
 
   const threads = threadsInView(mailbox.threads, view);
   const nav = useThreadNavigation(threads, (id) => mailbox.setUnread(id, false));
@@ -36,8 +47,24 @@ export function App() {
   };
 
   const runAction = (targets: Thread[], action: ThreadAction) => {
+    const states = targets.map(stateOf);
     nav.runAction(targets, action);
     if (action.removes) selection.clear();
+    if (action.done) {
+      setUndo({
+        key: Date.now(),
+        message: action.done(targets.length),
+        states,
+        revert: action.undo,
+      });
+    }
+  };
+
+  const undoLast = () => {
+    if (!undo) return;
+    undo.revert?.();
+    mailbox.restore(undo.states);
+    setUndo(null);
   };
 
   const openFromPalette = (thread: Thread) => {
@@ -59,6 +86,8 @@ export function App() {
     Escape: () => (selection.checked.length ? selection.clear() : nav.close()),
     x: () => nav.current && selection.toggle(nav.current.id),
     "mod+a": selection.selectAll,
+    z: undoLast,
+    "mod+z": undoLast,
     c: compose,
     "/": search,
   };
@@ -107,6 +136,16 @@ export function App() {
         )}
       </main>
 
+      {undo && (
+        <Toast
+          key={undo.key}
+          message={undo.message}
+          action="Undo"
+          hotkey="Z"
+          onAction={undoLast}
+          onDismiss={dismissUndo}
+        />
+      )}
       {composing && <Composer onClose={() => setComposing(false)} />}
       {paletteOpen && (
         <CommandPalette

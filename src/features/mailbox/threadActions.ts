@@ -24,7 +24,12 @@ export interface ThreadAction {
   removes: boolean;
   active?: boolean;
   run: () => void;
+  done?: (count: number) => string;
+  undo?: () => void;
 }
+
+const conversations = (count: number) =>
+  `${count} ${count === 1 ? "conversation" : "conversations"}`;
 
 type Operations = Pick<
   Mailbox,
@@ -50,6 +55,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       hotkey: "e",
       removes: true,
       run: forEach(ops.archive),
+      done: (n) => `Archived ${conversations(n)}`,
     });
   } else if (every((thread) => thread.folder !== "inbox")) {
     const [folder] = folders;
@@ -63,6 +69,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       icon,
       removes: true,
       run: forEach(ops.moveToInbox),
+      done: (n) => `Moved ${conversations(n)} to the inbox`,
     });
   }
 
@@ -74,6 +81,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       hotkey: "!",
       removes: true,
       run: forEach(ops.reportSpam),
+      done: (n) => `Reported ${conversations(n)} as spam`,
     });
   }
 
@@ -85,6 +93,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       hotkey: "#",
       removes: true,
       run: forEach(ops.trash),
+      done: (n) => `Deleted ${conversations(n)}`,
     });
   }
 
@@ -135,5 +144,7 @@ export function blockAction(
     icon: UserX,
     removes: canReportSpam(thread),
     run: () => block(thread.id, sender.email),
+    done: () => `Blocked ${name}`,
+    undo: () => unblock(sender.email),
   };
 }

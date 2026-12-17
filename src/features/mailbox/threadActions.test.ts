@@ -94,6 +94,14 @@ describe("threadActions on a selection", () => {
     ]);
   });
 
+  it("describes what can be undone", () => {
+    const [archive, spam, trash, read] = threadActions([makeThread()], ops());
+    expect(archive.done!(1)).toBe("Archived 1 conversation");
+    expect(spam.done!(3)).toBe("Reported 3 conversations as spam");
+    expect(trash.done!(2)).toBe("Deleted 2 conversations");
+    expect(read.done).toBeUndefined();
+  });
+
   it("archives every selected thread", () => {
     const threads = [makeThread(), makeThread()];
     const mailbox = ops();
@@ -117,6 +125,9 @@ describe("blockAction", () => {
     expect(action).toMatchObject({ id: "block", label: "Block Maya Chen", removes: true });
     action.run();
     expect(ops.block).toHaveBeenCalledWith(thread.id, maya.email);
+    expect(action.done!(1)).toBe("Blocked Maya Chen");
+    action.undo!();
+    expect(ops.unblock).toHaveBeenCalledWith(maya.email);
   });
 
   it("keeps the thread in place when it is not in the inbox or archive", () => {

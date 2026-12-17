@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { account, makeMessage, makeThread } from "@/test/fixtures";
-import { createSentThread, needsBodies } from "./threads";
+import { changeBack, createSentThread, needsBodies, stateOf } from "./threads";
 
 const draft = { to: "sam@example.com", cc: "", bcc: "", subject: "Hi", body: "Hey\n\nthere" };
 
@@ -37,5 +37,18 @@ describe("needsBodies", () => {
   it("is true when any message has not been loaded", () => {
     expect(needsBodies(makeThread())).toBe(false);
     expect(needsBodies(makeThread({ messages: [makeMessage({ body: undefined })] }))).toBe(true);
+  });
+});
+
+describe("changeBack", () => {
+  it("undoes only what changed", () => {
+    const before = makeThread({ unread: true });
+    const after = { ...before, folder: "archive" as const, unread: false };
+    expect(changeBack(after, stateOf(before))).toEqual({ folder: "inbox", unread: true });
+  });
+
+  it("is null when nothing changed", () => {
+    const thread = makeThread();
+    expect(changeBack(thread, stateOf(thread))).toBeNull();
   });
 });

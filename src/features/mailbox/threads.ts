@@ -2,8 +2,22 @@ import { parseAddresses } from "@/lib/addresses";
 import { snippet } from "@/lib/format";
 import type { Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
 
+export type ThreadState = Pick<Thread, "id" | "folder" | "unread" | "starred">;
+
 export function applyChange(thread: Thread, change: ThreadChange): Thread {
   return { ...thread, ...change };
+}
+
+export function stateOf({ id, folder, unread, starred }: Thread): ThreadState {
+  return { id, folder, unread, starred };
+}
+
+export function changeBack(thread: Thread, state: ThreadState): ThreadChange | null {
+  const change: ThreadChange = {};
+  if (thread.folder !== state.folder) change.folder = state.folder;
+  if (thread.unread !== state.unread) change.unread = state.unread;
+  if (thread.starred !== state.starred) change.starred = state.starred;
+  return Object.keys(change).length ? change : null;
 }
 
 export function mergeBodies(previous: Thread | undefined, next: Thread): Thread {

@@ -1,10 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { toCommandError } from "@/lib/errors";
+import { keyedQueue } from "@/lib/keyedQueue";
 import type { Label, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
 import { type Mailbox, MailboxContext } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam } from "./selectors";
+import { changeBack } from "./threads";
 
 interface Props {
   backend: MailBackend;
@@ -18,6 +20,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
   const [blocked, setBlocked] = useState<string[]>([]);
+  const [enqueue] = useState(keyedQueue);
 
   const refresh = useCallback(
     () =>
@@ -64,7 +67,12 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
 
   const modify = (id: string, change: ThreadChange) => {
     dispatch({ type: "patch", id, change });
-    backend.modifyThread(id, change).catch(fail);
+    enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
+  };
+
+  const setBlockedFlag = (email: string, flag: boolean) => {
+    const address = email.toLowerCase();
+    setBlocked((list) => [...list.filter((a) => a !== address), ...(flag ? [address] : [])]);
   };
 
   const upsert = useCallback(
@@ -93,15 +101,37 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     blocked,
     block: (id, email) => {
       const thread = threads.find((t) => t.id === id)!;
-      backend.block(email).then(() => {
-        setBlocked((list) => [...list, email.toLowerCase()]);
-        if (canReportSpam(thread)) modify(id, { folder: "spam" });
-      }, fail);
+      setBlockedFlag(email, true);
+      const filter = enqueue("filters", () => backend.block(email));
+      filter.catch((error) => {
+        setBlockedFlag(email, false);
+        fail(error);
+      });
+      if (!canReportSpam(thread)) return;
+      const change: ThreadChange = { folder: "spam" };
+      dispatch({ type: "patch", id, change });
+      enqueue(id, () =>
+        filter.then(
+          () => backend.modifyThread(id, change),
+          () => {},
+        ),
+      ).catch(fail);
     },
     unblock: (email) => {
-      backend.unblock(email).then(() => {
-        setBlocked((list) => list.filter((address) => address !== email.toLowerCase()));
-      }, fail);
+      setBlockedFlag(email, false);
+      enqueue("filters", () => backend.unblock(email)).catch((error) => {
+        setBlockedFlag(email, true);
+        fail(error);
+      });
+    },
+    restore: (states) => {
+      for (const state of states) {
+        const change = changeBack(
+          threads.find((t) => t.id === state.id)!,
+          state,
+        );
+        if (change) modify(state.id, change);
+      }
     },
     send: (draft, threadId) => upsert(backend.send(draft, threadId)),
     loadThread,

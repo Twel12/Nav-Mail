@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { keyedQueue } from "./keyedQueue";
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("keyedQueue", () => {
+  it("runs tasks with the same key one after another", async () => {
+    const enqueue = keyedQueue();
+    const first = deferred();
+    const order: string[] = [];
+    const a = enqueue("t1", () => first.promise.then(() => order.push("first")));
+    const b = enqueue("t1", async () => order.push("second"));
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    first.resolve();
+    await Promise.all([a, b]);
+    expect(order).toEqual(["first", "second"]);
+  });
+
+  it("runs different keys independently", async () => {
+    const enqueue = keyedQueue();
+    const blocked = deferred();
+    enqueue("t1", () => blocked.promise);
+    await expect(enqueue("t2", async () => "done")).resolves.toBe("done");
+  });
+
+  it("keeps going after a task fails", async () => {
+    const enqueue = keyedQueue();
+    const failed = enqueue("t1", () => Promise.reject(new Error("offline")));
+    const next = enqueue("t1", async () => "ran");
+    await expect(failed).rejects.toThrow("offline");
+    await expect(next).resolves.toBe("ran");
+  });
+});
