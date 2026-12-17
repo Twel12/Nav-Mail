@@ -7,10 +7,11 @@ use serde_json::json;
 use tokio::sync::Mutex;
 
 use super::api::{
-    AddedMessage, ApiThread, AttachmentData, ErrorBody, HistoryList, LabelList, Profile,
-    SentMessage, ThreadList,
+    AddedMessage, ApiThread, AttachmentData, ErrorBody, FilterList, HistoryList, LabelList,
+    Profile, SentMessage, ThreadList,
 };
 use super::convert::BASE64_URL;
+use super::labels::{INBOX, SPAM, TRASH};
 use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
@@ -181,6 +182,49 @@ impl Gmail {
         self.post("/messages/send", &body).await
     }
 
+    pub async fn blocked_senders(&self) -> Result<Vec<String>> {
+        let list: FilterList = self.get("/settings/filters", &()).await?;
+        Ok(list
+            .filter
+            .iter()
+            .filter_map(|f| f.blocked_sender())
+            .map(str::to_lowercase)
+            .collect())
+    }
+
+    pub async fn block_sender(&self, email: &str) -> Result<()> {
+        let filter = |label: &str| {
+            json!({
+                "criteria": { "from": email },
+                "action": { "addLabelIds": [label], "removeLabelIds": [INBOX] },
+            })
+        };
+        match self
+            .post::<serde_json::Value>("/settings/filters", &filter(SPAM))
+            .await
+        {
+            Err(Error::Api { status: 400, .. }) => {
+                self.post::<serde_json::Value>("/settings/filters", &filter(TRASH))
+                    .await
+            }
+            result => result,
+        }
+        .map(drop)
+    }
+
+    pub async fn unblock_sender(&self, email: &str) -> Result<()> {
+        let list: FilterList = self.get("/settings/filters", &()).await?;
+        let blocking = list.filter.iter().filter(|f| {
+            f.blocked_sender()
+                .is_some_and(|from| from.eq_ignore_ascii_case(email))
+        });
+        for filter in blocking {
+            let url = format!("{API}/settings/filters/{}", filter.id);
+            self.request(self.http.delete(url)).await?;
+        }
+        Ok(())
+    }
+
     async fn get<T: DeserializeOwned>(
         &self,
         path: &str,
@@ -216,6 +260,10 @@ impl Gmail {
                 return Err(Error::Auth("Gmail rejected the saved sign-in".into()));
             }
             let message = response.text().await.unwrap_or_default();
+            if status == StatusCode::FORBIDDEN && has_reason(&message, &["insufficientPermissions"])
+            {
+                return Err(Error::MissingPermission);
+            }
             if !is_rate_limited(status, &message) || backoff > MAX_BACKOFF {
                 return Err(Error::Api {
                     status: status.as_u16(),
@@ -241,14 +289,16 @@ impl Gmail {
 fn is_rate_limited(status: StatusCode, body: &str) -> bool {
     status == StatusCode::TOO_MANY_REQUESTS
         || status == StatusCode::FORBIDDEN
-            && serde_json::from_str::<ErrorBody>(body).is_ok_and(|body| {
-                body.error.errors.iter().any(|e| {
-                    matches!(
-                        e.reason.as_str(),
-                        "rateLimitExceeded" | "userRateLimitExceeded"
-                    )
-                })
-            })
+            && has_reason(body, &["rateLimitExceeded", "userRateLimitExceeded"])
+}
+
+fn has_reason(body: &str, reasons: &[&str]) -> bool {
+    serde_json::from_str::<ErrorBody>(body).is_ok_and(|body| {
+        body.error
+            .errors
+            .iter()
+            .any(|e| reasons.contains(&e.reason.as_str()))
+    })
 }
 
 #[cfg(test)]

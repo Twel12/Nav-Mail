@@ -6,7 +6,7 @@ import { lastMessage, threadLabels } from "@/features/mailbox/selectors";
 import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
-import type { ThreadAction } from "@/features/mailbox/threadActions";
+import { blockAction, type ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
@@ -27,7 +27,9 @@ interface Props {
 }
 
 export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, theme }: Props) {
-  const { account, labels, loadThread } = useMailbox();
+  const mailbox = useMailbox();
+  const { account, labels, loadThread } = mailbox;
+  const block = blockAction(thread, mailbox);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
@@ -80,6 +82,14 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, 
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
         <ThreadActionButtons thread={thread} iconSize={17} onAction={onAction} />
+        {block && (
+          <IconButton
+            icon={block.icon}
+            iconSize={17}
+            label={block.label}
+            onClick={() => onAction(thread, block)}
+          />
+        )}
       </header>
 
       <div className="thread-view__scroll">

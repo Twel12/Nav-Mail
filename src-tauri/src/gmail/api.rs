@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use super::labels::{SPAM, TRASH};
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Profile {
@@ -137,6 +139,44 @@ pub struct SentMessage {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct FilterList {
+    #[serde(default)]
+    pub filter: Vec<Filter>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Filter {
+    pub id: String,
+    #[serde(default)]
+    pub criteria: FilterCriteria,
+    #[serde(default)]
+    pub action: FilterAction,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FilterCriteria {
+    pub from: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterAction {
+    #[serde(default)]
+    pub add_label_ids: Vec<String>,
+}
+
+impl Filter {
+    pub fn blocked_sender(&self) -> Option<&str> {
+        let blocks = self
+            .action
+            .add_label_ids
+            .iter()
+            .any(|id| id == SPAM || id == TRASH);
+        self.criteria.from.as_deref().filter(|_| blocks)
+    }
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ErrorBody {
     pub error: ErrorDetail,
 }
@@ -150,4 +190,41 @@ pub struct ErrorDetail {
 #[derive(Debug, Deserialize)]
 pub struct ErrorReason {
     pub reason: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filter(json: &str) -> Filter {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn treats_a_from_filter_into_spam_as_a_block() {
+        let block = filter(
+            r#"{"id":"f1","criteria":{"from":"spam@example.com"},"action":{"addLabelIds":["SPAM"],"removeLabelIds":["INBOX"]}}"#,
+        );
+        assert_eq!(block.blocked_sender(), Some("spam@example.com"));
+    }
+
+    #[test]
+    fn treats_a_from_filter_into_trash_as_a_block() {
+        let block = filter(
+            r#"{"id":"f1","criteria":{"from":"spam@example.com"},"action":{"addLabelIds":["TRASH"]}}"#,
+        );
+        assert_eq!(block.blocked_sender(), Some("spam@example.com"));
+    }
+
+    #[test]
+    fn ignores_other_filters() {
+        let label = filter(
+            r#"{"id":"f2","criteria":{"from":"boss@example.com"},"action":{"addLabelIds":["Label_1"]}}"#,
+        );
+        let subject = filter(
+            r#"{"id":"f3","criteria":{"subject":"sale"},"action":{"addLabelIds":["SPAM"]}}"#,
+        );
+        assert_eq!(label.blocked_sender(), None);
+        assert_eq!(subject.blocked_sender(), None);
+    }
 }

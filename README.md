@@ -13,7 +13,8 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Threads open beside the list, with collapsed history and inline reply, reply all and forward
 - Cc and Bcc on new mail and replies, with Reply-To respected
 - Block-based composer: `/` commands plus markdown shortcuts (`-`, `1.`, `[]`, `#`, `>`, ` ``` `)
-- Command palette (`⌘K` / `Ctrl+K`) to search mail and jump anywhere
+- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere
+- Block senders from the right-click menu, using a Gmail filter that sends their mail to Spam
 - Gmail sync with a local cache, so the inbox opens instantly and works offline
 - Desktop notifications for new Personal mail while the app is in the background
 - Keeps running in the system tray (the menu bar on macOS) when you close the window, with a tray setting to quit on close instead
@@ -61,7 +62,7 @@ Mail talks to Gmail directly from your machine with your own Google OAuth client
 
 1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
 2. Under **Google Auth Platform**, set the audience to **External**, keep it in **Testing** and add your Gmail address as a test user.
-3. Under **Data access**, add the scope `https://www.googleapis.com/auth/gmail.modify`.
+3. Under **Data access**, add the scopes `https://www.googleapis.com/auth/gmail.modify` and `https://www.googleapis.com/auth/gmail.settings.basic` (used to block senders).
 4. Under **Clients**, create a client of type **Desktop app**.
 5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
 

@@ -10,12 +10,15 @@ export interface Mailbox {
   threads: Thread[];
   loaded: boolean;
   status: SyncStatus;
+  blocked: string[];
   archive: (id: string) => void;
   trash: (id: string) => void;
   reportSpam: (id: string) => void;
   moveToInbox: (id: string) => void;
   setUnread: (id: string, unread: boolean) => void;
   toggleStar: (id: string) => void;
+  block: (id: string, email: string) => void;
+  unblock: (email: string) => void;
   send: (draft: Draft, threadId?: string) => void;
   loadThread: (id: string) => void;
   saveAttachment: MailBackend["saveAttachment"];

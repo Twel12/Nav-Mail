@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { View } from "@/types/mail";
 import {
+  contacts,
+  correspondent,
   groupByDate,
   hasAttachments,
   neighbor,
@@ -16,6 +18,40 @@ const inbox: View = {
   icon: null,
   matches: (t) => t.folder === "inbox",
 };
+
+describe("correspondent", () => {
+  it("is the latest sender other than you", () => {
+    const thread = makeThread({
+      messages: [
+        makeMessage({ from: leo }),
+        makeMessage({ from: maya }),
+        makeMessage({ from: account }),
+      ],
+    });
+    expect(correspondent(thread, account.email)).toBe(maya);
+  });
+
+  it("is missing when only you wrote", () => {
+    const thread = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
+    expect(correspondent(thread, "ALEX@example.com")).toBeUndefined();
+  });
+});
+
+describe("contacts", () => {
+  it("lists everyone but you, most frequent first", () => {
+    const threads = [
+      makeThread({ messages: [makeMessage({ from: leo, cc: [maya] })] }),
+      makeThread({ messages: [makeMessage({ from: maya })] }),
+    ];
+    expect(contacts(threads, account.email)).toEqual([maya, leo]);
+  });
+
+  it("prefers a real name over a bare address", () => {
+    const bare = { name: "maya@example.com", email: "MAYA@example.com" };
+    const threads = [makeThread({ messages: [makeMessage({ from: bare }), makeMessage()] })];
+    expect(contacts(threads, account.email)).toEqual([maya]);
+  });
+});
 
 describe("hasAttachments", () => {
   it("is true when any message has an attachment", () => {

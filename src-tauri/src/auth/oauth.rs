@@ -12,7 +12,7 @@ use crate::{
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
-const SCOPES: &str = "openid email profile https://www.googleapis.com/auth/gmail.modify";
+const SCOPES: &str = "openid email profile https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic";
 const EXPIRY_MARGIN_SECS: i64 = 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

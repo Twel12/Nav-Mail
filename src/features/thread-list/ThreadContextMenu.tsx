@@ -1,6 +1,6 @@
 import { PanelRightOpen } from "lucide-react";
 import { ContextMenu, type MenuItem } from "@/components/ContextMenu";
-import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
+import { blockAction, type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Thread } from "@/types/mail";
 
@@ -15,21 +15,26 @@ interface Props {
 
 export function ThreadContextMenu({ thread, x, y, onOpen, onAction, onClose }: Props) {
   const mailbox = useMailbox();
-  const actions = threadActions(thread, mailbox).map((action): MenuItem & { removes: boolean } => ({
-    id: action.id,
-    label: action.label,
-    icon: action.icon,
-    hotkey: action.hotkey,
-    danger: action.id === "trash",
-    removes: action.removes,
-    run: () => onAction(thread, action),
-  }));
+  const block = blockAction(thread, mailbox);
+  const actions = threadActions(thread, mailbox).map(toItem);
   const open: MenuItem = {
     id: "open",
     label: "Open",
     icon: PanelRightOpen,
     run: () => onOpen(thread.id),
   };
+
+  function toItem(action: ThreadAction): MenuItem & { removes: boolean } {
+    return {
+      id: action.id,
+      label: action.label,
+      icon: action.icon,
+      hotkey: action.hotkey,
+      danger: action.id === "trash",
+      removes: action.removes,
+      run: () => onAction(thread, action),
+    };
+  }
 
   return (
     <ContextMenu
@@ -39,6 +44,7 @@ export function ThreadContextMenu({ thread, x, y, onOpen, onAction, onClose }: P
         [open],
         actions.filter((action) => !action.removes),
         actions.filter((action) => action.removes),
+        block ? [toItem(block)] : [],
       ]}
       onClose={onClose}
     />

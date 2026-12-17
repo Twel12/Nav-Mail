@@ -20,6 +20,9 @@ export function createGmailBackend(account: Person): MailBackend {
       channel.onmessage = onProgress;
       return invoke("save_attachment", { messageId, attachment, onProgress: channel });
     },
+    listBlocked: () => invoke<string[]>("list_blocked"),
+    block: (email) => invoke("block_sender", { email }),
+    unblock: (email) => invoke("unblock_sender", { email }),
     sync: () => invoke("sync_now"),
     signOut: () => invoke("sign_out"),
     subscribe: (listener) => {

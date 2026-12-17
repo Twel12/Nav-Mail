@@ -113,3 +113,18 @@ pub async fn save_attachment(
     app.opener().reveal_item_in_dir(path)?;
     Ok(())
 }
+
+#[tauri::command]
+pub async fn list_blocked(state: AppStateRef<'_>) -> Result<Vec<String>> {
+    state.gmail()?.blocked_senders().await
+}
+
+#[tauri::command]
+pub async fn block_sender(state: AppStateRef<'_>, email: String) -> Result<()> {
+    state.gmail()?.block_sender(&email).await
+}
+
+#[tauri::command]
+pub async fn unblock_sender(state: AppStateRef<'_>, email: String) -> Result<()> {
+    state.gmail()?.unblock_sender(&email).await
+}

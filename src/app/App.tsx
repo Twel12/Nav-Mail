@@ -6,7 +6,7 @@ import { threadsInView } from "@/features/mailbox/selectors";
 import { threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
-import { homeViewFor } from "@/features/mailbox/views";
+import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
@@ -103,6 +103,7 @@ export function App() {
           onCompose={compose}
           onToggleTheme={toggleTheme}
           onSelectView={selectView}
+          onSelectPerson={(person) => selectView(personView(person))}
           onOpenThread={openFromPalette}
         />
       )}

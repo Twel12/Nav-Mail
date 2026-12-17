@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { makeThread } from "@/test/fixtures";
+import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { Folder } from "@/types/mail";
-import { threadActions } from "./threadActions";
+import { blockAction, threadActions } from "./threadActions";
 
 function ops() {
   return {
@@ -55,5 +55,40 @@ describe("threadActions", () => {
     expect(mailbox.reportSpam).toHaveBeenCalledWith(thread.id);
     expect(mailbox.setUnread).toHaveBeenCalledWith(thread.id, false);
     expect(mailbox.toggleStar).toHaveBeenCalledWith(thread.id);
+  });
+});
+
+describe("blockAction", () => {
+  const blocking = (blocked: string[] = []) => ({
+    account,
+    blocked,
+    block: vi.fn(),
+    unblock: vi.fn(),
+  });
+
+  it("blocks the sender and moves the thread to spam", () => {
+    const thread = makeThread();
+    const ops = blocking();
+    const action = blockAction(thread, ops)!;
+    expect(action).toMatchObject({ id: "block", label: "Block Maya Chen", removes: true });
+    action.run();
+    expect(ops.block).toHaveBeenCalledWith(thread.id, maya.email);
+  });
+
+  it("keeps the thread in place when it is not in the inbox or archive", () => {
+    expect(blockAction(makeThread({ folder: "spam" }), blocking())!.removes).toBe(false);
+  });
+
+  it("unblocks a blocked sender", () => {
+    const ops = blocking(["maya@example.com"]);
+    const action = blockAction(makeThread(), ops)!;
+    expect(action).toMatchObject({ id: "unblock", label: "Unblock Maya Chen", removes: false });
+    action.run();
+    expect(ops.unblock).toHaveBeenCalledWith(maya.email);
+  });
+
+  it("has nothing to block in your own threads", () => {
+    const thread = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
+    expect(blockAction(thread, blocking())).toBeUndefined();
   });
 });

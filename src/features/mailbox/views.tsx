@@ -1,6 +1,8 @@
 import { Archive, File, type LucideIcon, OctagonAlert, Send, Star, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 import { LabelDot } from "@/components/LabelTag";
-import type { Label, Thread, View } from "@/types/mail";
+import type { Label, Person, Thread, View } from "@/types/mail";
+import { involves } from "./selectors";
 
 export const inInbox =
   (labelId: string): View["matches"] =>
@@ -33,6 +35,15 @@ export function labelView(label: Label): View {
     name: label.name,
     icon: <LabelDot label={label} />,
     matches: (t) => t.labels.includes(label.id) && t.folder !== "trash" && t.folder !== "spam",
+  };
+}
+
+export function personView(person: Person): View {
+  return {
+    id: `person:${person.email.toLowerCase()}`,
+    name: person.name || person.email,
+    icon: <Avatar person={person} size={18} />,
+    matches: (t) => involves(t, person.email) && t.folder !== "trash" && t.folder !== "spam",
   };
 }
 

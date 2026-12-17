@@ -6,6 +6,7 @@ import { demoFolders, demoViews } from "./demoViews";
 
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
   let threads = initialThreads;
+  let blocked: string[] = [];
   const find = (id: string) => threads.find((thread) => thread.id === id)!;
   const save = (thread: Thread) => {
     threads = [thread, ...threads.filter((t) => t.id !== thread.id)];
@@ -32,6 +33,13 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
         await new Promise((resolve) => setTimeout(resolve, 150));
         onProgress((attachment.size * step) / 10);
       }
+    },
+    listBlocked: async () => blocked,
+    block: async (email) => {
+      blocked = [...blocked, email.toLowerCase()];
+    },
+    unblock: async (email) => {
+      blocked = blocked.filter((address) => address !== email.toLowerCase());
     },
     sync: async () => {},
     subscribe: () => () => {},

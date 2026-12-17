@@ -12,6 +12,8 @@ pub enum Error {
     Api { status: u16, message: String },
     #[error("Gmail history is too old to sync incrementally")]
     HistoryExpired,
+    #[error("Sign in again to let Mail manage your Gmail filters")]
+    MissingPermission,
     #[error("Gmail sent an attachment that could not be decoded")]
     BadAttachment,
     #[error("Network error: {0}")]
@@ -36,6 +38,7 @@ impl Error {
             Error::NotConfigured => "notConfigured",
             Error::NotSignedIn | Error::Auth(_) => "auth",
             Error::Http(_) => "network",
+            Error::MissingPermission => "permission",
             _ => "other",
         }
     }

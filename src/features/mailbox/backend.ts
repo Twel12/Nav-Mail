@@ -22,6 +22,9 @@ export interface MailBackend {
     attachment: Attachment,
     onProgress: (downloaded: number) => void,
   ) => Promise<void>;
+  listBlocked: () => Promise<string[]>;
+  block: (email: string) => Promise<void>;
+  unblock: (email: string) => Promise<void>;
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   signOut?: () => Promise<void>;

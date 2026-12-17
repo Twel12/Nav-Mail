@@ -1,7 +1,8 @@
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
+import { contacts } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { allViews } from "@/features/mailbox/views";
 import { type PaletteHandlers, type PaletteItem, paletteItems } from "./paletteItems";
@@ -15,7 +16,11 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
   const mailbox = useMailbox();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const items = paletteItems(query, mailbox.threads, allViews(mailbox), {
+  const people = useMemo(
+    () => contacts(mailbox.threads, mailbox.account.email),
+    [mailbox.threads, mailbox.account.email],
+  );
+  const items = paletteItems(query, mailbox.threads, allViews(mailbox), people, {
     ...handlers,
     onSync: mailbox.sync,
     onSignOut: mailbox.signOut,

@@ -1,5 +1,5 @@
 import { dateGroup } from "@/lib/format";
-import type { Label, Thread, View } from "@/types/mail";
+import type { Label, Person, Thread, View } from "@/types/mail";
 
 export function lastMessage(thread: Thread) {
   return thread.messages[thread.messages.length - 1];
@@ -7,6 +7,43 @@ export function lastMessage(thread: Thread) {
 
 export function hasAttachments(thread: Thread) {
   return thread.messages.some((message) => message.hasAttachments);
+}
+
+export function canReportSpam(thread: Thread) {
+  return thread.folder === "inbox" || thread.folder === "archive";
+}
+
+export function correspondent(thread: Thread, accountEmail: string): Person | undefined {
+  for (let i = thread.messages.length - 1; i >= 0; i--) {
+    const { from } = thread.messages[i];
+    if (from.email.toLowerCase() !== accountEmail.toLowerCase()) return from;
+  }
+}
+
+export function involves(thread: Thread, email: string) {
+  const address = email.toLowerCase();
+  return thread.messages.some((message) =>
+    [message.from, ...message.to, ...message.cc].some((p) => p.email.toLowerCase() === address),
+  );
+}
+
+export function contacts(threads: Thread[], accountEmail: string): Person[] {
+  const seen = new Map<string, { person: Person; count: number }>();
+  for (const { messages } of threads) {
+    for (const message of messages) {
+      for (const person of [message.from, ...message.to, ...message.cc]) {
+        const key = person.email.toLowerCase();
+        if (key === accountEmail.toLowerCase()) continue;
+        const entry = seen.get(key);
+        if (!entry) seen.set(key, { person, count: 1 });
+        else {
+          entry.count++;
+          if (!entry.person.name || entry.person.name.toLowerCase() === key) entry.person = person;
+        }
+      }
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.count - a.count).map((entry) => entry.person);
 }
 
 export function threadsInView(threads: Thread[], view: View) {

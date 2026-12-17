@@ -2,7 +2,7 @@ import { LogOut, Moon, RefreshCw, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { lastMessage } from "@/features/mailbox/selectors";
-import type { Thread, View } from "@/types/mail";
+import type { Person, Thread, View } from "@/types/mail";
 
 export interface PaletteItem {
   key: string;
@@ -20,6 +20,7 @@ export interface PaletteHandlers {
   onSync: () => void;
   onSignOut?: () => void;
   onSelectView: (view: View) => void;
+  onSelectPerson: (person: Person) => void;
   onOpenThread: (thread: Thread) => void;
 }
 
@@ -32,10 +33,15 @@ function matchesThread(thread: Thread, query: string) {
   );
 }
 
+function matchesPerson(person: Person, query: string) {
+  return person.name.toLowerCase().includes(query) || person.email.toLowerCase().startsWith(query);
+}
+
 export function paletteItems(
   query: string,
   threads: Thread[],
   views: View[],
+  people: Person[],
   handlers: PaletteHandlers,
 ): PaletteItem[] {
   const q = query.trim().toLowerCase();
@@ -70,6 +76,17 @@ export function paletteItems(
     })),
   ];
 
+  const matchingPeople = (q ? people.filter((person) => matchesPerson(person, q)) : [])
+    .slice(0, 5)
+    .map((person) => ({
+      key: person.email,
+      section: "People",
+      icon: <Avatar person={person} size={20} />,
+      title: person.name || person.email,
+      detail: person.name && person.name !== person.email ? person.email : undefined,
+      run: () => handlers.onSelectPerson(person),
+    }));
+
   const emails = threads
     .filter((thread) => thread.folder !== "trash" && (!q || matchesThread(thread, q)))
     .slice(0, q ? 8 : 5)
@@ -82,5 +99,9 @@ export function paletteItems(
       run: () => handlers.onOpenThread(thread),
     }));
 
-  return [...actions.filter((item) => !q || item.title.toLowerCase().includes(q)), ...emails];
+  return [
+    ...actions.filter((item) => !q || item.title.toLowerCase().includes(q)),
+    ...matchingPeople,
+    ...emails,
+  ];
 }

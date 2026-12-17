@@ -4,6 +4,7 @@ import type { Label, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
 import { type Mailbox, MailboxContext } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
+import { canReportSpam } from "./selectors";
 
 interface Props {
   backend: MailBackend;
@@ -16,6 +17,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
+  const [blocked, setBlocked] = useState<string[]>([]);
 
   const refresh = useCallback(
     () =>
@@ -31,8 +33,9 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
 
   const showStatus = useCallback(
     (next: SyncStatus) => {
-      if (next.state === "error" && next.kind === "auth") onSignedOut(next.message);
-      else setStatus(next);
+      if (next.state === "error" && (next.kind === "auth" || next.kind === "permission")) {
+        onSignedOut(next.message);
+      } else setStatus(next);
     },
     [onSignedOut],
   );
@@ -52,6 +55,12 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
       onChanged: () => refresh().catch(fail),
     });
   }, [backend, refresh, showStatus, fail]);
+
+  useEffect(() => {
+    backend.listBlocked().then(setBlocked, (error) => {
+      if (toCommandError(error).kind !== "permission") fail(error);
+    });
+  }, [backend, fail]);
 
   const modify = (id: string, change: ThreadChange) => {
     dispatch({ type: "patch", id, change });
@@ -81,6 +90,19 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     moveToInbox: (id) => modify(id, { folder: "inbox" }),
     setUnread: (id, unread) => modify(id, { unread }),
     toggleStar: (id) => modify(id, { starred: !threads.find((t) => t.id === id)?.starred }),
+    blocked,
+    block: (id, email) => {
+      const thread = threads.find((t) => t.id === id)!;
+      backend.block(email).then(() => {
+        setBlocked((list) => [...list, email.toLowerCase()]);
+        if (canReportSpam(thread)) modify(id, { folder: "spam" });
+      }, fail);
+    },
+    unblock: (email) => {
+      backend.unblock(email).then(() => {
+        setBlocked((list) => list.filter((address) => address !== email.toLowerCase()));
+      }, fail);
+    },
     send: (draft, threadId) => upsert(backend.send(draft, threadId)),
     loadThread,
     saveAttachment: backend.saveAttachment,
