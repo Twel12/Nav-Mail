@@ -25,6 +25,7 @@ pub async fn sync_now(app: &AppHandle) -> Result<()> {
     match sync::sync(&gmail, &state.store).await {
         Ok(()) => Ok(app.emit("sync-finished", ())?),
         Err(error) => {
+            eprintln!("sync failed: {error:?}");
             app.emit("sync-failed", &error)?;
             Err(error)
         }
