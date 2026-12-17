@@ -1,0 +1,95 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Person {
+    pub name: String,
+    pub email: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Label {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Folder {
+    Inbox,
+    Archive,
+    Trash,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Body {
+    pub text: Option<String>,
+    pub html: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Message {
+    pub id: String,
+    pub from: Person,
+    pub to: Vec<Person>,
+    pub date: i64,
+    pub snippet: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<Body>,
+    pub rfc_message_id: Option<String>,
+    pub references: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Thread {
+    pub id: String,
+    pub subject: String,
+    pub messages: Vec<Message>,
+    pub labels: Vec<String>,
+    pub folder: Folder,
+    pub unread: bool,
+    pub starred: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct ThreadChange {
+    pub folder: Option<Folder>,
+    pub unread: Option<bool>,
+    pub starred: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Draft {
+    pub to: String,
+    pub subject: String,
+    pub body: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Session {
+    pub configured: bool,
+    pub account: Option<Person>,
+}
+
+impl Thread {
+    pub fn last_date(&self) -> i64 {
+        self.messages.last().map_or(0, |m| m.date)
+    }
+
+    pub fn has_bodies(&self) -> bool {
+        self.messages.iter().all(|m| m.body.is_some())
+    }
+
+    pub fn apply(&mut self, change: &ThreadChange) {
+        if let Some(folder) = change.folder {
+            self.folder = folder;
+        }
+        if let Some(unread) = change.unread {
+            self.unread = unread;
+        }
+        if let Some(starred) = change.starred {
+            self.starred = starred;
+        }
+    }
+}

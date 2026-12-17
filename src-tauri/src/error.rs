@@ -1,0 +1,49 @@
+use serde::{Serialize, Serializer, ser::SerializeStruct};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Gmail is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env")]
+    NotConfigured,
+    #[error("Not signed in")]
+    NotSignedIn,
+    #[error("Sign-in failed: {0}")]
+    Auth(String),
+    #[error("Gmail returned {status}: {message}")]
+    Api { status: u16, message: String },
+    #[error("Gmail history is too old to sync incrementally")]
+    HistoryExpired,
+    #[error("Network error: {0}")]
+    Http(#[from] reqwest::Error),
+    #[error("Database error: {0}")]
+    Database(#[from] rusqlite::Error),
+    #[error("Keychain error: {0}")]
+    Keychain(#[from] keyring::Error),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Tauri(#[from] tauri::Error),
+}
+
+impl Error {
+    fn kind(&self) -> &'static str {
+        match self {
+            Error::NotConfigured => "notConfigured",
+            Error::NotSignedIn | Error::Auth(_) => "auth",
+            Error::Http(_) => "network",
+            _ => "other",
+        }
+    }
+}
+
+impl Serialize for Error {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut state = serializer.serialize_struct("Error", 2)?;
+        state.serialize_field("kind", self.kind())?;
+        state.serialize_field("message", &self.to_string())?;
+        state.end()
+    }
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;

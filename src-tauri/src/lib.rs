@@ -1,5 +1,9 @@
-#[allow(dead_code)]
+#![allow(dead_code, unused_imports)]
+
+mod auth;
 mod config;
+mod error;
+mod model;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
