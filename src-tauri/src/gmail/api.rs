@@ -107,3 +107,19 @@ pub struct MessageRef {
 pub struct SentMessage {
     pub thread_id: String,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct ErrorBody {
+    pub error: ErrorDetail,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ErrorDetail {
+    #[serde(default)]
+    pub errors: Vec<ErrorReason>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ErrorReason {
+    pub reason: String,
+}

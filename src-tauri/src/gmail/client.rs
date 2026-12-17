@@ -1,10 +1,12 @@
+use std::time::Duration;
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use super::api::{ApiThread, HistoryList, LabelList, Profile, SentMessage, ThreadList};
+use super::api::{ApiThread, ErrorBody, HistoryList, LabelList, Profile, SentMessage, ThreadList};
 use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
@@ -13,6 +15,8 @@ use crate::{
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const METADATA_HEADERS: [&str; 6] = ["Subject", "From", "To", "Date", "Message-ID", "References"];
+const FIRST_BACKOFF: Duration = Duration::from_secs(1);
+const MAX_BACKOFF: Duration = Duration::from_secs(32);
 
 pub enum Format {
     Metadata,
@@ -135,22 +139,32 @@ impl Gmail {
     }
 
     async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
-        let response = request
-            .bearer_auth(self.access_token().await?)
-            .send()
-            .await?;
-        let status = response.status();
-        if status.is_success() {
-            return Ok(response.json().await?);
+        let mut backoff = FIRST_BACKOFF;
+        loop {
+            let response = request
+                .try_clone()
+                .expect("request bodies are in memory")
+                .bearer_auth(self.access_token().await?)
+                .send()
+                .await?;
+            let status = response.status();
+            if status.is_success() {
+                return Ok(response.json().await?);
+            }
+            if status == StatusCode::UNAUTHORIZED {
+                return Err(Error::Auth("Gmail rejected the saved sign-in".into()));
+            }
+            let message = response.text().await.unwrap_or_default();
+            if !is_rate_limited(status, &message) || backoff > MAX_BACKOFF {
+                return Err(Error::Api {
+                    status: status.as_u16(),
+                    message,
+                });
+            }
+            let jitter = Duration::from_millis(rand::random_range(0..1000));
+            tokio::time::sleep(backoff + jitter).await;
+            backoff *= 2;
         }
-        if status == StatusCode::UNAUTHORIZED {
-            return Err(Error::Auth("Gmail rejected the saved sign-in".into()));
-        }
-        let message = response.text().await.unwrap_or_default();
-        Err(Error::Api {
-            status: status.as_u16(),
-            message,
-        })
     }
 
     async fn access_token(&self) -> Result<String> {
@@ -160,5 +174,53 @@ impl Gmail {
             token_store::save(&self.account, &tokens)?;
         }
         Ok(tokens.access_token.clone())
+    }
+}
+
+fn is_rate_limited(status: StatusCode, body: &str) -> bool {
+    status == StatusCode::TOO_MANY_REQUESTS
+        || status == StatusCode::FORBIDDEN
+            && serde_json::from_str::<ErrorBody>(body).is_ok_and(|body| {
+                body.error.errors.iter().any(|e| {
+                    matches!(
+                        e.reason.as_str(),
+                        "rateLimitExceeded" | "userRateLimitExceeded"
+                    )
+                })
+            })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn error(reason: &str) -> String {
+        json!({ "error": { "code": 403, "errors": [{ "reason": reason }] } }).to_string()
+    }
+
+    #[test]
+    fn retries_quota_errors() {
+        assert!(is_rate_limited(StatusCode::TOO_MANY_REQUESTS, ""));
+        assert!(is_rate_limited(
+            StatusCode::FORBIDDEN,
+            &error("rateLimitExceeded")
+        ));
+        assert!(is_rate_limited(
+            StatusCode::FORBIDDEN,
+            &error("userRateLimitExceeded")
+        ));
+    }
+
+    #[test]
+    fn does_not_retry_other_errors() {
+        assert!(!is_rate_limited(
+            StatusCode::FORBIDDEN,
+            &error("insufficientPermissions")
+        ));
+        assert!(!is_rate_limited(StatusCode::FORBIDDEN, "not json"));
+        assert!(!is_rate_limited(
+            StatusCode::BAD_REQUEST,
+            &error("rateLimitExceeded")
+        ));
     }
 }

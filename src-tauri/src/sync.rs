@@ -12,7 +12,7 @@ use crate::{
 const RECENT_LIMIT: u32 = 150;
 const INBOX_LIMIT: u32 = 100;
 const TRASH_LIMIT: u32 = 25;
-const CONCURRENT_REQUESTS: usize = 8;
+const CONCURRENT_REQUESTS: usize = 4;
 
 pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {
     let profile = gmail.profile().await?;
