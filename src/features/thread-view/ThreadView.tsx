@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
-import { lastMessage, threadLabels } from "@/features/mailbox/selectors";
+import { lastMessage, latestDraft, threadLabels } from "@/features/mailbox/selectors";
 import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
@@ -10,7 +10,7 @@ import { blockAction, type ThreadAction } from "@/features/mailbox/threadActions
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
-import type { Thread } from "@/types/mail";
+import type { SavedDraft, Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
 import { ReplyActions } from "./ReplyActions";
 import { ReplyBox } from "./ReplyBox";
@@ -28,10 +28,12 @@ interface Props {
 
 export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, theme }: Props) {
   const mailbox = useMailbox();
-  const { account, labels, loadThread } = mailbox;
+  const { account, labels, loadThread, openDraft } = mailbox;
   const block = blockAction(thread, mailbox);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
+  const [saved, setSaved] = useState<SavedDraft>();
+  const draft = latestDraft(thread);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
     (mode) => mode !== "replyAll" || canReplyAll(thread, account),
   );
@@ -48,6 +50,18 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, 
 
   const lastId = lastMessage(thread).id;
   const isExpanded = (id: string) => (id === lastId) !== toggled.has(id);
+
+  const resumeDraft = (messageId: string) =>
+    openDraft(messageId).then((opened) => {
+      if (!opened) return;
+      setSaved(opened);
+      setReplyMode("reply");
+    });
+
+  const closeReply = () => {
+    setReplyMode(null);
+    setSaved(undefined);
+  };
 
   const toggle = (id: string) => {
     const next = new Set(toggled);
@@ -103,21 +117,35 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, 
             </div>
           )}
 
-          {thread.messages.map((message) => (
-            <MessageItem
-              key={message.id}
-              message={message}
-              expanded={isExpanded(message.id)}
-              onToggle={() => toggle(message.id)}
-              theme={theme}
-            />
-          ))}
+          {thread.messages
+            .filter((message) => !message.draft)
+            .map((message) => (
+              <MessageItem
+                key={message.id}
+                message={message}
+                expanded={isExpanded(message.id)}
+                onToggle={() => toggle(message.id)}
+                theme={theme}
+              />
+            ))}
 
           <div className="thread-view__reply">
             {replyMode ? (
-              <ReplyBox thread={thread} mode={replyMode} onClose={() => setReplyMode(null)} />
+              <ReplyBox thread={thread} mode={replyMode} saved={saved} onClose={closeReply} />
             ) : (
-              <ReplyActions modes={modes} onSelect={setReplyMode} />
+              <>
+                {draft && (
+                  <button
+                    type="button"
+                    className="thread-view__draft"
+                    onClick={() => resumeDraft(draft.id)}
+                  >
+                    <span className="thread-view__draft-label">Draft</span>
+                    <span className="thread-view__draft-snippet">{draft.snippet}</span>
+                  </button>
+                )}
+                <ReplyActions modes={modes} onSelect={setReplyMode} />
+              </>
             )}
           </div>
         </article>

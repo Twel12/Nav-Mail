@@ -1,16 +1,33 @@
-import type { MailBackend } from "@/features/mailbox/backend";
+import type { MailBackend, SyncListener } from "@/features/mailbox/backend";
 import { applyChange, createMessage, createSentThread } from "@/features/mailbox/threads";
-import type { Thread } from "@/types/mail";
+import type { Draft, Message, Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFolders, demoViews } from "./demoViews";
 
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
   let threads = initialThreads;
   let blocked: string[] = [];
+  let listener: SyncListener | undefined;
+  const drafts = new Map<string, Draft>();
   const find = (id: string) => threads.find((thread) => thread.id === id)!;
+  const holding = (messageId: string) =>
+    threads.find((thread) => thread.messages.some((message) => message.id === messageId));
   const save = (thread: Thread) => {
     threads = [thread, ...threads.filter((t) => t.id !== thread.id)];
     return thread;
+  };
+  const withDraft = (thread: Thread, id: string, message?: Message): Thread => ({
+    ...thread,
+    messages: [...thread.messages.filter((m) => m.id !== id), ...(message ? [message] : [])],
+  });
+
+  const deleteDraft = async (id: string) => {
+    drafts.delete(id);
+    const thread = holding(id);
+    if (!thread) return;
+    const next = withDraft(thread, id);
+    if (next.messages.length) save(next);
+    else threads = threads.filter((t) => t.id !== thread.id);
   };
 
   return {
@@ -23,10 +40,42 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     modifyThread: async (id, change) => {
       save(applyChange(find(id), change));
     },
-    send: async (draft, threadId) => {
-      if (!threadId) return save(createSentThread(draft, demoAccount));
+    send: async (draft, threadId, draftId) => {
+      const draftThread = draftId ? holding(draftId) : undefined;
+      if (draftId) await deleteDraft(draftId);
+      if (!threadId) {
+        const thread = createSentThread(draft, demoAccount);
+        return save({ ...thread, id: draftThread?.id ?? thread.id });
+      }
       const thread = find(threadId);
       return save({ ...thread, messages: [...thread.messages, createMessage(demoAccount, draft)] });
+    },
+    saveDraft: async (draft, threadId, draftId) => {
+      const id = draftId ?? crypto.randomUUID();
+      drafts.set(id, draft);
+      const message = { ...createMessage(demoAccount, draft), id, draft: true };
+      if (threadId) {
+        save(withDraft(find(threadId), id, message));
+        return id;
+      }
+      const thread = createSentThread(draft, demoAccount);
+      save({ ...thread, id: holding(id)?.id ?? thread.id, folder: "drafts", messages: [message] });
+      return id;
+    },
+    deleteDraft,
+    openDraft: async (messageId) => {
+      const thread = holding(messageId)!;
+      const message = thread.messages.find((m) => m.id === messageId)!;
+      const draft = drafts.get(messageId);
+      return {
+        id: messageId,
+        to: message.to,
+        cc: message.cc,
+        bcc: message.bcc,
+        subject: draft?.subject ?? thread.subject,
+        text: message.body?.text ?? "",
+        attachments: draft?.attachments ?? [],
+      };
     },
     saveAttachment: async (_messageId, attachment, onProgress) => {
       for (let step = 1; step <= 10; step++) {
@@ -41,7 +90,12 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     unblock: async (email) => {
       blocked = blocked.filter((address) => address !== email.toLowerCase());
     },
-    sync: async () => {},
-    subscribe: () => () => {},
+    sync: async () => listener?.onChanged(),
+    subscribe: (next) => {
+      listener = next;
+      return () => {
+        listener = undefined;
+      };
+    },
   };
 }

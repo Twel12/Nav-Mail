@@ -51,6 +51,8 @@ pub struct Message {
     pub snippet: String,
     #[serde(default)]
     pub has_attachments: bool,
+    #[serde(default)]
+    pub draft: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
     pub rfc_message_id: Option<String>,
@@ -88,12 +90,25 @@ pub struct Draft {
     pub attachments: Vec<OutgoingAttachment>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutgoingAttachment {
     pub filename: String,
     pub mime_type: String,
+    #[serde(default)]
+    pub size: u64,
     pub data: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SavedDraft {
+    pub id: String,
+    pub to: Vec<Person>,
+    pub cc: Vec<Person>,
+    pub bcc: Vec<Person>,
+    pub subject: String,
+    pub text: String,
+    pub attachments: Vec<OutgoingAttachment>,
 }
 
 #[derive(Debug, Serialize)]

@@ -202,6 +202,7 @@ mod tests {
                 date: 0,
                 snippet: "Are we on?".into(),
                 has_attachments: false,
+                draft: false,
                 body: None,
                 rfc_message_id: None,
                 references: None,

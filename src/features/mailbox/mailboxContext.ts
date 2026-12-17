@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { Draft, Label, Person, Thread, View } from "@/types/mail";
+import type { Draft, Label, Person, SavedDraft, Thread, View } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
 import type { ThreadState } from "./threads";
 
@@ -21,7 +21,10 @@ export interface Mailbox {
   block: (id: string, email: string) => void;
   unblock: (email: string) => void;
   restore: (states: ThreadState[]) => void;
-  send: (draft: Draft, threadId?: string) => void;
+  send: (draft: Draft, threadId?: string, draftId?: string) => void;
+  saveDraft: (draft: Draft, threadId?: string, draftId?: string) => Promise<string | undefined>;
+  deleteDraft: (id: string) => Promise<void>;
+  openDraft: (messageId: string) => Promise<SavedDraft | undefined>;
   loadThread: (id: string) => void;
   saveAttachment: MailBackend["saveAttachment"];
   sync: () => void;

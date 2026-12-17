@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
-import { canReplyAll, forwardBody, forwardedText, forwardHtml, replyFields } from "./replies";
+import {
+  canReplyAll,
+  forwardBody,
+  forwardedText,
+  forwardHtml,
+  replyFields,
+  savedFields,
+} from "./replies";
 
 const sam = { name: "Sam", email: "sam@example.com" };
 
@@ -128,5 +135,25 @@ describe("forwardHtml", () => {
     expect(forwardHtml("", message, "Plans")).toContain(
       '<div style="white-space:pre-wrap">a &lt; b</div>',
     );
+  });
+});
+
+describe("savedFields", () => {
+  it("formats the saved recipients", () => {
+    const saved = {
+      id: "r1",
+      to: [maya],
+      cc: [{ name: "Chen, Leo", email: "leo@example.com" }],
+      bcc: [],
+      subject: "Re: Plans",
+      text: "",
+      attachments: [],
+    };
+    expect(savedFields(saved)).toEqual({
+      to: "Maya Chen <maya@example.com>",
+      cc: '"Chen, Leo" <leo@example.com>',
+      bcc: "",
+      subject: "Re: Plans",
+    });
   });
 });

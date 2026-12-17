@@ -7,9 +7,9 @@ use base64::{
 use super::{
     address::{parse_address, parse_address_list},
     api::{ApiMessage, ApiThread, Part},
-    labels::{INBOX, SPAM, STARRED, TRASH, UNREAD},
+    labels::{DRAFT, INBOX, SPAM, STARRED, TRASH, UNREAD},
 };
-use crate::model::{Attachment, Body, Folder, Message, Thread};
+use crate::model::{Attachment, Body, Folder, Message, SavedDraft, Thread};
 
 pub(super) const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
     &URL_SAFE,
@@ -77,11 +77,28 @@ fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
         date: api.internal_date.parse().unwrap_or_default(),
         snippet: clean_snippet(&decode_entities(&api.snippet)),
         has_attachments,
+        draft: api.label_ids.iter().any(|l| l == DRAFT),
         body,
         rfc_message_id: header(payload, "Message-ID").map(str::to_string),
         references: header(payload, "References").map(str::to_string),
         id: api.id,
     }
+}
+
+pub fn to_saved_draft(id: String, api: &ApiMessage) -> (SavedDraft, Vec<Attachment>) {
+    let payload = &api.payload;
+    let body = extract_body(payload);
+    let list = |name| parse_address_list(header(payload, name).unwrap_or_default());
+    let draft = SavedDraft {
+        id,
+        to: list("To"),
+        cc: list("Cc"),
+        bcc: list("Bcc"),
+        subject: header(payload, "Subject").unwrap_or_default().to_string(),
+        text: body.text.unwrap_or_default(),
+        attachments: Vec::new(),
+    };
+    (draft, body.attachments)
 }
 
 fn header<'a>(part: &'a Part, name: &str) -> Option<&'a str> {
@@ -280,6 +297,28 @@ mod tests {
                 size: 48210,
             }]
         );
+    }
+
+    #[test]
+    fn marks_drafts() {
+        let json = MESSAGE.replace("\"INBOX\", ", "\"DRAFT\", ");
+        let thread = to_thread(thread_json(&json), false);
+        assert!(thread.messages[0].draft);
+        assert!(thread.labels.iter().any(|l| l == DRAFT));
+        assert!(!to_thread(thread_json(MESSAGE), false).messages[0].draft);
+    }
+
+    #[test]
+    fn reads_a_saved_draft() {
+        let thread: ApiThread = thread_json(MESSAGE);
+        let (draft, attachments) = to_saved_draft("r1".into(), &thread.messages[0]);
+        assert_eq!(draft.id, "r1");
+        assert_eq!(draft.subject, "Invoice ready");
+        assert_eq!(draft.to[0].email, "alex@example.com");
+        assert_eq!(draft.cc.len(), 2);
+        assert!(draft.bcc.is_empty());
+        assert_eq!(draft.text, "Hello world");
+        assert_eq!(attachments[0].id, "att1");
     }
 
     #[test]

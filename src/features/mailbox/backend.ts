@@ -1,4 +1,13 @@
-import type { Attachment, Draft, Label, Person, Thread, ThreadChange, View } from "@/types/mail";
+import type {
+  Attachment,
+  Draft,
+  Label,
+  Person,
+  SavedDraft,
+  Thread,
+  ThreadChange,
+  View,
+} from "@/types/mail";
 
 export type SyncStatus =
   { state: "idle" } | { state: "syncing" } | { state: "error"; kind: string; message: string };
@@ -16,7 +25,10 @@ export interface MailBackend {
   listThreads: () => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
-  send: (draft: Draft, threadId?: string) => Promise<Thread>;
+  send: (draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
+  saveDraft: (draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
+  deleteDraft: (id: string) => Promise<void>;
+  openDraft: (messageId: string) => Promise<SavedDraft>;
   saveAttachment: (
     messageId: string,
     attachment: Attachment,

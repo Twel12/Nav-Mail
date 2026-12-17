@@ -289,6 +289,7 @@ mod tests {
                 date,
                 snippet: "snippet".into(),
                 has_attachments: false,
+                draft: false,
                 body: body.map(|text| Body {
                     text: Some(text.into()),
                     html: None,

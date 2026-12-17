@@ -160,6 +160,26 @@ export function blocksToText(blocks: Block[]) {
     .trim();
 }
 
+const textPrefixes: [RegExp, BlockType, boolean?][] = [
+  [/^• /, "bullet"],
+  [/^\d+\. /, "numbered"],
+  [/^☐ /, "todo", false],
+  [/^☑ /, "todo", true],
+  [/^> /, "quote"],
+];
+
+export function textToBlocks(text: string): Block[] {
+  if (!text) return [newBlock()];
+  return text.split(/\r?\n/).map((line) => {
+    if (line === "———") return newBlock("divider");
+    const match = textPrefixes.find(([prefix]) => prefix.test(line));
+    if (!match) return newBlock("text", line);
+    const [prefix, type, checked] = match;
+    const block = newBlock(type, line.replace(prefix, ""));
+    return checked === undefined ? block : { ...block, checked };
+  });
+}
+
 const listTags: Partial<Record<BlockType, string>> = {
   bullet: "<ul>",
   numbered: "<ol>",

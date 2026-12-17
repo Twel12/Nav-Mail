@@ -107,6 +107,35 @@
   border-top: 1px solid var(--border);
 }
 
+.thread-view__draft {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.thread-view__draft:hover {
+  background: var(--hover);
+}
+
+.thread-view__draft-label {
+  flex-shrink: 0;
+  color: var(--c-red);
+}
+
+.thread-view__draft-snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
 .reply-actions {
   display: flex;
   flex-wrap: wrap;

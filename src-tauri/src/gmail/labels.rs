@@ -7,6 +7,7 @@ pub const STARRED: &str = "STARRED";
 pub const TRASH: &str = "TRASH";
 pub const SPAM: &str = "SPAM";
 pub const SENT: &str = "SENT";
+pub const DRAFT: &str = "DRAFT";
 pub const PERSONAL: &str = "CATEGORY_PERSONAL";
 
 const COLORS: [&str; 8] = [

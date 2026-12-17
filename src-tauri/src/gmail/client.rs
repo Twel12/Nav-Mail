@@ -7,8 +7,8 @@ use serde_json::json;
 use tokio::sync::Mutex;
 
 use super::api::{
-    AddedMessage, ApiThread, AttachmentData, ErrorBody, FilterList, HistoryList, LabelList,
-    Profile, SentMessage, ThreadList,
+    AddedMessage, ApiDraft, ApiMessage, ApiThread, AttachmentData, DraftList, DraftRef, ErrorBody,
+    FilterList, HistoryList, LabelList, Profile, SentMessage, ThreadList,
 };
 use super::convert::BASE64_URL;
 use super::labels::{INBOX, SPAM, TRASH};
@@ -176,25 +176,79 @@ impl Gmail {
     }
 
     pub async fn send(&self, raw: &str, thread_id: Option<&str>) -> Result<SentMessage> {
-        let boundary = format!("mail-{:016x}", rand::random::<u64>());
-        let metadata = match thread_id {
-            Some(id) => json!({ "threadId": id }),
-            None => json!({}),
-        };
-        let body = format!(
-            "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
-             --{boundary}\r\nContent-Type: message/rfc822\r\n\r\n{raw}\r\n--{boundary}--\r\n"
-        );
-        let request = self
-            .http
-            .post(format!("{UPLOAD}/messages/send"))
-            .query(&[("uploadType", "multipart")])
-            .header(
-                CONTENT_TYPE,
-                format!("multipart/related; boundary={boundary}"),
-            )
-            .body(body);
-        self.execute(request).await
+        let request = self.http.post(format!("{UPLOAD}/messages/send"));
+        self.upload(request, thread_meta(thread_id), raw).await
+    }
+
+    pub async fn send_draft(
+        &self,
+        id: &str,
+        raw: &str,
+        thread_id: Option<&str>,
+    ) -> Result<SentMessage> {
+        let request = self.http.post(format!("{UPLOAD}/drafts/send"));
+        let metadata = json!({ "id": id, "message": thread_meta(thread_id) });
+        match self.upload(request, metadata, raw).await {
+            Err(Error::Api { status: 404, .. }) => self.send(raw, thread_id).await,
+            result => result,
+        }
+    }
+
+    pub async fn save_draft(
+        &self,
+        id: Option<&str>,
+        raw: &str,
+        thread_id: Option<&str>,
+    ) -> Result<String> {
+        let metadata = json!({ "message": thread_meta(thread_id) });
+        if let Some(id) = id {
+            let request = self.http.put(format!("{UPLOAD}/drafts/{id}"));
+            match self
+                .upload::<DraftRef>(request, metadata.clone(), raw)
+                .await
+            {
+                Err(Error::Api { status: 404, .. }) => {}
+                result => return result.map(|draft| draft.id),
+            }
+        }
+        let request = self.http.post(format!("{UPLOAD}/drafts"));
+        let draft: DraftRef = self.upload(request, metadata, raw).await?;
+        Ok(draft.id)
+    }
+
+    pub async fn delete_draft(&self, id: &str) -> Result<()> {
+        match self
+            .request(self.http.delete(format!("{API}/drafts/{id}")))
+            .await
+        {
+            Err(Error::Api { status: 404, .. }) => Ok(()),
+            result => result.map(drop),
+        }
+    }
+
+    pub async fn draft_for_message(&self, message_id: &str) -> Result<Option<String>> {
+        let mut page_token: Option<String> = None;
+        loop {
+            let mut query = vec![("maxResults", "500".to_string())];
+            if let Some(token) = page_token.take() {
+                query.push(("pageToken", token));
+            }
+            let page: DraftList = self.get("/drafts", &query).await?;
+            if let Some(draft) = page.drafts.into_iter().find(|d| d.message.id == message_id) {
+                return Ok(Some(draft.id));
+            }
+            match page.next_page_token {
+                Some(token) => page_token = Some(token),
+                None => return Ok(None),
+            }
+        }
+    }
+
+    pub async fn draft_message(&self, id: &str) -> Result<ApiMessage> {
+        let draft: ApiDraft = self
+            .get(&format!("/drafts/{id}"), &[("format", "full")])
+            .await?;
+        Ok(draft.message)
     }
 
     pub async fn blocked_senders(&self) -> Result<Vec<String>> {
@@ -238,6 +292,27 @@ impl Gmail {
             self.request(self.http.delete(url)).await?;
         }
         Ok(())
+    }
+
+    async fn upload<T: DeserializeOwned>(
+        &self,
+        request: RequestBuilder,
+        metadata: serde_json::Value,
+        raw: &str,
+    ) -> Result<T> {
+        let boundary = format!("mail-{:016x}", rand::random::<u64>());
+        let body = format!(
+            "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
+             --{boundary}\r\nContent-Type: message/rfc822\r\n\r\n{raw}\r\n--{boundary}--\r\n"
+        );
+        let request = request
+            .query(&[("uploadType", "multipart")])
+            .header(
+                CONTENT_TYPE,
+                format!("multipart/related; boundary={boundary}"),
+            )
+            .body(body);
+        self.execute(request).await
     }
 
     async fn get<T: DeserializeOwned>(
@@ -298,6 +373,13 @@ impl Gmail {
             token_store::save(&self.account, &tokens)?;
         }
         Ok(tokens.access_token.clone())
+    }
+}
+
+fn thread_meta(thread_id: Option<&str>) -> serde_json::Value {
+    match thread_id {
+        Some(id) => json!({ "threadId": id }),
+        None => json!({}),
     }
 }
 

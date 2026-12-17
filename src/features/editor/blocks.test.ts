@@ -10,6 +10,7 @@ import {
   nearestEditable,
   newBlock,
   splitBlock,
+  textToBlocks,
   toggleBlockType,
 } from "./blocks";
 
@@ -164,5 +165,34 @@ describe("toggleBlockType", () => {
   it("switches between list kinds", () => {
     const blocks = [newBlock("bullet", "milk")];
     expect(toggleBlockType(blocks, 0, "numbered", 0).blocks[0].type).toBe("numbered");
+  });
+});
+
+describe("textToBlocks", () => {
+  const shape = (blocks: Block[]) =>
+    blocks.map(({ type, text, checked }) => ({ type, text, checked }));
+
+  it("reads back what blocksToText wrote", () => {
+    const blocks = [
+      newBlock("text", "Hi Maya,"),
+      newBlock("text", ""),
+      newBlock("bullet", "milk"),
+      newBlock("numbered", "first"),
+      newBlock("numbered", "second"),
+      { ...newBlock("todo", "call"), checked: true },
+      { ...newBlock("todo", "book"), checked: false },
+      newBlock("quote", "said"),
+      newBlock("divider"),
+      newBlock("text", "Alex"),
+    ];
+    expect(shape(textToBlocks(blocksToText(blocks)))).toEqual(shape(blocks));
+  });
+
+  it("starts empty drafts with one text block", () => {
+    expect(shape(textToBlocks(""))).toEqual([{ type: "text", text: "", checked: undefined }]);
+  });
+
+  it("splits Windows line endings", () => {
+    expect(textToBlocks("a\r\nb").map((block) => block.text)).toEqual(["a", "b"]);
   });
 });

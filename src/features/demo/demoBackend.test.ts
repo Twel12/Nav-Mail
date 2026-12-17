@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeThread, maya } from "@/test/fixtures";
+import { account, makeThread, maya } from "@/test/fixtures";
 import { createDemoBackend } from "./demoBackend";
 import { demoAccount } from "./demoData";
 
@@ -37,5 +37,34 @@ describe("createDemoBackend", () => {
     expect(reply.body?.text).toBe("Thanks!");
     expect(reply.to).toEqual([maya]);
     expect(reply.from).toEqual(demoAccount);
+  });
+});
+
+describe("demo drafts", () => {
+  it("keeps a new draft in its own thread until it is sent", async () => {
+    const backend = createDemoBackend([]);
+    const id = await backend.saveDraft({ ...draft, to: "sam@example.com" });
+    expect(await backend.saveDraft({ ...draft, subject: "Hello" }, undefined, id)).toBe(id);
+    const [thread] = await backend.listThreads();
+    expect(thread.subject).toBe("Hello");
+    expect(thread.messages).toHaveLength(1);
+    expect((await backend.openDraft(thread.messages[0].id)).subject).toBe("Hello");
+    const sent = await backend.send({ ...draft, to: "sam@example.com" }, undefined, id);
+    const threads = await backend.listThreads();
+    expect(threads).toHaveLength(1);
+    expect(sent.id).toBe(thread.id);
+    expect(threads[0].messages[0].draft).toBeUndefined();
+  });
+
+  it("replaces a reply draft in place and deletes it", async () => {
+    const thread = makeThread();
+    const backend = createDemoBackend([thread]);
+    const id = await backend.saveDraft({ ...draft, to: account.email }, thread.id);
+    await backend.saveDraft({ ...draft, body: "Later" }, thread.id, id);
+    const [saved] = await backend.listThreads();
+    expect(saved.messages.map((m) => m.draft ?? false)).toEqual([false, true]);
+    expect(saved.messages[1].snippet).toBe("Later");
+    await backend.deleteDraft(id);
+    expect((await backend.listThreads())[0].messages).toHaveLength(1);
   });
 });

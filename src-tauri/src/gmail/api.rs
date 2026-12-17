@@ -139,6 +139,30 @@ pub struct SentMessage {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftList {
+    #[serde(default)]
+    pub drafts: Vec<DraftRef>,
+    pub next_page_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DraftRef {
+    pub id: String,
+    pub message: DraftMessageRef,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DraftMessageRef {
+    pub id: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ApiDraft {
+    pub message: ApiMessage,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct FilterList {
     #[serde(default)]
     pub filter: Vec<Filter>,

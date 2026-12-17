@@ -1,59 +1,74 @@
 import { Pencil } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
 import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
+import { useDraftAutosave } from "@/features/composer/useDraftAutosave";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
-import { type Block, blocksToHtml, blocksToText, newBlock } from "@/features/editor/blocks";
+import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
 import {
   forwardBody,
   forwardedText,
   forwardHtml,
   type ReplyMode,
   replyFields,
+  savedFields,
 } from "@/features/mailbox/replies";
 import { lastMessage } from "@/features/mailbox/selectors";
 import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
-import type { Thread } from "@/types/mail";
+import type { Draft, SavedDraft, Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
 interface Props {
   thread: Thread;
   mode: ReplyMode;
+  saved?: SavedDraft;
   onClose: () => void;
 }
 
-export function ReplyBox({ thread, mode, onClose }: Props) {
+export function ReplyBox({ thread, mode, saved, onClose }: Props) {
   const { account, send } = useMailbox();
-  const [fields, setFields] = useState(() => replyFields(thread, account, mode));
-  const [editing, setEditing] = useState(() => mode === "forward" || !hasRecipients(fields));
-  const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
-  const forwarding = mode === "forward" ? lastMessage(thread) : null;
-  const files = useDraftAttachments();
+  const [fields, setFields] = useState(() =>
+    saved ? savedFields(saved) : replyFields(thread, account, mode),
+  );
+  const [editing, setEditing] = useState(
+    () => (mode === "forward" && !saved) || !hasRecipients(fields),
+  );
+  const [blocks, setBlocks] = useState<Block[]>(() => textToBlocks(saved?.text ?? ""));
+  const forwarding = mode === "forward" && !saved ? lastMessage(thread) : null;
+  const files = useDraftAttachments(saved?.attachments);
   const editor = useRef<BlockEditorHandle>(null);
   const note = blocksToText(blocks);
   const hasContent = note !== "" || files.attachments.length > 0;
-  const canSend =
-    hasRecipients(fields) && files.ready && (forwarding ? !needsBodies(thread) : hasContent);
+  const bodiesReady = !needsBodies(thread);
+  const canSend = hasRecipients(fields) && files.ready && (forwarding ? bodiesReady : hasContent);
   const { label, icon: Icon } = replyModes[mode];
 
-  const submit = () => {
-    if (!canSend) return;
+  const message = useMemo((): Draft | null => {
+    if (forwarding && !bodiesReady) return null;
     const noteHtml = blocksToHtml(blocks);
-    send(
-      {
-        ...fields,
-        ...trimRecipients(fields),
-        body: forwarding ? forwardBody(note, forwarding, thread.subject) : note,
-        html: forwarding ? forwardHtml(noteHtml, forwarding, thread.subject) : noteHtml,
-        attachments: files.attachments,
-      },
-      thread.id,
-    );
+    return {
+      ...fields,
+      ...trimRecipients(fields),
+      body: forwarding ? forwardBody(note, forwarding, thread.subject) : note,
+      html: forwarding ? forwardHtml(noteHtml, forwarding, thread.subject) : noteHtml,
+      attachments: files.attachments,
+    };
+  }, [forwarding, bodiesReady, blocks, fields, note, thread.subject, files.attachments]);
+  const draft = useDraftAutosave(hasContent ? message : null, thread.id, saved?.id);
+
+  const submit = () => {
+    if (!canSend || !message) return;
+    draft.take().then((draftId) => send(message, thread.id, draftId));
+    onClose();
+  };
+
+  const discard = () => {
+    draft.discard();
     onClose();
   };
 
@@ -104,7 +119,7 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
         <ListButtons editor={editor} />
         <AttachButton onFiles={files.add} />
         <div className="reply-box__spacer" />
-        <Button onClick={onClose}>Discard</Button>
+        <Button onClick={discard}>Discard</Button>
         <Button variant="primary" onClick={submit} disabled={!canSend}>
           Send <kbd>⌘↵</kbd>
         </Button>

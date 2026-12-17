@@ -133,7 +133,18 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
         if (change) modify(state.id, change);
       }
     },
-    send: (draft, threadId) => upsert(backend.send(draft, threadId)),
+    send: (draft, threadId, draftId) => upsert(backend.send(draft, threadId, draftId)),
+    saveDraft: (draft, threadId, draftId) =>
+      backend.saveDraft(draft, threadId, draftId).catch((error) => {
+        fail(error);
+        return undefined;
+      }),
+    deleteDraft: (id) => backend.deleteDraft(id).catch(fail),
+    openDraft: (messageId) =>
+      backend.openDraft(messageId).catch((error) => {
+        fail(error);
+        return undefined;
+      }),
     loadThread,
     saveAttachment: backend.saveAttachment,
     sync: () => backend.sync().catch(fail),

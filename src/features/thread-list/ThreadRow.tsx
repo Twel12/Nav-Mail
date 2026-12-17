@@ -3,7 +3,13 @@ import { type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
 import { formatListDate } from "@/lib/format";
-import { hasAttachments, lastMessage, senders, threadLabels } from "@/features/mailbox/selectors";
+import {
+  hasAttachments,
+  lastMessage,
+  latestDraft,
+  senders,
+  threadLabels,
+} from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
@@ -35,6 +41,7 @@ export function ThreadRow({
   const { account, labels } = useMailbox();
   const ref = useRef<HTMLDivElement>(null);
   const last = lastMessage(thread);
+  const sentCount = thread.messages.filter((message) => !message.draft).length;
 
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: "nearest" });
@@ -72,9 +79,8 @@ export function ThreadRow({
       </span>
       <span className="thread-row__sender">
         {senders(thread, account.email)}
-        {thread.messages.length > 1 && (
-          <span className="thread-row__n">{thread.messages.length}</span>
-        )}
+        {latestDraft(thread) && <span className="thread-row__draft">Draft</span>}
+        {sentCount > 1 && <span className="thread-row__n">{sentCount}</span>}
       </span>
       <span className="thread-row__text">
         <span className="thread-row__subject">{thread.subject}</span>

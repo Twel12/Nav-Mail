@@ -1,37 +1,62 @@
 import { Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
-import { type Block, blocksToHtml, blocksToText, newBlock } from "@/features/editor/blocks";
+import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
+import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
-import type { Recipients } from "@/types/mail";
+import type { Draft, Recipients, SavedDraft } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
 import { RecipientFields } from "./RecipientFields";
 import { useDraftAttachments } from "./useDraftAttachments";
+import { useDraftAutosave } from "./useDraftAutosave";
 
-export function Composer({ onClose }: { onClose: () => void }) {
+const emptyFields = { to: "", cc: "", bcc: "", subject: "" };
+
+interface Props {
+  saved?: SavedDraft;
+  onClose: () => void;
+}
+
+export function Composer({ saved, onClose }: Props) {
   const { send } = useMailbox();
-  const [recipients, setRecipients] = useState<Recipients>({ to: "", cc: "", bcc: "" });
-  const [subject, setSubject] = useState("");
-  const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
-  const files = useDraftAttachments();
+  const [{ subject: savedSubject, ...savedRecipients }] = useState(() =>
+    saved ? savedFields(saved) : emptyFields,
+  );
+  const [recipients, setRecipients] = useState<Recipients>(savedRecipients);
+  const [subject, setSubject] = useState(savedSubject);
+  const [blocks, setBlocks] = useState<Block[]>(() => textToBlocks(saved?.text ?? ""));
+  const files = useDraftAttachments(saved?.attachments);
   const editor = useRef<BlockEditorHandle>(null);
   const canSend = hasRecipients(recipients) && files.ready;
 
-  const submit = () => {
-    if (!canSend) return;
-    send({
+  const content = useMemo((): Draft | null => {
+    const draft = {
       ...trimRecipients(recipients),
       subject: subject.trim(),
       body: blocksToText(blocks),
       html: blocksToHtml(blocks),
       attachments: files.attachments,
-    });
+    };
+    const blank =
+      !hasRecipients(draft) && !draft.subject && !draft.body && !draft.attachments.length;
+    return blank ? null : draft;
+  }, [recipients, subject, blocks, files.attachments]);
+  const draft = useDraftAutosave(content, undefined, saved?.id);
+
+  const submit = () => {
+    if (!canSend || !content) return;
+    draft.take().then((draftId) => send(content, undefined, draftId));
+    onClose();
+  };
+
+  const discard = () => {
+    draft.discard();
     onClose();
   };
 
@@ -68,7 +93,7 @@ export function Composer({ onClose }: { onClose: () => void }) {
 
         <footer className="composer__footer">
           <div className="composer__tools">
-            <IconButton icon={Trash2} label="Discard" onClick={onClose} />
+            <IconButton icon={Trash2} label="Discard" onClick={discard} />
             <ListButtons editor={editor} />
             <AttachButton onFiles={files.add} />
           </div>

@@ -23,7 +23,9 @@ impl<'a> Outgoing<'a> {
     }
 
     pub fn in_thread(self, thread: &Thread) -> Self {
-        let last = &thread.messages[thread.messages.len() - 1];
+        let Some(last) = thread.messages.iter().rev().find(|m| !m.draft) else {
+            return self;
+        };
         let references = [last.references.as_deref(), last.rfc_message_id.as_deref()]
             .into_iter()
             .flatten()
@@ -207,6 +209,7 @@ mod tests {
             date: 0,
             snippet: String::new(),
             has_attachments: false,
+            draft: false,
             body: None,
             rfc_message_id: Some(format!("<{id}@x>")),
             references: references.map(str::to_string),
@@ -276,6 +279,16 @@ mod tests {
     }
 
     #[test]
+    fn threads_past_drafts() {
+        let mut draft_reply = message("d1", Some("<m1@x>"));
+        draft_reply.draft = true;
+        let thread = thread(vec![message("m1", None), draft_reply]);
+        let (alex, draft) = (alex(), draft("Re: Plans"));
+        let reply = Outgoing::new(&alex, &draft).in_thread(&thread);
+        assert_eq!(reply.in_reply_to.as_deref(), Some("<m1@x>"));
+    }
+
+    #[test]
     fn sends_html_alongside_plain_text() {
         let draft = Draft {
             html: "<h1>Hello</h1>".into(),
@@ -299,6 +312,7 @@ mod tests {
             attachments: vec![OutgoingAttachment {
                 filename: "Résumé \"final\".pdf".into(),
                 mime_type: "application/pdf\r\nX-Evil: 1".into(),
+                size: 8,
                 data: STANDARD.encode(b"%PDF-1.7"),
             }],
             ..draft("Hi")
@@ -320,6 +334,7 @@ mod tests {
             attachments: vec![OutgoingAttachment {
                 filename: "a.txt".into(),
                 mime_type: "text/plain".into(),
+                size: 0,
                 data: "not base64!".into(),
             }],
             ..draft("Hi")

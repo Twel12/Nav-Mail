@@ -6,6 +6,9 @@ import {
   correspondent,
   groupByDate,
   hasAttachments,
+  isDraftOnly,
+  lastMessage,
+  latestDraft,
   neighbor,
   rangeIds,
   senders,
@@ -142,5 +145,28 @@ describe("senders", () => {
       ],
     });
     expect(senders(thread, account.email)).toBe("Maya, Me, Leo");
+  });
+});
+
+describe("drafts", () => {
+  const sent = makeMessage({ from: maya });
+  const draft = makeMessage({ from: account, draft: true });
+
+  it("treats the last sent message as the last message", () => {
+    const thread = makeThread({ messages: [sent, draft] });
+    expect(lastMessage(thread)).toBe(sent);
+    expect(latestDraft(thread)).toBe(draft);
+    expect(isDraftOnly(thread)).toBe(false);
+  });
+
+  it("falls back to the draft when nothing was sent yet", () => {
+    const thread = makeThread({ messages: [draft] });
+    expect(lastMessage(thread)).toBe(draft);
+    expect(isDraftOnly(thread)).toBe(true);
+  });
+
+  it("leaves drafts out of the senders", () => {
+    expect(senders(makeThread({ messages: [sent, draft] }), account.email)).toBe("Maya Chen");
+    expect(senders(makeThread({ messages: [draft] }), account.email)).toBe("");
   });
 });

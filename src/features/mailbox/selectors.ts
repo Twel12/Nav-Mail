@@ -2,7 +2,16 @@ import { dateGroup } from "@/lib/format";
 import type { Label, Person, Thread, View } from "@/types/mail";
 
 export function lastMessage(thread: Thread) {
-  return thread.messages[thread.messages.length - 1];
+  const sent = thread.messages.filter((message) => !message.draft);
+  return (sent.length ? sent : thread.messages).at(-1)!;
+}
+
+export function latestDraft(thread: Thread) {
+  return thread.messages.filter((message) => message.draft).at(-1);
+}
+
+export function isDraftOnly(thread: Thread) {
+  return thread.messages.every((message) => message.draft);
 }
 
 export function hasAttachments(thread: Thread) {
@@ -82,7 +91,8 @@ export function threadLabels(labels: Label[], thread: Thread) {
 
 export function senders(thread: Thread, accountEmail: string) {
   const names: string[] = [];
-  for (const { from } of thread.messages) {
+  for (const { from, draft } of thread.messages) {
+    if (draft) continue;
     const name = from.email === accountEmail ? "Me" : from.name;
     if (!names.includes(name)) names.push(name);
   }

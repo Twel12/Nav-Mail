@@ -165,6 +165,10 @@
   color: var(--text);
 }
 
+.thread-row__draft {
+  color: var(--c-red);
+}
+
 .thread-row__n {
   font-size: 12px;
   color: var(--text-3);

@@ -3,7 +3,7 @@ import { Toast } from "@/components/Toast";
 import { type Hotkeys, useHotkeys } from "@/hooks/useHotkeys";
 import { CommandPalette } from "@/features/command-palette/CommandPalette";
 import { Composer } from "@/features/composer/Composer";
-import { threadsInView } from "@/features/mailbox/selectors";
+import { isDraftOnly, lastMessage, threadsInView } from "@/features/mailbox/selectors";
 import { stateOf, type ThreadState } from "@/features/mailbox/threads";
 import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
@@ -15,7 +15,7 @@ import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
-import type { Thread, View } from "@/types/mail";
+import type { SavedDraft, Thread, View } from "@/types/mail";
 
 interface Undo {
   key: number;
@@ -29,7 +29,7 @@ export function App() {
   const mailbox = useMailbox();
   const { theme, toggleTheme } = useTheme();
   const [view, setView] = useState<View>(mailbox.views[0]);
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState<{ saved?: SavedDraft } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -67,12 +67,22 @@ export function App() {
     setUndo(null);
   };
 
+  const resumeDraft = (thread: Thread) =>
+    mailbox.openDraft(lastMessage(thread).id).then((saved) => saved && setComposing({ saved }));
+
+  const open = (id: string) => {
+    const thread = threads.find((t) => t.id === id)!;
+    if (isDraftOnly(thread)) resumeDraft(thread);
+    else nav.open(id);
+  };
+
   const openFromPalette = (thread: Thread) => {
+    if (isDraftOnly(thread)) return resumeDraft(thread);
     if (!view.matches(thread)) setView(homeViewFor(thread, mailbox));
     nav.open(thread.id);
   };
 
-  const compose = () => setComposing(true);
+  const compose = () => setComposing({});
   const search = () => setPaletteOpen(true);
 
   const hotkeys: Hotkeys = {
@@ -81,8 +91,8 @@ export function App() {
     k: () => nav.step(-1),
     ArrowDown: () => nav.step(1),
     ArrowUp: () => nav.step(-1),
-    Enter: () => nav.current && nav.open(nav.current.id),
-    o: () => nav.current && nav.open(nav.current.id),
+    Enter: () => nav.current && open(nav.current.id),
+    o: () => nav.current && open(nav.current.id),
     Escape: () => (selection.checked.length ? selection.clear() : nav.close()),
     x: () => nav.current && selection.toggle(nav.current.id),
     "mod+a": selection.selectAll,
@@ -118,7 +128,7 @@ export function App() {
           selectedId={nav.selectedId}
           openId={nav.openId}
           selection={selection}
-          onOpen={nav.open}
+          onOpen={open}
           onAction={runAction}
           onMenu={() => setSidebarOpen(true)}
           onCompose={compose}
@@ -146,7 +156,7 @@ export function App() {
           onDismiss={dismissUndo}
         />
       )}
-      {composing && <Composer onClose={() => setComposing(false)} />}
+      {composing && <Composer saved={composing.saved} onClose={() => setComposing(null)} />}
       {paletteOpen && (
         <CommandPalette
           onClose={() => setPaletteOpen(false)}

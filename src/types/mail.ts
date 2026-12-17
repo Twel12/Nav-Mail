@@ -37,6 +37,7 @@ export interface Message {
   date: number;
   snippet: string;
   hasAttachments: boolean;
+  draft?: boolean;
   body?: MessageBody;
 }
 
@@ -82,5 +83,15 @@ export interface Draft extends Recipients {
   subject: string;
   body: string;
   html: string;
+  attachments: OutgoingAttachment[];
+}
+
+export interface SavedDraft {
+  id: string;
+  to: Person[];
+  cc: Person[];
+  bcc: Person[];
+  subject: string;
+  text: string;
   attachments: OutgoingAttachment[];
 }

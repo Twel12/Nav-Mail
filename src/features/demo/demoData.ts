@@ -95,6 +95,7 @@ function thread(
       date: ago(hoursAgo),
       snippet: snippet(body),
       hasAttachments: attachments !== undefined,
+      draft: options.folder === "drafts",
       body: { text: body, html: html ?? null, attachments: attachments ?? [] },
     })),
   };

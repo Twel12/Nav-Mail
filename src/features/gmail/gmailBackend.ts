@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { MailBackend } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
-import type { Label, Person, Thread } from "@/types/mail";
+import type { Label, Person, SavedDraft, Thread } from "@/types/mail";
 import { gmailFolders, gmailViews } from "./gmailViews";
 
 export function createGmailBackend(account: Person): MailBackend {
@@ -14,7 +14,12 @@ export function createGmailBackend(account: Person): MailBackend {
     listThreads: () => invoke<Thread[]>("list_threads"),
     loadThread: (id) => invoke<Thread>("load_thread", { id }),
     modifyThread: (id, change) => invoke("modify_thread", { id, change }),
-    send: (draft, threadId) => invoke<Thread>("send_message", { draft, threadId }),
+    send: (draft, threadId, draftId) =>
+      invoke<Thread>("send_message", { draft, threadId, draftId }),
+    saveDraft: (draft, threadId, draftId) =>
+      invoke<string>("save_draft", { draft, threadId, draftId }),
+    deleteDraft: (id) => invoke("delete_draft", { id }),
+    openDraft: (messageId) => invoke<SavedDraft>("open_draft", { messageId }),
     saveAttachment: (messageId, attachment, onProgress) => {
       const channel = new Channel<number>();
       channel.onmessage = onProgress;

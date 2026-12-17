@@ -1,3 +1,4 @@
+use base64::{Engine, engine::general_purpose::STANDARD};
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 use tauri_plugin_opener::OpenerExt;
 
@@ -5,7 +6,10 @@ use crate::{
     attachments, background,
     error::{Error, Result},
     gmail::{self, Outgoing},
-    model::{Attachment, Draft, Label, Person, Session, Thread, ThreadChange},
+    model::{
+        Attachment, Draft, Label, OutgoingAttachment, Person, SavedDraft, Session, Thread,
+        ThreadChange,
+    },
     session,
     state::AppState,
     sync,
@@ -70,24 +74,76 @@ pub async fn modify_thread(state: AppStateRef<'_>, id: String, change: ThreadCha
     state.store.update_thread(&id, &change)
 }
 
-#[tauri::command]
-pub async fn send_message(
-    state: AppStateRef<'_>,
-    draft: Draft,
-    thread_id: Option<String>,
-) -> Result<Thread> {
-    let gmail = state.gmail()?;
+fn raw_message(state: &AppState, draft: &Draft, thread_id: Option<&str>) -> Result<String> {
     let account = state.store.account()?.ok_or(Error::NotSignedIn)?;
-    let mut outgoing = Outgoing::new(&account, &draft);
-    if let Some(id) = &thread_id {
+    let mut outgoing = Outgoing::new(&account, draft);
+    if let Some(id) = thread_id {
         let thread = state.store.thread(id)?.ok_or(Error::Api {
             status: 404,
             message: "Thread not found".into(),
         })?;
         outgoing = outgoing.in_thread(&thread);
     }
-    let sent = gmail.send(&outgoing.build()?, thread_id.as_deref()).await?;
+    outgoing.build()
+}
+
+#[tauri::command]
+pub async fn send_message(
+    state: AppStateRef<'_>,
+    draft: Draft,
+    thread_id: Option<String>,
+    draft_id: Option<String>,
+) -> Result<Thread> {
+    let gmail = state.gmail()?;
+    let thread_id = thread_id.as_deref();
+    let raw = raw_message(&state, &draft, thread_id)?;
+    let sent = match draft_id {
+        Some(id) => gmail.send_draft(&id, &raw, thread_id).await?,
+        None => gmail.send(&raw, thread_id).await?,
+    };
     sync::load_full_thread(&gmail, &state.store, &sent.thread_id).await
+}
+
+#[tauri::command]
+pub async fn save_draft(
+    state: AppStateRef<'_>,
+    draft: Draft,
+    thread_id: Option<String>,
+    draft_id: Option<String>,
+) -> Result<String> {
+    let gmail = state.gmail()?;
+    let thread_id = thread_id.as_deref();
+    let raw = raw_message(&state, &draft, thread_id)?;
+    gmail.save_draft(draft_id.as_deref(), &raw, thread_id).await
+}
+
+#[tauri::command]
+pub async fn delete_draft(state: AppStateRef<'_>, id: String) -> Result<()> {
+    state.gmail()?.delete_draft(&id).await
+}
+
+#[tauri::command]
+pub async fn open_draft(state: AppStateRef<'_>, message_id: String) -> Result<SavedDraft> {
+    let gmail = state.gmail()?;
+    let id = gmail
+        .draft_for_message(&message_id)
+        .await?
+        .ok_or(Error::Api {
+            status: 404,
+            message: "Draft not found".into(),
+        })?;
+    let message = gmail.draft_message(&id).await?;
+    let (mut draft, attachments) = gmail::to_saved_draft(id, &message);
+    for attachment in attachments {
+        let bytes = gmail.attachment(&message.id, &attachment, |_| {}).await?;
+        draft.attachments.push(OutgoingAttachment {
+            filename: attachment.filename,
+            mime_type: attachment.mime_type,
+            size: bytes.len() as u64,
+            data: STANDARD.encode(bytes),
+        });
+    }
+    Ok(draft)
 }
 
 #[tauri::command]

@@ -17,8 +17,8 @@ async function toAttachment(file: File): Promise<OutgoingAttachment> {
   };
 }
 
-export function useDraftAttachments() {
-  const [attachments, setAttachments] = useState<OutgoingAttachment[]>([]);
+export function useDraftAttachments(initial: OutgoingAttachment[] = []) {
+  const [attachments, setAttachments] = useState(initial);
   const [reading, setReading] = useState(0);
 
   const add = (files: File[]) => {
