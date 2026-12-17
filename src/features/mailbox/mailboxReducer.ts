@@ -1,29 +1,26 @@
-import type { Folder, Message, Thread } from "@/types/mail";
+import type { Thread, ThreadChange } from "@/types/mail";
+import { applyChange, mergeBodies } from "./threads";
 
 export type MailboxAction =
-  | { type: "move"; id: string; folder: Folder }
-  | { type: "setUnread"; id: string; unread: boolean }
-  | { type: "toggleStar"; id: string }
-  | { type: "add"; thread: Thread }
-  | { type: "append"; id: string; message: Message };
-
-function patch(threads: Thread[], id: string, change: (thread: Thread) => Partial<Thread>) {
-  return threads.map((thread) => (thread.id === id ? { ...thread, ...change(thread) } : thread));
-}
+  | { type: "load"; threads: Thread[] }
+  | { type: "upsert"; thread: Thread }
+  | { type: "patch"; id: string; change: ThreadChange };
 
 export function mailboxReducer(threads: Thread[], action: MailboxAction): Thread[] {
   switch (action.type) {
-    case "move":
-      return patch(threads, action.id, () => ({ folder: action.folder }));
-    case "setUnread":
-      return patch(threads, action.id, () => ({ unread: action.unread }));
-    case "toggleStar":
-      return patch(threads, action.id, (thread) => ({ starred: !thread.starred }));
-    case "add":
-      return [action.thread, ...threads];
-    case "append":
-      return patch(threads, action.id, (thread) => ({
-        messages: [...thread.messages, action.message],
-      }));
+    case "load": {
+      const previous = new Map(threads.map((thread) => [thread.id, thread]));
+      return action.threads.map((thread) => mergeBodies(previous.get(thread.id), thread));
+    }
+    case "upsert": {
+      const exists = threads.some((thread) => thread.id === action.thread.id);
+      return exists
+        ? threads.map((thread) => (thread.id === action.thread.id ? action.thread : thread))
+        : [action.thread, ...threads];
+    }
+    case "patch":
+      return threads.map((thread) =>
+        thread.id === action.id ? applyChange(thread, action.change) : thread,
+      );
   }
 }

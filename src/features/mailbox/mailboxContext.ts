@@ -1,10 +1,14 @@
 import { createContext } from "react";
-import type { Draft, Label, Person, Thread } from "@/types/mail";
+import type { Draft, Label, Person, Thread, View } from "@/types/mail";
+import type { SyncStatus } from "./backend";
 
 export interface Mailbox {
   account: Person;
   labels: Label[];
+  views: View[];
+  folders: View[];
   threads: Thread[];
+  status: SyncStatus;
   archive: (id: string) => void;
   trash: (id: string) => void;
   moveToInbox: (id: string) => void;
@@ -12,6 +16,9 @@ export interface Mailbox {
   toggleStar: (id: string) => void;
   send: (draft: Draft) => void;
   reply: (id: string, body: string) => void;
+  loadThread: (id: string) => void;
+  sync: () => void;
+  signOut?: () => void;
 }
 
 export const MailboxContext = createContext<Mailbox | null>(null);

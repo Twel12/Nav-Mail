@@ -8,6 +8,7 @@ import { viewSections } from "@/features/mailbox/views";
 import type { Theme } from "@/features/theme/useTheme";
 import type { View } from "@/types/mail";
 import { SidebarItem } from "./SidebarItem";
+import { SyncStatusItem } from "./SyncStatusItem";
 import "./Sidebar.css";
 
 interface Props {
@@ -23,7 +24,8 @@ interface Props {
 
 export function Sidebar(props: Props) {
   const { activeView, open, theme, onSelectView } = props;
-  const { account, labels, threads } = useMailbox();
+  const mailbox = useMailbox();
+  const { account, threads } = mailbox;
 
   return (
     <>
@@ -47,7 +49,7 @@ export function Sidebar(props: Props) {
             <kbd>⌘K</kbd>
           </SidebarItem>
 
-          {viewSections(labels).map((section) => (
+          {viewSections(mailbox).map((section) => (
             <section key={section.title}>
               <h2 className="sidebar__section">{section.title}</h2>
               {section.views.map((view) => {
@@ -69,6 +71,7 @@ export function Sidebar(props: Props) {
         </nav>
 
         <div className="sidebar__footer">
+          <SyncStatusItem />
           <SidebarItem
             icon={theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             name={theme === "dark" ? "Light mode" : "Dark mode"}

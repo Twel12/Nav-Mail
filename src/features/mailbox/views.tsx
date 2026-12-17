@@ -1,38 +1,30 @@
-import { Archive, File, Send, Star, Trash2 } from "lucide-react";
+import { Archive, File, type LucideIcon, Send, Star, Trash2 } from "lucide-react";
 import { LabelDot } from "@/components/LabelTag";
 import type { Label, Thread, View } from "@/types/mail";
 
-const inInbox =
+export const inInbox =
   (labelId: string): View["matches"] =>
   (thread) =>
     thread.folder === "inbox" && thread.labels.includes(labelId);
 
-export const smartViews: View[] = [
-  { id: "inbox", name: "Inbox", icon: "📥", matches: (t) => t.folder === "inbox" },
-  { id: "team", name: "Team", icon: "👥", matches: inInbox("team") },
-  { id: "calendar", name: "Calendar", icon: "📅", matches: inInbox("calendar") },
-  { id: "travel", name: "Travel", icon: "✈️", matches: inInbox("travel") },
-  { id: "receipts", name: "Receipts", icon: "🧾", matches: inInbox("receipt") },
-  { id: "newsletters", name: "Newsletters", icon: "📰", matches: inInbox("newsletter") },
+type FolderId = "starred" | "drafts" | "sent" | "all" | "trash";
+
+const folders: [FolderId, string, LucideIcon][] = [
+  ["starred", "Starred", Star],
+  ["drafts", "Drafts", File],
+  ["sent", "Sent", Send],
+  ["all", "All mail", Archive],
+  ["trash", "Trash", Trash2],
 ];
 
-export const folderViews: View[] = [
-  {
-    id: "starred",
-    name: "Starred",
-    icon: <Star size={16} />,
-    matches: (t) => t.starred && t.folder !== "trash",
-  },
-  { id: "drafts", name: "Drafts", icon: <File size={16} />, matches: (t) => t.folder === "drafts" },
-  { id: "sent", name: "Sent", icon: <Send size={16} />, matches: (t) => t.folder === "sent" },
-  {
-    id: "all",
-    name: "All mail",
-    icon: <Archive size={16} />,
-    matches: (t) => t.folder !== "trash" && t.folder !== "drafts",
-  },
-  { id: "trash", name: "Trash", icon: <Trash2 size={16} />, matches: (t) => t.folder === "trash" },
-];
+export function folderViews(matches: Record<FolderId, View["matches"]>): View[] {
+  return folders.map(([id, name, Icon]) => ({
+    id,
+    name,
+    icon: <Icon size={16} />,
+    matches: matches[id],
+  }));
+}
 
 export function labelView(label: Label): View {
   return {
@@ -49,14 +41,24 @@ export interface ViewSection {
   showUnread: boolean;
 }
 
-export function viewSections(labels: Label[]): ViewSection[] {
-  return [
-    { title: "Views", views: smartViews, showUnread: true },
-    { title: "Mailboxes", views: folderViews, showUnread: false },
-    { title: "Labels", views: labels.map(labelView), showUnread: false },
-  ];
+interface ViewSource {
+  views: View[];
+  folders: View[];
+  labels: Label[];
 }
 
-export function homeViewFor(thread: Thread) {
-  return [...smartViews, ...folderViews].find((view) => view.matches(thread))!;
+export function viewSections({ views, folders, labels }: ViewSource): ViewSection[] {
+  return [
+    { title: "Views", views, showUnread: true },
+    { title: "Mailboxes", views: folders, showUnread: false },
+    { title: "Labels", views: labels.map(labelView), showUnread: false },
+  ].filter((section) => section.views.length > 0);
+}
+
+export function allViews(source: ViewSource) {
+  return viewSections(source).flatMap((section) => section.views);
+}
+
+export function homeViewFor(thread: Thread, { views, folders }: Omit<ViewSource, "labels">) {
+  return [...views, ...folders].find((view) => view.matches(thread))!;
 }

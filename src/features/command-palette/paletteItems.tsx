@@ -1,9 +1,8 @@
-import { Moon, SquarePen } from "lucide-react";
+import { LogOut, Moon, RefreshCw, SquarePen } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { lastMessage } from "@/features/mailbox/selectors";
-import { smartViews, folderViews, labelView } from "@/features/mailbox/views";
-import type { Label, Thread, View } from "@/types/mail";
+import type { Thread, View } from "@/types/mail";
 
 export interface PaletteItem {
   key: string;
@@ -18,6 +17,8 @@ export interface PaletteItem {
 export interface PaletteHandlers {
   onCompose: () => void;
   onToggleTheme: () => void;
+  onSync: () => void;
+  onSignOut?: () => void;
   onSelectView: (view: View) => void;
   onOpenThread: (thread: Thread) => void;
 }
@@ -26,7 +27,7 @@ function matchesThread(thread: Thread, query: string) {
   return (
     thread.subject.toLowerCase().includes(query) ||
     thread.messages.some(
-      (m) => m.from.name.toLowerCase().includes(query) || m.body.toLowerCase().includes(query),
+      (m) => m.from.name.toLowerCase().includes(query) || m.snippet.toLowerCase().includes(query),
     )
   );
 }
@@ -34,28 +35,33 @@ function matchesThread(thread: Thread, query: string) {
 export function paletteItems(
   query: string,
   threads: Thread[],
-  labels: Label[],
+  views: View[],
   handlers: PaletteHandlers,
 ): PaletteItem[] {
   const q = query.trim().toLowerCase();
+  const action = (
+    key: string,
+    title: string,
+    icon: ReactNode,
+    run: () => void,
+    shortcut?: string,
+  ) => ({
+    key,
+    section: "Actions",
+    icon,
+    title,
+    shortcut,
+    run,
+  });
 
   const actions: PaletteItem[] = [
-    {
-      key: "compose",
-      section: "Actions",
-      icon: <SquarePen size={16} />,
-      title: "New message",
-      shortcut: "C",
-      run: handlers.onCompose,
-    },
-    {
-      key: "theme",
-      section: "Actions",
-      icon: <Moon size={16} />,
-      title: "Toggle dark mode",
-      run: handlers.onToggleTheme,
-    },
-    ...[...smartViews, ...folderViews, ...labels.map(labelView)].map((view) => ({
+    action("compose", "New message", <SquarePen size={16} />, handlers.onCompose, "C"),
+    action("sync", "Sync now", <RefreshCw size={16} />, handlers.onSync),
+    action("theme", "Toggle dark mode", <Moon size={16} />, handlers.onToggleTheme),
+    ...(handlers.onSignOut
+      ? [action("signOut", "Sign out", <LogOut size={16} />, handlers.onSignOut)]
+      : []),
+    ...views.map((view) => ({
       key: view.id,
       section: "Go to",
       icon: view.icon,

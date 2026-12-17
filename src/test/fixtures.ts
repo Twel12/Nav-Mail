@@ -12,7 +12,8 @@ export function makeMessage(overrides: Partial<Message> = {}): Message {
     from: maya,
     to: [account],
     date: Date.UTC(2026, 11, 17, 12),
-    body: "Hello",
+    snippet: "Hello",
+    body: { text: "Hello", html: null },
     ...overrides,
   };
 }

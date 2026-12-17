@@ -14,12 +14,18 @@ export interface Person {
   email: string;
 }
 
+export interface MessageBody {
+  text: string | null;
+  html: string | null;
+}
+
 export interface Message {
   id: string;
   from: Person;
   to: Person[];
   date: number;
-  body: string;
+  snippet: string;
+  body?: MessageBody;
 }
 
 export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
@@ -39,6 +45,12 @@ export interface View {
   name: string;
   icon: ReactNode;
   matches: (thread: Thread) => boolean;
+}
+
+export interface ThreadChange {
+  folder?: Folder;
+  unread?: boolean;
+  starred?: boolean;
 }
 
 export interface Draft {

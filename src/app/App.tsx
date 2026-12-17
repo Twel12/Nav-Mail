@@ -6,7 +6,7 @@ import { threadsInView } from "@/features/mailbox/selectors";
 import { threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
-import { homeViewFor, smartViews } from "@/features/mailbox/views";
+import { homeViewFor } from "@/features/mailbox/views";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
@@ -18,7 +18,7 @@ import "./App.css";
 export function App() {
   const mailbox = useMailbox();
   const { theme, toggleTheme } = useTheme();
-  const [view, setView] = useState<View>(smartViews[0]);
+  const [view, setView] = useState<View>(mailbox.views[0]);
   const [composing, setComposing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -33,7 +33,7 @@ export function App() {
   };
 
   const openFromPalette = (thread: Thread) => {
-    if (!view.matches(thread)) setView(homeViewFor(thread));
+    if (!view.matches(thread)) setView(homeViewFor(thread, mailbox));
     nav.open(thread.id);
   };
 

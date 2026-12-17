@@ -4,7 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { BlockEditor } from "@/features/editor/BlockEditor";
 import { type Block, blocksToText, newBlock } from "@/features/editor/blocks";
-import { replyRecipient } from "@/features/mailbox/messages";
+import { replyRecipient } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Thread } from "@/types/mail";
 

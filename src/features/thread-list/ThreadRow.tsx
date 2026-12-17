@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
-import { formatListDate, snippet } from "@/lib/format";
+import { formatListDate } from "@/lib/format";
 import { lastMessage, senders, threadLabels } from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
@@ -46,7 +46,7 @@ export function ThreadRow({ thread, selected, open, onOpen, onAction }: Props) {
       </span>
       <span className="thread-row__text">
         <span className="thread-row__subject">{thread.subject}</span>
-        <span className="thread-row__snippet">{snippet(last.body)}</span>
+        <span className="thread-row__snippet">{last.snippet}</span>
       </span>
       <span className="thread-row__labels">
         {threadLabels(labels, thread).map((label) => (

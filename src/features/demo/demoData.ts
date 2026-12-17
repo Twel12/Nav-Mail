@@ -1,3 +1,4 @@
+import { snippet } from "@/lib/format";
 import type { Label, Person, Thread } from "@/types/mail";
 
 export const demoAccount: Person = { name: "Alex Morgan", email: "alex@example.com" };
@@ -33,6 +34,20 @@ const people = {
   git: { name: "Forge", email: "notifications@forge.dev" },
 } satisfies Record<string, Person>;
 
+const newsletterHtml = `
+<table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto">
+  <tr><td style="padding:8px 0 16px"><img src="https://frontendweekly.news/logo.png" alt="The Frontend Weekly" width="160"></td></tr>
+  <tr><td style="background:#f4f1ff;border-radius:12px;padding:24px">
+    <h1 style="margin:0 0 8px;font-size:24px;color:#2d1b69">Issue 214: The state of CSS in 2026</h1>
+    <p style="margin:0;color:#4b3f72">Container queries everywhere, the end of the clearfix (finally), and a deep dive into anchor positioning.</p>
+  </td></tr>
+  <tr><td style="padding:20px 0">
+    <h2 style="font-size:17px;margin:0 0 6px">Design tokens belong in CSS</h2>
+    <p style="margin:0 0 16px;color:#555">Why your tokens should live in custom properties, not JSON.</p>
+    <a href="https://frontendweekly.news/214" style="display:inline-block;background:#5b3cc4;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Read the full issue</a>
+  </td></tr>
+</table>`;
+
 const HOUR = 60 * 60 * 1000;
 const now = Date.now();
 const ago = (hours: number) => now - hours * HOUR;
@@ -42,7 +57,7 @@ let messageCount = 0;
 
 function thread(
   subject: string,
-  messages: [Person, number, string][],
+  messages: [Person, number, string, string?][],
   options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> = {},
 ): Thread {
   return {
@@ -52,12 +67,13 @@ function thread(
     folder: options.folder ?? "inbox",
     unread: options.unread ?? false,
     starred: options.starred ?? false,
-    messages: messages.map(([from, hoursAgo, body]) => ({
+    messages: messages.map(([from, hoursAgo, body, html]) => ({
       id: `m${++messageCount}`,
       from,
       to: [from.email === demoAccount.email ? people.maya : demoAccount],
       date: ago(hoursAgo),
-      body,
+      snippet: snippet(body),
+      body: { text: body, html: html ?? null },
     })),
   };
 }
@@ -137,6 +153,7 @@ export const demoThreads: Thread[] = [
         people.weekly,
         9,
         "This week: container queries everywhere, the end of the clearfix (finally), and a deep dive into anchor positioning.\n\nPlus: why your design tokens should live in CSS, not JSON.\n\nRead the full issue online.",
+        newsletterHtml,
       ],
     ],
     { labels: ["newsletter"] },

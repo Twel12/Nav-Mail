@@ -1,8 +1,9 @@
 import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
 import { lastMessage, threadLabels } from "@/features/mailbox/selectors";
+import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
@@ -19,9 +20,14 @@ interface Props {
 }
 
 export function ThreadView({ thread, onClose, onStep, onAction }: Props) {
-  const { labels } = useMailbox();
+  const { labels, loadThread } = useMailbox();
   const [expanded, setExpanded] = useState(() => new Set([lastMessage(thread).id]));
   const tags = threadLabels(labels, thread);
+  const missingBodies = needsBodies(thread);
+
+  useEffect(() => {
+    if (missingBodies) loadThread(thread.id);
+  }, [thread.id, missingBodies, loadThread]);
 
   const toggle = (id: string) => {
     const next = new Set(expanded);

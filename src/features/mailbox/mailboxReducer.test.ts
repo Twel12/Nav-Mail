@@ -7,33 +7,36 @@ describe("mailboxReducer", () => {
   const other = makeThread();
   const state = [thread, other];
 
-  it("moves a thread to another folder", () => {
-    const next = mailboxReducer(state, { type: "move", id: thread.id, folder: "archive" });
-    expect(next[0].folder).toBe("archive");
+  it("patches one thread and leaves the rest untouched", () => {
+    const next = mailboxReducer(state, {
+      type: "patch",
+      id: thread.id,
+      change: { folder: "archive", unread: true },
+    });
+    expect(next[0]).toMatchObject({ folder: "archive", unread: true });
     expect(next[1]).toBe(other);
   });
 
-  it("sets the unread flag", () => {
-    const next = mailboxReducer(state, { type: "setUnread", id: thread.id, unread: true });
-    expect(next[0].unread).toBe(true);
-  });
-
-  it("toggles the star", () => {
-    const once = mailboxReducer(state, { type: "toggleStar", id: thread.id });
-    const twice = mailboxReducer(once, { type: "toggleStar", id: thread.id });
-    expect(once[0].starred).toBe(true);
-    expect(twice[0].starred).toBe(false);
-  });
-
-  it("adds new threads to the top", () => {
+  it("adds an unknown thread to the top on upsert", () => {
     const added = makeThread();
-    expect(mailboxReducer(state, { type: "add", thread: added })[0]).toBe(added);
+    expect(mailboxReducer(state, { type: "upsert", thread: added })[0]).toBe(added);
   });
 
-  it("appends a message to a thread", () => {
+  it("replaces a known thread in place on upsert", () => {
+    const updated = { ...thread, subject: "Updated" };
+    const next = mailboxReducer(state, { type: "upsert", thread: updated });
+    expect(next).toEqual([updated, other]);
+  });
+
+  it("keeps loaded bodies when the list is reloaded", () => {
     const message = makeMessage();
-    const next = mailboxReducer(state, { type: "append", id: thread.id, message });
-    expect(next[0].messages.at(-1)).toBe(message);
-    expect(state[0].messages).toHaveLength(1);
+    const loaded = makeThread({ messages: [message] });
+    const reloaded = { ...loaded, messages: [{ ...message, body: undefined }] };
+    const next = mailboxReducer([loaded], { type: "load", threads: [reloaded] });
+    expect(next[0].messages[0].body).toEqual(message.body);
+  });
+
+  it("drops threads missing from a reload", () => {
+    expect(mailboxReducer(state, { type: "load", threads: [other] })).toEqual([other]);
   });
 });

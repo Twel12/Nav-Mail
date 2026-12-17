@@ -3,18 +3,23 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { allViews } from "@/features/mailbox/views";
 import { type PaletteHandlers, type PaletteItem, paletteItems } from "./paletteItems";
 import "./CommandPalette.css";
 
-interface Props extends PaletteHandlers {
+interface Props extends Omit<PaletteHandlers, "onSync" | "onSignOut"> {
   onClose: () => void;
 }
 
 export function CommandPalette({ onClose, ...handlers }: Props) {
-  const { threads, labels } = useMailbox();
+  const mailbox = useMailbox();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const items = paletteItems(query, threads, labels, handlers);
+  const items = paletteItems(query, mailbox.threads, allViews(mailbox), {
+    ...handlers,
+    onSync: mailbox.sync,
+    onSignOut: mailbox.signOut,
+  });
   const current = Math.min(active, items.length - 1);
 
   const run = (item: PaletteItem | undefined) => {
