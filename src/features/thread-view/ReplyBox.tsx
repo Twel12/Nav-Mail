@@ -1,10 +1,11 @@
 import { Pencil } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
 import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
-import { BlockEditor } from "@/features/editor/BlockEditor";
+import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
+import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, newBlock } from "@/features/editor/blocks";
 import {
   forwardBody,
@@ -33,6 +34,7 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
   const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
   const forwarding = mode === "forward" ? lastMessage(thread) : null;
   const files = useDraftAttachments();
+  const editor = useRef<BlockEditorHandle>(null);
   const note = blocksToText(blocks);
   const hasContent = note !== "" || files.attachments.length > 0;
   const canSend =
@@ -84,6 +86,7 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
         </button>
       )}
       <BlockEditor
+        ref={editor}
         blocks={blocks}
         onChange={setBlocks}
         placeholder={
@@ -98,6 +101,7 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
       )}
       <DraftAttachmentList {...files} />
       <div className="reply-box__footer">
+        <ListButtons editor={editor} />
         <AttachButton onFiles={files.add} />
         <div className="reply-box__spacer" />
         <Button onClick={onClose}>Discard</Button>

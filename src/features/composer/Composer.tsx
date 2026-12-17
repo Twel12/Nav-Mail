@@ -1,9 +1,10 @@
 import { Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
-import { BlockEditor } from "@/features/editor/BlockEditor";
+import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
+import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, newBlock } from "@/features/editor/blocks";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
@@ -19,6 +20,7 @@ export function Composer({ onClose }: { onClose: () => void }) {
   const [subject, setSubject] = useState("");
   const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
   const files = useDraftAttachments();
+  const editor = useRef<BlockEditorHandle>(null);
   const canSend = hasRecipients(recipients) && files.ready;
 
   const submit = () => {
@@ -56,6 +58,7 @@ export function Composer({ onClose }: { onClose: () => void }) {
             aria-label="Subject"
           />
           <BlockEditor
+            ref={editor}
             blocks={blocks}
             onChange={setBlocks}
             placeholder="Write, or press '/' for commands…"
@@ -66,6 +69,7 @@ export function Composer({ onClose }: { onClose: () => void }) {
         <footer className="composer__footer">
           <div className="composer__tools">
             <IconButton icon={Trash2} label="Discard" onClick={onClose} />
+            <ListButtons editor={editor} />
             <AttachButton onFiles={files.add} />
           </div>
           <Button variant="primary" onClick={submit} disabled={!canSend}>

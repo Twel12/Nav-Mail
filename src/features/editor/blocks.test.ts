@@ -10,6 +10,7 @@ import {
   nearestEditable,
   newBlock,
   splitBlock,
+  toggleBlockType,
 } from "./blocks";
 
 const block = (type: BlockType, text = "", id = text || type): Block => ({ id, type, text });
@@ -148,5 +149,20 @@ describe("blocksToHtml", () => {
 
   it("is empty for an empty editor", () => {
     expect(blocksToHtml([newBlock(), newBlock()])).toBe("");
+  });
+});
+
+describe("toggleBlockType", () => {
+  it("turns a line into a list and back", () => {
+    const blocks = [newBlock("text", "milk")];
+    const listed = toggleBlockType(blocks, 0, "bullet", 2);
+    expect(listed.blocks[0]).toMatchObject({ type: "bullet", text: "milk" });
+    expect(listed.focus).toEqual({ id: blocks[0].id, offset: 2 });
+    expect(toggleBlockType(listed.blocks, 0, "bullet", 2).blocks[0].type).toBe("text");
+  });
+
+  it("switches between list kinds", () => {
+    const blocks = [newBlock("bullet", "milk")];
+    expect(toggleBlockType(blocks, 0, "numbered", 0).blocks[0].type).toBe("numbered");
   });
 });

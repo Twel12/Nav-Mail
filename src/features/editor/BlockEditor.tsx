@@ -1,4 +1,15 @@
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { Copy, Scissors } from "lucide-react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ContextMenu, type MenuItem } from "@/components/ContextMenu";
 import { cx } from "@/lib/cx";
 import {
   type Block,
@@ -10,10 +21,12 @@ import {
   listNumber,
   nearestEditable,
   splitBlock,
+  type BlockType,
+  toggleBlockType,
   updateBlock,
 } from "./blocks";
 import { getCaret, isCaretCollapsed, setCaret } from "./caret";
-import { type BlockCommand, blockPlaceholders, filterCommands } from "./commands";
+import { type BlockCommand, blockCommands, blockPlaceholders, filterCommands } from "./commands";
 import { Editable } from "./Editable";
 import { removeSlashQuery, slashQuery, slashTriggered } from "./slash";
 import { SlashMenu } from "./SlashMenu";
@@ -30,17 +43,34 @@ interface Slash {
   left: number;
 }
 
+interface Menu {
+  index: number;
+  element: HTMLDivElement;
+  caret: number;
+  range: Range | null;
+  x: number;
+  y: number;
+}
+
+export interface BlockEditorHandle {
+  toggle: (type: BlockType) => void;
+}
+
 interface Props {
   blocks: Block[];
   onChange: (blocks: Block[]) => void;
   placeholder: string;
   autoFocus?: boolean;
+  ref?: Ref<BlockEditorHandle>;
 }
 
-export function BlockEditor({ blocks, onChange, placeholder, autoFocus }: Props) {
+export function BlockEditor({ blocks, onChange, placeholder, autoFocus, ref }: Props) {
   const elements = useRef(new Map<string, HTMLDivElement>());
   const pendingFocus = useRef<Focus | null>(autoFocus ? { id: blocks[0].id, offset: 0 } : null);
+  const lastFocus = useRef<Focus | null>(null);
   const [slash, setSlash] = useState<Slash | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const commands = slash ? filterCommands(slash.query) : [];
 
   useLayoutEffect(() => {
@@ -54,6 +84,64 @@ export function BlockEditor({ blocks, onChange, placeholder, autoFocus }: Props)
   const apply = (edit: Edit) => {
     pendingFocus.current = edit.focus;
     onChange(edit.blocks);
+  };
+
+  const currentFocus = (): Focus => {
+    for (const [id, el] of elements.current) {
+      if (el === document.activeElement) return { id, offset: getCaret(el) };
+    }
+    if (lastFocus.current) return lastFocus.current;
+    const last = nearestEditable(blocks, blocks.length, -1)!;
+    return { id: last.id, offset: last.text.length };
+  };
+
+  useImperativeHandle(ref, () => ({
+    toggle: (type) => {
+      const focus = currentFocus();
+      const index = blocks.findIndex((block) => block.id === focus.id);
+      if (index !== -1) apply(toggleBlockType(blocks, index, type, focus.offset));
+    },
+  }));
+
+  const openMenu = (index: number, event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const selection = window.getSelection();
+    setMenu({
+      index,
+      element: event.currentTarget,
+      caret: getCaret(event.currentTarget),
+      range: selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null,
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
+
+  const menuSections = ({ index, element, caret, range }: Menu): MenuItem[][] => {
+    const block = blocks[index];
+    const clipboard = (command: "cut" | "copy") => () => {
+      element.focus();
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range!);
+      document.execCommand(command);
+    };
+    const selected = range && !range.collapsed;
+    return [
+      selected
+        ? [
+            { id: "cut", label: "Cut", icon: Scissors, hotkey: "⌘X", run: clipboard("cut") },
+            { id: "copy", label: "Copy", icon: Copy, hotkey: "⌘C", run: clipboard("copy") },
+          ]
+        : [],
+      blockCommands
+        .filter((command) => command.type !== "divider")
+        .map((command) => ({
+          id: command.type,
+          label: command.name,
+          icon: command.icon,
+          run: () => apply(convertBlock(blocks, index, command.type, block.text, caret)),
+        })),
+    ];
   };
 
   const focusBlock = (block: Block | undefined, offset: (block: Block) => number) => {
@@ -200,7 +288,11 @@ export function BlockEditor({ blocks, onChange, placeholder, autoFocus }: Props)
               data-placeholder={blocks.length === 1 ? placeholder : blockPlaceholders[block.type]}
               onInput={(e) => handleInput(index, e.currentTarget)}
               onKeyDown={(e) => handleKeyDown(index, e)}
-              onBlur={() => setSlash(null)}
+              onContextMenu={(e) => openMenu(index, e)}
+              onBlur={(e) => {
+                lastFocus.current = { id: block.id, offset: getCaret(e.currentTarget) };
+                setSlash(null);
+              }}
             />
           </div>
         ),
@@ -215,6 +307,10 @@ export function BlockEditor({ blocks, onChange, placeholder, autoFocus }: Props)
           onPick={(command) => pickCommand(slashIndex, command)}
           onHover={(index) => setSlash({ ...slash, index })}
         />
+      )}
+
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} sections={menuSections(menu)} onClose={closeMenu} />
       )}
     </div>
   );

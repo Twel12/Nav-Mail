@@ -116,6 +116,16 @@ export function convertBlock(
   };
 }
 
+export function toggleBlockType(
+  blocks: Block[],
+  index: number,
+  type: BlockType,
+  caret: number,
+): Edit {
+  const block = blocks[index];
+  return convertBlock(blocks, index, block.type === type ? "text" : type, block.text, caret);
+}
+
 export function nearestEditable(blocks: Block[], index: number, direction: 1 | -1) {
   for (let i = index + direction; i >= 0 && i < blocks.length; i += direction) {
     if (blocks[i].type !== "divider") return blocks[i];
