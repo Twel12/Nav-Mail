@@ -1,0 +1,312 @@
+import type { Label, Person, Thread } from "@/types/mail";
+
+export const demoAccount: Person = { name: "Alex Morgan", email: "alex@example.com" };
+
+export const demoLabels: Label[] = [
+  { id: "work", name: "Work", color: "blue" },
+  { id: "team", name: "Team", color: "pink" },
+  { id: "personal", name: "Personal", color: "green" },
+  { id: "finance", name: "Finance", color: "yellow" },
+  { id: "travel", name: "Travel", color: "orange" },
+  { id: "newsletter", name: "Newsletter", color: "purple" },
+  { id: "receipt", name: "Receipt", color: "brown" },
+  { id: "calendar", name: "Calendar", color: "red" },
+];
+
+const people = {
+  maya: { name: "Maya Chen", email: "maya@northwind.dev" },
+  leo: { name: "Leo Okafor", email: "leo@northwind.dev" },
+  priya: { name: "Priya Raman", email: "priya.raman@gmail.com" },
+  sam: { name: "Sam Whitaker", email: "sam@lumenlabs.io" },
+  ana: { name: "Ana Souza", email: "ana@northwind.dev" },
+  jonas: { name: "Jonas Berg", email: "jonas.berg@fjord.studio" },
+  mom: { name: "Mom", email: "mom.morgan@gmail.com" },
+  ravi: { name: "Ravi Shah", email: "ravi.shah@gmail.com" },
+  billing: { name: "Acme Cloud Billing", email: "billing@acmecloud.com" },
+  weekly: { name: "The Frontend Weekly", email: "hello@frontendweekly.news" },
+  digest: { name: "Design Digest", email: "digest@designdigest.co" },
+  air: { name: "Skyline Air", email: "no-reply@skylineair.com" },
+  stay: { name: "Harbor Stays", email: "reservations@harborstays.com" },
+  bank: { name: "Meridian Bank", email: "alerts@meridianbank.com" },
+  calendar: { name: "Calendar", email: "calendar-notification@example.com" },
+  shop: { name: "Paperline Store", email: "orders@paperline.store" },
+  git: { name: "Forge", email: "notifications@forge.dev" },
+} satisfies Record<string, Person>;
+
+const HOUR = 60 * 60 * 1000;
+const now = Date.now();
+const ago = (hours: number) => now - hours * HOUR;
+
+let threadCount = 0;
+let messageCount = 0;
+
+function thread(
+  subject: string,
+  messages: [Person, number, string][],
+  options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> = {},
+): Thread {
+  return {
+    id: `t${++threadCount}`,
+    subject,
+    labels: options.labels ?? [],
+    folder: options.folder ?? "inbox",
+    unread: options.unread ?? false,
+    starred: options.starred ?? false,
+    messages: messages.map(([from, hoursAgo, body]) => ({
+      id: `m${++messageCount}`,
+      from,
+      to: [from.email === demoAccount.email ? people.maya : demoAccount],
+      date: ago(hoursAgo),
+      body,
+    })),
+  };
+}
+
+export const demoThreads: Thread[] = [
+  thread(
+    "Q1 roadmap review — notes and next steps",
+    [
+      [
+        people.maya,
+        5,
+        "Hi Alex,\n\nThanks for joining the roadmap review this morning. I've pulled together the notes and owners below so we can keep moving.\n\n1. Sync engine rewrite: Leo owns, target end of January.\n2. Mobile beta: you own, aiming for a TestFlight build in February.\n3. Pricing page refresh: Ana owns, first draft next week.\n\nCan you take a look and flag anything that feels off before Friday?\n\nMaya",
+      ],
+      [
+        people.leo,
+        3,
+        "Looks good to me. One thing: the sync rewrite depends on the new storage layer landing first, so end of January is tight. I'd say mid-February is more realistic.\n\nLeo",
+      ],
+      [
+        people.maya,
+        0.6,
+        "Fair point Leo. Let's move it to Feb 14 and revisit at the next check-in. Alex, does that change anything on the mobile side?",
+      ],
+    ],
+    { labels: ["work", "team"], unread: true, starred: true },
+  ),
+  thread(
+    "Your invoice for December is ready",
+    [
+      [
+        people.billing,
+        1.5,
+        "Hi there,\n\nYour invoice for the period Dec 1 – Dec 31 is now available.\n\nAmount due: $48.20\nPayment method: Visa ending 4421\nDue date: January 1\n\nNo action is needed. We'll charge your card automatically.\n\nThe Acme Cloud team",
+      ],
+    ],
+    { labels: ["receipt", "finance"], unread: true },
+  ),
+  thread(
+    "Design crit moved to Thursday 3pm",
+    [
+      [
+        people.calendar,
+        2,
+        "Design crit has been updated.\n\nWhen: Thursday, 3:00 PM – 4:00 PM\nWhere: Room Atlas / video link in the invite\nOrganizer: Ana Souza\n\nGoing? Yes · No · Maybe",
+      ],
+    ],
+    { labels: ["calendar", "team"], unread: true },
+  ),
+  thread(
+    "Dinner on Sunday?",
+    [
+      [
+        people.mom,
+        4,
+        "Hey, are you free for dinner on Sunday? Ravi is coming too. I'm making pasta.\n\nLet me know by Friday so I can plan.",
+      ],
+      [demoAccount, 3.5, "Yes! I'll be there around 7. Should I bring anything?"],
+      [people.mom, 2.5, "Just yourself. And maybe some dessert 🙂"],
+    ],
+    { labels: ["personal"], unread: false, starred: true },
+  ),
+  thread(
+    "PR #482: Move thread cache to SQLite",
+    [
+      [
+        people.git,
+        6,
+        "Leo Okafor requested your review on #482.\n\nMove thread cache to SQLite\n\n+812 −344 across 14 files\n\nThis replaces the JSON file cache with a SQLite store so we can query by label and date without loading everything into memory.",
+      ],
+    ],
+    { labels: ["work"], unread: true },
+  ),
+  thread(
+    "Issue 214: The state of CSS in 2026",
+    [
+      [
+        people.weekly,
+        9,
+        "This week: container queries everywhere, the end of the clearfix (finally), and a deep dive into anchor positioning.\n\nPlus: why your design tokens should live in CSS, not JSON.\n\nRead the full issue online.",
+      ],
+    ],
+    { labels: ["newsletter"] },
+  ),
+  thread(
+    "Your trip to Lisbon: check-in is open",
+    [
+      [
+        people.air,
+        20,
+        "Check-in is now open for your flight.\n\nFlight SA 2041\nBerlin (BER) → Lisbon (LIS)\nDeparts Friday 08:35, arrives 10:50\nSeat 14A\n\nCheck in now to choose your seat and download your boarding pass.",
+      ],
+    ],
+    { labels: ["travel"], starred: true },
+  ),
+  thread(
+    "Booking confirmed: Alfama loft, 3 nights",
+    [
+      [
+        people.stay,
+        22,
+        "Your stay is confirmed.\n\nAlfama loft with river view\nCheck-in: Friday after 3:00 PM\nCheck-out: Monday before 11:00 AM\n\nTotal paid: €412.00\n\nYour host will message you the door code the day before arrival.",
+      ],
+    ],
+    { labels: ["travel", "receipt"] },
+  ),
+  thread(
+    "Contract for the illustration work",
+    [
+      [
+        people.jonas,
+        26,
+        "Hey Alex,\n\nAttached is the contract for the onboarding illustrations. I kept the scope to the 6 scenes we discussed, two rounds of revisions each.\n\nLet me know if you'd like changes, otherwise I can start Monday.\n\nJonas",
+      ],
+      [
+        demoAccount,
+        25,
+        "Thanks Jonas, looks good. Signed and attached. Excited to see the first sketches!",
+      ],
+    ],
+    { labels: ["work"] },
+  ),
+  thread(
+    "Unusual sign-in attempt blocked",
+    [
+      [
+        people.bank,
+        30,
+        "We blocked a sign-in attempt to your account from a new device.\n\nLocation: Unknown\nTime: Yesterday 11:42 PM\n\nIf this was you, you can ignore this message. If not, we recommend changing your password.",
+      ],
+    ],
+    { labels: ["finance"] },
+  ),
+  thread(
+    "Can we pair on the composer tomorrow?",
+    [
+      [
+        people.ana,
+        28,
+        "I'm stuck on slash commands in the composer: the caret keeps jumping to the start after converting a block. Would you have 30 minutes tomorrow to pair on it?",
+      ],
+    ],
+    { labels: ["work", "team"], unread: true },
+  ),
+  thread(
+    "Photos from the hike",
+    [
+      [
+        people.priya,
+        44,
+        "Finally uploaded everything from Saturday. The one at the ridge came out so well. Shared album link is in the attachment.\n\nSame trail next month?",
+      ],
+    ],
+    { labels: ["personal"] },
+  ),
+  thread(
+    "Order #20931 has shipped",
+    [
+      [
+        people.shop,
+        50,
+        "Good news, your order is on its way.\n\n1 × Dot grid notebook, A5\n2 × Fineliner pens, black\n\nEstimated delivery: Thursday.",
+      ],
+    ],
+    { labels: ["receipt"] },
+  ),
+  thread(
+    "Five layout patterns worth stealing",
+    [
+      [
+        people.digest,
+        60,
+        "This week we look at five layout patterns from recent product launches, from bento grids to the return of the sidebar.",
+      ],
+    ],
+    { labels: ["newsletter"] },
+  ),
+  thread(
+    "Intro: Sam ↔ Alex",
+    [
+      [
+        people.maya,
+        75,
+        "Sam, meet Alex. Alex is building our desktop and mobile apps and has been thinking a lot about offline sync. Alex, Sam runs infra at Lumen Labs and solved a very similar problem last year.\n\nI'll let you two take it from here!",
+      ],
+      [
+        people.sam,
+        70,
+        "Thanks Maya! Alex, happy to chat. I'm free most afternoons next week, grab any slot that works.",
+      ],
+    ],
+    { labels: ["work"] },
+  ),
+  thread(
+    "Weekly team sync",
+    [
+      [
+        people.calendar,
+        96,
+        "Weekly team sync\n\nEvery Monday, 10:00 AM – 10:30 AM\nOrganizer: Maya Chen\n\nGoing? Yes · No · Maybe",
+      ],
+    ],
+    { labels: ["calendar", "team"] },
+  ),
+  thread(
+    "Your statement is available",
+    [[people.bank, 120, "Your monthly statement for November is now available in online banking."]],
+    { labels: ["finance"] },
+  ),
+  thread(
+    "Re: apartment paperwork",
+    [
+      [
+        people.ravi,
+        150,
+        "Sent you the scans of the rental agreement. Can you check page 3, the deposit amount looks wrong to me.",
+      ],
+    ],
+    { labels: ["personal"] },
+  ),
+  thread(
+    "Issue 213: Shipping a desktop app in 2026",
+    [
+      [
+        people.weekly,
+        176,
+        "Electron, Tauri, or native? We compare bundle size, memory and developer experience across the three.",
+      ],
+    ],
+    { labels: ["newsletter"], folder: "archive" },
+  ),
+  thread(
+    "Offline sync notes",
+    [
+      [
+        demoAccount,
+        8,
+        "Hey Maya,\n\nHere are my notes on offline sync from the call with Sam. Short version: optimistic updates with a server-side operation log.",
+      ],
+    ],
+    { labels: ["work"], folder: "sent" },
+  ),
+  thread(
+    "Holiday plans",
+    [[demoAccount, 12, "Thinking we could do a short trip over the holidays. Thoughts?"]],
+    { labels: ["personal"], folder: "drafts" },
+  ),
+  thread(
+    "Limited offer: 50% off premium",
+    [[people.digest, 200, "Upgrade today and save 50% on your first year."]],
+    { folder: "trash" },
+  ),
+];

@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+
+export type LabelColor =
+  "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+
+export interface Label {
+  id: string;
+  name: string;
+  color: LabelColor;
+}
+
+export interface Person {
+  name: string;
+  email: string;
+}
+
+export interface Message {
+  id: string;
+  from: Person;
+  to: Person[];
+  date: number;
+  body: string;
+}
+
+export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
+
+export interface Thread {
+  id: string;
+  subject: string;
+  messages: Message[];
+  labels: string[];
+  folder: Folder;
+  unread: boolean;
+  starred: boolean;
+}
+
+export interface View {
+  id: string;
+  name: string;
+  icon: ReactNode;
+  matches: (thread: Thread) => boolean;
+}
+
+export interface Draft {
+  to: string;
+  subject: string;
+  body: string;
+}
