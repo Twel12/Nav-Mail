@@ -68,7 +68,7 @@ fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
         bcc: parse_address_list(header(payload, "Bcc").unwrap_or_default()),
         reply_to: parse_address_list(header(payload, "Reply-To").unwrap_or_default()),
         date: api.internal_date.parse().unwrap_or_default(),
-        snippet: decode_entities(&api.snippet),
+        snippet: clean_snippet(&decode_entities(&api.snippet)),
         body: with_bodies.then(|| extract_body(payload)),
         rfc_message_id: header(payload, "Message-ID").map(str::to_string),
         references: header(payload, "References").map(str::to_string),
@@ -112,6 +112,40 @@ fn collect_parts(part: &Part, body: &mut Body) {
     for child in &part.parts {
         collect_parts(child, body);
     }
+}
+
+fn is_invisible(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00AD}'
+            | '\u{034F}'
+            | '\u{200B}'
+            | '\u{200C}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{2060}'
+            | '\u{FEFF}'
+    )
+}
+
+fn clean_snippet(text: &str) -> String {
+    let chars: Vec<char> = text.chars().filter(|&c| !is_invisible(c)).collect();
+    let mut out = String::with_capacity(text.len());
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '\u{200D}' {
+            let joins_emoji = i > 0
+                && chars.get(i + 1).is_some_and(|next| !next.is_whitespace())
+                && !chars[i - 1].is_whitespace();
+            if joins_emoji {
+                out.push(c);
+            }
+        } else if !c.is_whitespace() {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out.trim_end().to_string()
 }
 
 fn decode_entities(text: &str) -> String {
@@ -227,6 +261,18 @@ mod tests {
     fn falls_back_to_no_subject() {
         let json = MESSAGE.replace("Invoice ready", " ");
         assert_eq!(to_thread(thread_json(&json), false).subject, "(no subject)");
+    }
+
+    #[test]
+    fn strips_invisible_preheader_padding_from_snippets() {
+        let padded = "Dear Customer, \u{034F} \u{200C} \u{034F} \u{200C}\u{00A0}\u{200D} \u{FEFF}\u{200B}Rs.140 debited";
+        assert_eq!(clean_snippet(padded), "Dear Customer, Rs.140 debited");
+    }
+
+    #[test]
+    fn keeps_joined_emoji_in_snippets() {
+        let family = "Family \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} trip";
+        assert_eq!(clean_snippet(family), family);
     }
 
     #[test]
