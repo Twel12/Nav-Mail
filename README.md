@@ -51,6 +51,8 @@ npm run dev         # browser only, at http://localhost:1420
 
 Without Gmail credentials the app runs on built-in demo data. Build a release bundle with `npm run tauri build`.
 
+On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Mail in System Settings → Notifications.
+
 ## Connecting Gmail
 
 Mail talks to Gmail directly from your machine with your own Google OAuth client. Nothing goes through a server.

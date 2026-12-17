@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     error::Result,
+    notifications,
     state::AppState,
     sync::{self, NewMail},
 };
@@ -13,6 +13,7 @@ const INTERVAL: Duration = Duration::from_secs(60);
 const SEPARATE_NOTIFICATIONS: usize = 3;
 
 pub fn start(app: &AppHandle) {
+    notifications::request_permission();
     let generation = app.state::<AppState>().next_generation();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -57,7 +58,7 @@ fn notify(app: &AppHandle, mail: &[NewMail]) {
                 senders.push(&m.from.name);
             }
         }
-        show(
+        notifications::show(
             app,
             &format!("{} new emails", mail.len()),
             &senders.join(", "),
@@ -65,12 +66,6 @@ fn notify(app: &AppHandle, mail: &[NewMail]) {
         return;
     }
     for m in mail {
-        show(app, &m.from.name, &format!("{}\n{}", m.subject, m.snippet));
-    }
-}
-
-fn show(app: &AppHandle, title: &str, body: &str) {
-    if let Err(error) = app.notification().builder().title(title).body(body).show() {
-        eprintln!("notification failed: {error:?}");
+        notifications::show(app, &m.from.name, &format!("{}\n{}", m.subject, m.snippet));
     }
 }
