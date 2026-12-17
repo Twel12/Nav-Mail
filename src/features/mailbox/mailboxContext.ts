@@ -1,5 +1,14 @@
 import { createContext } from "react";
-import type { Account, BlockedSender, Draft, Label, SavedDraft, Thread, View } from "@/types/mail";
+import type {
+  Account,
+  BlockedSender,
+  Draft,
+  ImapLogin,
+  Label,
+  SavedDraft,
+  Thread,
+  View,
+} from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
 import type { ThreadState } from "./threads";
 
@@ -35,6 +44,7 @@ export interface Mailbox {
   saveAttachment: MailBackend["saveAttachment"];
   sync: () => void;
   addAccount?: () => Promise<void>;
+  addImapAccount?: (login: ImapLogin) => Promise<void>;
   removeAccount?: (account: string) => void;
 }
 

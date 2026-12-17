@@ -16,7 +16,7 @@ describe("viewSections", () => {
   });
 
   it("lists each account's inbox when there are several", () => {
-    const work = { id: "work", name: "Work", email: "alex@work.example.com" };
+    const work = { ...account, id: "work", name: "Work", email: "alex@work.example.com" };
     const sections = viewSections({
       accounts: [account, work],
       views: demoViews,

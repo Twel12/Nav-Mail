@@ -1,0 +1,352 @@
+use std::collections::{HashMap, HashSet};
+
+use super::{
+    Imap,
+    connection::Connection,
+    folders::{Role, SYNCED},
+    ops::{self, Fetched},
+    parse::{self, Incoming},
+    store::{MailboxState, Row},
+    threads::{Copy, assemble},
+};
+use crate::{
+    error::Result,
+    model::{Message, Thread},
+    remote::{KEEP_UNOPENED, NewMail, Synced},
+    store::Store,
+};
+
+const BATCH: usize = 50;
+const BODY_LIMIT: u32 = 1_000_000;
+const BACKFILL_PAGE: usize = 100;
+const BACKFILL_LIMIT: u32 = 1000;
+const BACKFILLED: [Role; 3] = [Role::Inbox, Role::Sent, Role::Archive];
+
+fn first_take(role: Role) -> usize {
+    match role {
+        Role::Inbox => 200,
+        Role::Sent | Role::Archive => 100,
+        Role::Drafts => 50,
+        Role::Junk | Role::Trash => 25,
+    }
+}
+
+#[derive(Default)]
+struct Pass {
+    touched: HashSet<String>,
+    fetched: HashMap<String, Vec<Incoming>>,
+    new_inbox: Vec<String>,
+}
+
+pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
+    let mut session = imap.connect().await?;
+    let roles = ops::list(&mut session).await?;
+    let mut pass = Pass::default();
+    for (name, _) in store.imap_roles()? {
+        if !roles.values().any(|listed| *listed == name) {
+            pass.touched.extend(store.imap_forget_mailbox(&name)?);
+        }
+    }
+    for role in SYNCED {
+        if let Some(name) = roles.get(&role) {
+            sync_mailbox(&mut session, store, role, name, &mut pass).await?;
+        }
+    }
+    session.logout().await.ok();
+    let changed = !pass.touched.is_empty();
+    let threads = rebuild(store, &pass)?;
+    let new_mail = notable(&pass.new_inbox, &threads, me);
+    store.prune_bodies(KEEP_UNOPENED)?;
+    Ok(Synced { changed, new_mail })
+}
+
+async fn sync_mailbox(
+    session: &mut Connection,
+    store: &Store,
+    role: Role,
+    name: &str,
+    pass: &mut Pass,
+) -> Result<()> {
+    let selected = session.select(name).await?;
+    let validity = selected.uid_validity.unwrap_or(0);
+    let known = match store.imap_mailbox(name)? {
+        Some(state) if state.uid_validity == validity => Some(state),
+        Some(_) => {
+            pass.touched.extend(store.imap_forget_mailbox(name)?);
+            None
+        }
+        None => None,
+    };
+    let state = match known {
+        Some(state) => {
+            refresh_flags(session, store, name, pass).await?;
+            let uids: Vec<u32> = ops::search(session, &format!("UID {}:*", state.uid_next))
+                .await?
+                .into_iter()
+                .filter(|uid| *uid >= state.uid_next)
+                .collect();
+            let fresh = ingest(session, store, name, validity, &uids, pass).await?;
+            if role == Role::Inbox {
+                pass.new_inbox.extend(fresh);
+            }
+            state
+        }
+        None => {
+            let all = ops::search(session, "ALL").await?;
+            let take = first_take(role);
+            let uids = &all[all.len().saturating_sub(take)..];
+            ingest(session, store, name, validity, uids, pass).await?;
+            MailboxState {
+                uid_validity: validity,
+                uid_next: 0,
+                oldest_uid: if all.len() > take { uids[0] } else { 1 },
+                walked: uids.len() as u32,
+            }
+        }
+    };
+    let highest = store
+        .imap_rows(name)?
+        .iter()
+        .map(|row| row.uid)
+        .max()
+        .unwrap_or(0);
+    let state = MailboxState {
+        uid_next: selected.uid_next.unwrap_or(0).max(highest + 1),
+        ..state
+    };
+    store.imap_save_mailbox(name, role, state)
+}
+
+async fn refresh_flags(
+    session: &mut Connection,
+    store: &Store,
+    name: &str,
+    pass: &mut Pass,
+) -> Result<()> {
+    let rows = store.imap_rows(name)?;
+    let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
+        return Ok(());
+    };
+    let current: HashMap<u32, Fetched> = ops::fetch(
+        session,
+        &format!("{}:{}", first.uid, last.uid),
+        "(UID FLAGS)",
+    )
+    .await?
+    .into_iter()
+    .map(|fetched| (fetched.uid, fetched))
+    .collect();
+    let mut gone = Vec::new();
+    let mut changed = Vec::new();
+    for row in rows {
+        match current.get(&row.uid) {
+            None => gone.push(row),
+            Some(now) if now.seen != row.seen || now.flagged != row.flagged => changed.push(Row {
+                seen: now.seen,
+                flagged: now.flagged,
+                ..row
+            }),
+            Some(_) => {}
+        }
+    }
+    pass.touched
+        .extend(gone.iter().chain(&changed).map(|row| row.thread_id.clone()));
+    store.imap_remove_rows(&gone)?;
+    store.imap_save_rows(&changed)
+}
+
+async fn ingest(
+    session: &mut Connection,
+    store: &Store,
+    name: &str,
+    validity: u32,
+    uids: &[u32],
+    pass: &mut Pass,
+) -> Result<Vec<String>> {
+    let mut fresh = Vec::new();
+    for batch in uids.chunks(BATCH) {
+        let headers = ops::fetch(
+            session,
+            &ops::uid_set(batch),
+            "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER])",
+        )
+        .await?;
+        let mut rows = Vec::new();
+        let mut wanted = Vec::new();
+        for fetched in &headers {
+            let fallback = format!("{name}/{validity}/{}", fetched.uid);
+            let Some(incoming) = parse::read(&fetched.data, &fallback, fetched.received, false)
+            else {
+                continue;
+            };
+            rows.push(Row {
+                mailbox: name.to_string(),
+                uid: fetched.uid,
+                message_id: incoming.message.id.clone(),
+                thread_id: incoming.thread_id.clone(),
+                seen: fetched.seen,
+                flagged: fetched.flagged,
+            });
+            if known(store, pass, &incoming)? {
+                continue;
+            }
+            fresh.push(incoming.message.id.clone());
+            if fetched.size <= BODY_LIMIT {
+                wanted.push(fetched.uid);
+            } else {
+                keep(pass, incoming);
+            }
+        }
+        for fetched in ops::fetch(
+            session,
+            &ops::uid_set(&wanted),
+            "(UID INTERNALDATE BODY.PEEK[])",
+        )
+        .await?
+        {
+            let fallback = format!("{name}/{validity}/{}", fetched.uid);
+            if let Some(incoming) = parse::read(&fetched.data, &fallback, fetched.received, true) {
+                keep(pass, incoming);
+            }
+        }
+        pass.touched
+            .extend(rows.iter().map(|row| row.thread_id.clone()));
+        store.imap_save_rows(&rows)?;
+    }
+    Ok(fresh)
+}
+
+fn known(store: &Store, pass: &Pass, incoming: &Incoming) -> Result<bool> {
+    let id = &incoming.message.id;
+    if pass
+        .fetched
+        .get(&incoming.thread_id)
+        .is_some_and(|messages| messages.iter().any(|m| m.message.id == *id))
+    {
+        return Ok(true);
+    }
+    Ok(store
+        .thread_without_bodies(&incoming.thread_id)?
+        .is_some_and(|thread| thread.messages.iter().any(|m| m.id == *id)))
+}
+
+fn keep(pass: &mut Pass, incoming: Incoming) {
+    pass.fetched
+        .entry(incoming.thread_id.clone())
+        .or_default()
+        .push(incoming);
+}
+
+fn rebuild(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
+    let roles = store.imap_roles()?;
+    let mut threads = Vec::new();
+    let mut removed = Vec::new();
+    for id in &pass.touched {
+        let fetched = pass.fetched.get(id).map(Vec::as_slice).unwrap_or_default();
+        match build(store, &roles, id, fetched, Vec::new())? {
+            Some(thread) => threads.push(thread),
+            None => removed.push(id.clone()),
+        }
+    }
+    store.upsert_threads(&threads)?;
+    store.delete_threads(&removed)?;
+    Ok(threads)
+}
+
+pub fn build(
+    store: &Store,
+    roles: &HashMap<String, Role>,
+    id: &str,
+    fetched: &[Incoming],
+    mut copies: Vec<Copy>,
+) -> Result<Option<Thread>> {
+    copies.extend(store.imap_thread_rows(id)?.into_iter().map(|row| Copy {
+        role: roles.get(&row.mailbox).copied(),
+        message_id: row.message_id,
+        seen: row.seen,
+        flagged: row.flagged,
+    }));
+    let stored = store.thread_without_bodies(id)?;
+    let mut messages: Vec<Message> = fetched
+        .iter()
+        .map(|incoming| incoming.message.clone())
+        .collect();
+    let subject = match &stored {
+        Some(thread) => thread.subject.clone(),
+        None => fetched
+            .iter()
+            .min_by_key(|incoming| incoming.message.date)
+            .map_or_else(String::new, |incoming| incoming.subject.clone()),
+    };
+    if let Some(thread) = stored {
+        messages.extend(thread.messages);
+    }
+    Ok(assemble(id, &subject, messages, &copies))
+}
+
+fn notable(fresh: &[String], threads: &[Thread], me: &str) -> Vec<NewMail> {
+    threads
+        .iter()
+        .filter(|thread| thread.unread)
+        .flat_map(|thread| {
+            thread
+                .messages
+                .iter()
+                .filter(|message| fresh.contains(&message.id))
+                .filter(|message| !message.from.email.eq_ignore_ascii_case(me))
+                .map(|message| NewMail {
+                    from: message.from.clone(),
+                    subject: thread.subject.clone(),
+                    snippet: message.snippet.clone(),
+                })
+        })
+        .collect()
+}
+
+pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
+    let mut pending = Vec::new();
+    for (name, role) in store.imap_roles()? {
+        if let Some(state) = store.imap_mailbox(&name)?
+            && BACKFILLED.contains(&role)
+            && state.oldest_uid > 1
+            && state.walked < BACKFILL_LIMIT
+        {
+            pending.push((name, role, state));
+        }
+    }
+    if pending.is_empty() {
+        return Ok(false);
+    }
+    let mut session = imap.connect().await?;
+    let mut pass = Pass::default();
+    for (name, role, state) in pending {
+        let selected = session.select(&name).await?;
+        if selected.uid_validity != Some(state.uid_validity) {
+            continue;
+        }
+        let older = ops::search(&mut session, &format!("UID 1:{}", state.oldest_uid - 1)).await?;
+        let uids = &older[older.len().saturating_sub(BACKFILL_PAGE)..];
+        ingest(
+            &mut session,
+            store,
+            &name,
+            state.uid_validity,
+            uids,
+            &mut pass,
+        )
+        .await?;
+        let state = MailboxState {
+            oldest_uid: if older.len() > BACKFILL_PAGE {
+                uids[0]
+            } else {
+                1
+            },
+            walked: state.walked + uids.len() as u32,
+            ..state
+        };
+        store.imap_save_mailbox(&name, role, state)?;
+    }
+    session.logout().await.ok();
+    rebuild(store, &pass)?;
+    Ok(!pass.touched.is_empty())
+}

@@ -5,7 +5,7 @@ import type { CommandError } from "@/lib/errors";
 import type { Account, Label, SavedDraft } from "@/types/mail";
 import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import { splitId, type StoredThread, tagId, tagThread } from "./ids";
-import { removeAccount, type Session, signIn } from "./session";
+import { addImapAccount, removeAccount, type Session, signIn } from "./session";
 
 interface SyncFinished {
   account: string;
@@ -89,6 +89,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
     unblock: (account, email) => invoke("unblock_sender", { account, email }),
     sync: () => invoke("sync_now"),
     addAccount: () => signIn().then(() => {}),
+    addImapAccount: (login) => addImapAccount(login).then(() => {}),
     removeAccount: (account) => removeAccount(account).then(() => {}),
     subscribe: (listener) => {
       const syncing = new Set<string>();

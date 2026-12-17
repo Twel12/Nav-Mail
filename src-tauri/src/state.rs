@@ -11,26 +11,26 @@ use reqwest::Client;
 use crate::{
     accounts::Accounts,
     error::{Error, Result},
-    gmail::Gmail,
     model::Account,
+    remote::Remote,
     store::Store,
 };
 
 pub struct Mailbox {
     pub account: Account,
     pub store: Store,
-    pub gmail: Arc<Gmail>,
+    pub remote: Remote,
     pub sync_lock: tokio::sync::Mutex<()>,
     pub backfill_lock: tokio::sync::Mutex<()>,
     open: AtomicBool,
 }
 
 impl Mailbox {
-    pub fn new(account: Account, store: Store, gmail: Gmail) -> Self {
+    pub fn new(account: Account, store: Store, remote: Remote) -> Self {
         Self {
             account,
             store,
-            gmail: Arc::new(gmail),
+            remote,
             sync_lock: tokio::sync::Mutex::new(()),
             backfill_lock: tokio::sync::Mutex::new(()),
             open: AtomicBool::new(true),

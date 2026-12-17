@@ -1,4 +1,7 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use base64::{Engine, engine::general_purpose::STANDARD};
+use mail_parser::DateTime;
 
 use crate::{
     error::{Error, Result},
@@ -8,15 +11,18 @@ use crate::{
 pub struct Outgoing<'a> {
     pub from: &'a Person,
     pub draft: &'a Draft,
+    pub message_id: String,
     pub in_reply_to: Option<String>,
     pub references: Option<String>,
 }
 
 impl<'a> Outgoing<'a> {
     pub fn new(from: &'a Person, draft: &'a Draft) -> Self {
+        let domain = from.email.rsplit('@').next().unwrap_or("localhost");
         Self {
             from,
             draft,
+            message_id: format!("<{:032x}@{}>", rand::random::<u128>(), clean(domain)),
             in_reply_to: None,
             references: None,
         }
@@ -39,7 +45,11 @@ impl<'a> Outgoing<'a> {
     }
 
     pub fn build(&self) -> Result<String> {
-        build(self)
+        build(self, true)
+    }
+
+    pub fn build_without_bcc(&self) -> Result<String> {
+        build(self, false)
     }
 }
 
@@ -54,14 +64,23 @@ impl Part {
     }
 }
 
-fn build(message: &Outgoing) -> Result<String> {
+fn build(message: &Outgoing, with_bcc: bool) -> Result<String> {
     let draft = message.draft;
-    let mut headers = vec![format!(
-        "From: {} <{}>",
-        encode_word(message.from.name.as_str()),
-        clean(&message.from.email)
-    )];
-    for (name, value) in [("To", &draft.to), ("Cc", &draft.cc), ("Bcc", &draft.bcc)] {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock is after 1970")
+        .as_secs() as i64;
+    let mut headers = vec![
+        format!(
+            "From: {} <{}>",
+            encode_word(message.from.name.as_str()),
+            clean(&message.from.email)
+        ),
+        format!("Date: {}", DateTime::from_timestamp(now).to_rfc822()),
+        format!("Message-ID: {}", message.message_id),
+    ];
+    let bcc = if with_bcc { draft.bcc.as_str() } else { "" };
+    for (name, value) in [("To", draft.to.as_str()), ("Cc", &draft.cc), ("Bcc", bcc)] {
         if !value.trim().is_empty() {
             headers.push(format!("{name}: {}", clean(value)));
         }
@@ -237,6 +256,29 @@ mod tests {
         assert!(!raw.contains("Cc:") && !raw.contains("Bcc:"));
         let body = raw.split("\r\n\r\n").nth(1).unwrap().replace("\r\n", "");
         assert_eq!(STANDARD.decode(body).unwrap(), "Hello ✓".as_bytes());
+    }
+
+    #[test]
+    fn dates_and_identifies_each_message() {
+        let (alex, draft) = (alex(), draft("Hi"));
+        let outgoing = Outgoing::new(&alex, &draft);
+        let raw = outgoing.build().unwrap();
+        assert!(outgoing.message_id.ends_with("@example.com>"));
+        assert!(raw.contains(&format!("Message-ID: {}\r\n", outgoing.message_id)));
+        assert!(raw.contains("\r\nDate: "));
+        assert_ne!(outgoing.message_id, Outgoing::new(&alex, &draft).message_id);
+    }
+
+    #[test]
+    fn leaves_bcc_out_of_what_recipients_see() {
+        let draft = Draft {
+            bcc: "boss@example.com".into(),
+            ..draft("Hi")
+        };
+        let alex = alex();
+        let outgoing = Outgoing::new(&alex, &draft);
+        assert!(outgoing.build().unwrap().contains("Bcc: boss@example.com"));
+        assert!(!outgoing.build_without_bcc().unwrap().contains("Bcc:"));
     }
 
     #[test]

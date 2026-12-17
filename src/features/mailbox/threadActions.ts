@@ -131,7 +131,9 @@ export function blockAction(
     unblock,
   }: Pick<Mailbox, "accounts" | "blocked" | "block" | "unblock">,
 ): ThreadAction | undefined {
-  const sender = correspondent(thread, accountOf(accounts, thread).email);
+  const account = accountOf(accounts, thread);
+  if (account.kind.type !== "gmail") return undefined;
+  const sender = correspondent(thread, account.email);
   if (!sender) return undefined;
   const name = sender.name || sender.email;
   const email = sender.email.toLowerCase();

@@ -9,13 +9,15 @@ mod gmail;
 mod imap;
 #[cfg(target_os = "macos")]
 mod menu;
+mod mime;
 mod model;
 mod notifications;
+mod remote;
 mod session;
 mod settings;
+mod smtp;
 mod state;
 mod store;
-mod sync;
 mod tray;
 
 use std::fs;
@@ -66,6 +68,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_settings,
             commands::sign_in,
+            commands::add_imap_account,
             commands::remove_account,
             commands::list_labels,
             commands::list_threads,

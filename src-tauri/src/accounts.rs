@@ -65,6 +65,7 @@ pub fn new_id() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{AccountKind, Servers};
 
     fn temp_path(name: &str) -> PathBuf {
         let path =
@@ -78,6 +79,7 @@ mod tests {
             id: id.into(),
             name: "Alex".into(),
             email: email.into(),
+            kind: AccountKind::Gmail,
         }
     }
 
@@ -105,6 +107,40 @@ mod tests {
         assert!(accounts.remove("a").unwrap().is_some());
         assert!(accounts.remove("a").unwrap().is_none());
         assert!(accounts.all().is_empty());
+    }
+
+    #[test]
+    fn reads_accounts_saved_before_imap_as_gmail() {
+        let path = temp_path("legacy");
+        fs::write(
+            &path,
+            r#"[{"id":"a","name":"Alex","email":"alex@example.com"}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            Accounts::open(path).unwrap().all(),
+            [account("a", "alex@example.com")]
+        );
+    }
+
+    #[test]
+    fn keeps_imap_server_settings() {
+        let path = temp_path("imap");
+        let imap = Account {
+            kind: AccountKind::Imap(Servers {
+                imap_host: "imap.example.com".into(),
+                imap_port: 993,
+                smtp_host: "smtp.example.com".into(),
+                smtp_port: 587,
+                username: "alex".into(),
+            }),
+            ..account("a", "alex@example.com")
+        };
+        Accounts::open(path.clone())
+            .unwrap()
+            .save(imap.clone())
+            .unwrap();
+        assert_eq!(Accounts::open(path).unwrap().all(), [imap]);
     }
 
     #[test]

@@ -144,6 +144,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     saveAttachment: backend.saveAttachment,
     sync: () => backend.sync().catch(fail),
     addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),
+    addImapAccount:
+      backend.addImapAccount && ((login) => backend.addImapAccount!(login).then(onAccountsChanged)),
     removeAccount:
       backend.removeAccount &&
       ((account) => {

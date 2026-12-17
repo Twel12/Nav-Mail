@@ -15,8 +15,24 @@ export interface Person {
   email: string;
 }
 
+export interface Servers {
+  imapHost: string;
+  imapPort: number;
+  smtpHost: string;
+  smtpPort: number;
+  username: string;
+}
+
+export type AccountKind = { type: "gmail" } | ({ type: "imap" } & Servers);
+
 export interface Account extends Person {
   id: string;
+  kind: AccountKind;
+}
+
+export interface ImapLogin extends Person {
+  password: string;
+  servers: Servers;
 }
 
 export interface BlockedSender {

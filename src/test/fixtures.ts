@@ -1,6 +1,11 @@
 import type { Account, Message, Person, Thread } from "@/types/mail";
 
-export const account: Account = { id: "acct", name: "Alex Morgan", email: "alex@example.com" };
+export const account: Account = {
+  id: "acct",
+  name: "Alex Morgan",
+  email: "alex@example.com",
+  kind: { type: "gmail" },
+};
 export const maya: Person = { name: "Maya Chen", email: "maya@example.com" };
 export const leo: Person = { name: "Leo Okafor", email: "leo@example.com" };
 

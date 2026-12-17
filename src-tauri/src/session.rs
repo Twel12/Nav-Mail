@@ -1,15 +1,17 @@
-use std::{fs, io::ErrorKind, sync::Arc};
+use std::{fs, io::ErrorKind, mem::discriminant, sync::Arc};
 
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     accounts::new_id,
-    auth::{self, Loopback, Pkce, Tokens, random_state, token_store},
+    auth::{self, Loopback, Pkce, Tokens, password_store, random_state, token_store},
     config::{self, GoogleConfig},
     error::{Error, Result},
     gmail::Gmail,
-    model::{Account, Session},
+    imap::Imap,
+    model::{Account, AccountKind, Servers, Session},
+    remote::Remote,
     state::{AppState, Mailbox},
     store::Store,
 };
@@ -35,19 +37,38 @@ pub fn current(state: &AppState) -> Session {
 
 pub fn restore(state: &AppState) -> Result<Vec<Arc<Mailbox>>> {
     adopt_single_account_cache(state)?;
-    let Some(config) = config::google() else {
-        return Ok(Vec::new());
-    };
     let mut opened = Vec::new();
     for account in state.accounts.all() {
-        let Some(tokens) = token_store::load(&account.email)? else {
-            continue;
-        };
-        if tokens.grants(auth::MAIL_SCOPE) {
-            opened.push(open(state, account, config, tokens)?);
+        if let Some(remote) = saved_remote(state, &account)? {
+            opened.push(open(state, account, remote)?);
         }
     }
     Ok(opened)
+}
+
+fn saved_remote(state: &AppState, account: &Account) -> Result<Option<Remote>> {
+    match &account.kind {
+        AccountKind::Gmail => {
+            let Some(config) = config::google() else {
+                return Ok(None);
+            };
+            let tokens = token_store::load(&account.email)?;
+            Ok(tokens
+                .filter(|tokens| tokens.grants(auth::MAIL_SCOPE))
+                .map(|tokens| gmail(state, account, config, tokens)))
+        }
+        AccountKind::Imap(servers) => Ok(password_store::load(&account.id)?
+            .map(|password| Remote::Imap(Imap::new(servers.clone(), password)))),
+    }
+}
+
+fn gmail(state: &AppState, account: &Account, config: GoogleConfig, tokens: Tokens) -> Remote {
+    Remote::Gmail(Arc::new(Gmail::new(
+        state.http.clone(),
+        config,
+        account.email.clone(),
+        tokens,
+    )))
 }
 
 fn adopt_single_account_cache(state: &AppState) -> Result<()> {
@@ -63,21 +84,16 @@ fn adopt_single_account_cache(state: &AppState) -> Result<()> {
         id: new_id(),
         name: person.name,
         email: person.email,
+        kind: AccountKind::Gmail,
     };
     fs::rename(&old, state.cache_path(&account.id))?;
     state.accounts.save(account)
 }
 
-fn open(
-    state: &AppState,
-    account: Account,
-    config: GoogleConfig,
-    tokens: Tokens,
-) -> Result<Arc<Mailbox>> {
+fn open(state: &AppState, account: Account, remote: Remote) -> Result<Arc<Mailbox>> {
     let store = Store::open(&state.cache_path(&account.id))?;
     store.set_account(&account.person())?;
-    let gmail = Gmail::new(state.http.clone(), config, account.email.clone(), tokens);
-    let mailbox = Arc::new(Mailbox::new(account, store, gmail));
+    let mailbox = Arc::new(Mailbox::new(account, store, remote));
     state.insert(Arc::clone(&mailbox));
     Ok(mailbox)
 }
@@ -98,25 +114,59 @@ pub async fn sign_in(app: &AppHandle, state: &AppState) -> Result<Arc<Mailbox>> 
         auth::exchange_code(&state.http, &config, &code, &pkce.verifier, &redirect_uri).await?;
     let person = auth::fetch_user(&state.http, &tokens).await?;
 
-    let id = state
-        .accounts
-        .with_email(&person.email)
-        .map_or_else(new_id, |account| account.id);
+    let kind = AccountKind::Gmail;
     let account = Account {
-        id,
+        id: id_for(state, &person.email, &kind)?,
         name: person.name,
         email: person.email,
+        kind,
     };
     token_store::save(&account.email, &tokens)?;
     state.accounts.save(account.clone())?;
-    open(state, account, config, tokens)
+    let remote = gmail(state, &account, config, tokens);
+    open(state, account, remote)
+}
+
+fn id_for(state: &AppState, email: &str, kind: &AccountKind) -> Result<String> {
+    match state.accounts.with_email(email) {
+        Some(existing) if discriminant(&existing.kind) == discriminant(kind) => Ok(existing.id),
+        Some(existing) => {
+            remove(state, &existing.id)?;
+            Ok(new_id())
+        }
+        None => Ok(new_id()),
+    }
+}
+
+pub async fn add_imap(
+    state: &AppState,
+    name: String,
+    email: String,
+    servers: Servers,
+    password: String,
+) -> Result<Arc<Mailbox>> {
+    let imap = Imap::new(servers.clone(), password.clone());
+    imap.verify().await?;
+    let kind = AccountKind::Imap(servers);
+    let account = Account {
+        id: id_for(state, &email, &kind)?,
+        name,
+        email,
+        kind,
+    };
+    password_store::save(&account.id, &password)?;
+    state.accounts.save(account.clone())?;
+    open(state, account, Remote::Imap(imap))
 }
 
 pub fn remove(state: &AppState, id: &str) -> Result<()> {
     let Some(account) = state.accounts.remove(id)? else {
         return Ok(());
     };
-    token_store::delete(&account.email)?;
+    match account.kind {
+        AccountKind::Gmail => token_store::delete(&account.email)?,
+        AccountKind::Imap(_) => password_store::delete(&account.id)?,
+    }
     if let Some(mailbox) = state.remove(id) {
         mailbox.store.clear()?;
     }

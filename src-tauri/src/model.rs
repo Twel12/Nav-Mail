@@ -116,6 +116,26 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub email: String,
+    #[serde(default)]
+    pub kind: AccountKind,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum AccountKind {
+    #[default]
+    Gmail,
+    Imap(Servers),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Servers {
+    pub imap_host: String,
+    pub imap_port: u16,
+    pub smtp_host: String,
+    pub smtp_port: u16,
+    pub username: String,
 }
 
 impl Account {

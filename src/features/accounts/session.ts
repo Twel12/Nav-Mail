@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Account } from "@/types/mail";
+import type { Account, ImapLogin } from "@/types/mail";
 
 export interface Session {
   configured: boolean;
@@ -10,5 +10,8 @@ export interface Session {
 export const getSession = () => invoke<Session>("get_session");
 
 export const signIn = () => invoke<Account>("sign_in");
+
+export const addImapAccount = (login: ImapLogin) =>
+  invoke<Account>("add_imap_account", { ...login });
 
 export const removeAccount = (account: string) => invoke("remove_account", { account });

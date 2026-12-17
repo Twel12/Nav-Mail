@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
+import { ImapForm } from "@/features/accounts/ImapForm";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Account } from "@/types/mail";
 
@@ -18,9 +19,10 @@ function AccountRow({ account, children }: { account: Account; children: ReactNo
 }
 
 export function AccountsSection() {
-  const { accounts, signedOut, addAccount, removeAccount } = useMailbox();
+  const { accounts, signedOut, addAccount, addImapAccount, removeAccount } = useMailbox();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string>();
+  const [imapForm, setImapForm] = useState(false);
 
   const add = () => {
     setAdding(true);
@@ -48,18 +50,28 @@ export function AccountsSection() {
       {signedOut.map((account) => (
         <AccountRow key={account.id} account={account}>
           <span className="settings__detail">Signed out</span>
-          {addAccount && (
+          {account.kind.type === "gmail" && addAccount && (
             <Button onClick={add} disabled={adding}>
               Sign in
             </Button>
           )}
+          {account.kind.type === "imap" && addImapAccount && (
+            <Button onClick={() => setImapForm(true)}>Sign in</Button>
+          )}
         </AccountRow>
       ))}
-      {addAccount && (
+      {imapForm && addImapAccount ? (
         <div className="settings__actions">
-          <Button onClick={add} disabled={adding}>
-            {adding ? "Finish signing in in your browser…" : "Add Google account"}
-          </Button>
+          <ImapForm onSubmit={addImapAccount} onCancel={() => setImapForm(false)} />
+        </div>
+      ) : (
+        <div className="settings__actions">
+          {addAccount && (
+            <Button onClick={add} disabled={adding}>
+              {adding ? "Finish signing in in your browser…" : "Add Google account"}
+            </Button>
+          )}
+          {addImapAccount && <Button onClick={() => setImapForm(true)}>Add other account</Button>}
         </div>
       )}
     </section>

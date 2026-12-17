@@ -1,7 +1,12 @@
 import { snippet } from "@/lib/format";
 import type { Account, Attachment, Label, Person, Thread } from "@/types/mail";
 
-export const demoAccount: Account = { id: "demo", name: "Alex Morgan", email: "alex@example.com" };
+export const demoAccount: Account = {
+  id: "demo",
+  name: "Alex Morgan",
+  email: "alex@example.com",
+  kind: { type: "gmail" },
+};
 
 export const demoLabels: Label[] = [
   { id: "work", account: "demo", name: "Work", color: "blue" },

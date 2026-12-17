@@ -1,11 +1,14 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use tokio::{sync::Semaphore, task::JoinSet};
 
+use super::{
+    AddedMessage, Format, Gmail, INBOX, PERSONAL, SENT, SPAM, TRASH, UNREAD, to_thread, user_labels,
+};
 use crate::{
     error::{Error, Result},
-    gmail::{self, AddedMessage, Format, Gmail, INBOX, PERSONAL, SENT, SPAM, TRASH, UNREAD},
-    model::{Folder, Person, Thread},
+    model::{Folder, Thread},
+    remote::{KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
 
@@ -16,22 +19,10 @@ const SPAM_LIMIT: u32 = 25;
 const BACKFILL_PAGE: u32 = 100;
 const BACKFILL_LIMIT: usize = 2000;
 const CONCURRENT_REQUESTS: usize = 4;
-const KEEP_UNOPENED: Duration = Duration::from_secs(90 * 24 * 60 * 60);
-
-pub struct NewMail {
-    pub from: Person,
-    pub subject: String,
-    pub snippet: String,
-}
-
-pub struct Synced {
-    pub changed: bool,
-    pub new_mail: Vec<NewMail>,
-}
 
 pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
     let profile = gmail.profile().await?;
-    store.replace_labels(&gmail::user_labels(gmail.labels().await?.labels))?;
+    store.replace_labels(&user_labels(gmail.labels().await?.labels))?;
     let mut new_mail = Vec::new();
     let changed = match store.history_id()? {
         Some(start) => match gmail.changes_since(&start).await {
@@ -82,11 +73,8 @@ pub async fn load_full_thread(gmail: &Gmail, store: &Store, id: &str) -> Result<
     let thread = gmail
         .thread(id, Format::Full)
         .await?
-        .map(|api| gmail::to_thread(api, true))
-        .ok_or_else(|| Error::Api {
-            status: 404,
-            message: "Thread not found".into(),
-        })?;
+        .map(|api| to_thread(api, true))
+        .ok_or(Error::NotFound("Thread"))?;
     store.upsert_threads(std::slice::from_ref(&thread))?;
     Ok(thread)
 }
@@ -158,7 +146,7 @@ async fn fetch(gmail: &Arc<Gmail>, ids: Vec<String>) -> Result<Vec<(String, Opti
             let thread = gmail
                 .thread(&id, Format::Metadata)
                 .await?
-                .map(|api| gmail::to_thread(api, false));
+                .map(|api| to_thread(api, false));
             Ok::<_, Error>((id, thread))
         });
     }
@@ -172,7 +160,7 @@ async fn fetch(gmail: &Arc<Gmail>, ids: Vec<String>) -> Result<Vec<(String, Opti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Message;
+    use crate::model::{Message, Person};
 
     fn added(id: &str, labels: &[&str]) -> AddedMessage {
         AddedMessage {

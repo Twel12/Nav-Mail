@@ -6,10 +6,9 @@ use tokio::task::JoinSet;
 
 use crate::{
     error::{Error, Result},
-    gmail::Gmail,
-    imap, notifications,
+    notifications,
+    remote::{self, NewMail},
     state::{AppState, Mailbox},
-    sync::{self, NewMail},
 };
 
 const INTERVAL: Duration = Duration::from_secs(60);
@@ -36,7 +35,7 @@ async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
     let mut uid_next = None;
     let mut retry = FIRST_RETRY;
     while mailbox.is_open() {
-        match next_change(&mailbox.gmail, uid_next).await {
+        match remote::wait_for_change(mailbox, uid_next, IDLE_FOR).await {
             Ok(inbox) => {
                 retry = FIRST_RETRY;
                 uid_next = inbox.uid_next;
@@ -57,11 +56,6 @@ async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
     }
 }
 
-async fn next_change(gmail: &Gmail, uid_next: Option<u32>) -> Result<imap::Inbox> {
-    let token = gmail.imap_token().await?;
-    imap::wait_for_change(imap::GMAIL, gmail.account(), &token, uid_next, IDLE_FOR).await
-}
-
 pub async fn sync_all(app: &AppHandle) -> Result<()> {
     let mut tasks = JoinSet::new();
     for mailbox in app.state::<AppState>().mailboxes() {
@@ -80,7 +74,7 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
     {
         let _running = mailbox.sync_lock.lock().await;
         app.emit("sync-started", account)?;
-        match sync::sync(&mailbox.gmail, &mailbox.store).await {
+        match remote::sync(mailbox).await {
             Ok(synced) => {
                 if !synced.new_mail.is_empty() && !window_focused(app) {
                     notify(app, &synced.new_mail);
@@ -97,7 +91,7 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
     let Ok(_backfilling) = mailbox.backfill_lock.try_lock() else {
         return Ok(());
     };
-    match sync::backfill(&mailbox.gmail, &mailbox.store).await {
+    match remote::backfill(mailbox).await {
         Ok(true) => finished(app, mailbox, true)?,
         Ok(false) => {}
         Err(error) => eprintln!("backfill failed for {account}: {error:?}"),

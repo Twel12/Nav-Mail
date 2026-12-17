@@ -1,0 +1,16 @@
+mod actions;
+mod client;
+mod connection;
+mod folders;
+mod ops;
+mod parse;
+mod store;
+mod sync;
+mod threads;
+mod watch;
+
+pub use actions::{attachment, delete_draft, load_thread, modify, open_draft, save_draft, send};
+pub use client::Imap;
+pub use connection::Login;
+pub use sync::{backfill, sync};
+pub use watch::{Inbox, wait_for_change};

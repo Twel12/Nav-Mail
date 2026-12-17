@@ -151,4 +151,19 @@ describe("blockAction", () => {
     const thread = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
     expect(blockAction(thread, blocking())).toBeUndefined();
   });
+
+  it("leaves blocking out of IMAP accounts", () => {
+    const servers = {
+      imapHost: "imap.example.com",
+      imapPort: 993,
+      smtpHost: "smtp.example.com",
+      smtpPort: 587,
+      username: account.email,
+    };
+    const ops = {
+      ...blocking(),
+      accounts: [{ ...account, kind: { type: "imap" as const, ...servers } }],
+    };
+    expect(blockAction(makeThread(), ops)).toBeUndefined();
+  });
 });

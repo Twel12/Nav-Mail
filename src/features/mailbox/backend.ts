@@ -3,6 +3,7 @@ import type {
   Attachment,
   BlockedSender,
   Draft,
+  ImapLogin,
   Label,
   SavedDraft,
   Thread,
@@ -42,5 +43,6 @@ export interface MailBackend {
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   addAccount?: () => Promise<void>;
+  addImapAccount?: (login: ImapLogin) => Promise<void>;
   removeAccount?: (account: string) => Promise<void>;
 }

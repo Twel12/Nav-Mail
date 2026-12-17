@@ -1,5 +1,7 @@
+mod keychain;
 mod loopback;
 mod oauth;
+pub mod password_store;
 mod pkce;
 pub mod token_store;
 

@@ -30,6 +30,23 @@ CREATE TABLE IF NOT EXISTS backfill (
     page_token TEXT,
     walked INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS imap_mailboxes (
+    name TEXT PRIMARY KEY,
+    role TEXT,
+    uid_validity INTEGER NOT NULL,
+    uid_next INTEGER NOT NULL,
+    oldest_uid INTEGER NOT NULL,
+    walked INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS imap_messages (
+    mailbox TEXT NOT NULL,
+    uid INTEGER NOT NULL,
+    message_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    seen INTEGER NOT NULL,
+    flagged INTEGER NOT NULL,
+    PRIMARY KEY (mailbox, uid)
+);
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL,
@@ -70,7 +87,10 @@ impl Store {
         })
     }
 
-    fn with<T>(&self, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> Result<T> {
+    pub(crate) fn with<T>(
+        &self,
+        f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>,
+    ) -> Result<T> {
         let mut connection = self.connection.lock().expect("store lock poisoned");
         Ok(f(&mut connection)?)
     }
@@ -174,17 +194,21 @@ impl Store {
             .collect()
     }
 
-    pub fn thread(&self, id: &str) -> Result<Option<Thread>> {
+    pub fn thread_without_bodies(&self, id: &str) -> Result<Option<Thread>> {
         let data: Option<String> = self.with(|db| {
             db.query_row("SELECT data FROM threads WHERE id = ?1", [id], |row| {
                 row.get(0)
             })
             .optional()
         })?;
-        let Some(data) = data else {
+        data.map(|data| Ok(serde_json::from_str(&data)?))
+            .transpose()
+    }
+
+    pub fn thread(&self, id: &str) -> Result<Option<Thread>> {
+        let Some(mut thread) = self.thread_without_bodies(id)? else {
             return Ok(None);
         };
-        let mut thread: Thread = serde_json::from_str(&data)?;
         for message in &mut thread.messages {
             let row = self.with(|db| {
                 db.query_row(
@@ -287,7 +311,7 @@ impl Store {
         self.with(|db| {
             db.execute_batch(
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
-                 DELETE FROM backfill;",
+                 DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;",
             )
         })
     }

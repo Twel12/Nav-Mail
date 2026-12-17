@@ -14,8 +14,14 @@ pub enum Error {
     HistoryExpired,
     #[error("Sign in again to give Mail the Gmail access it needs")]
     MissingPermission,
-    #[error("Gmail sent an attachment that could not be decoded")]
+    #[error("The attachment could not be decoded")]
     BadAttachment,
+    #[error("{0} not found")]
+    NotFound(&'static str),
+    #[error("Could not send: {0}")]
+    Send(String),
+    #[error("Blocking senders needs a Google account")]
+    NotSupported,
     #[error("Network error: {0}")]
     Http(#[from] reqwest::Error),
     #[error("Mail server error: {0}")]
