@@ -26,7 +26,7 @@ interface Props {
 
 export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }: Props) {
   const { account, labels, loadThread } = useMailbox();
-  const [expanded, setExpanded] = useState(() => new Set([lastMessage(thread).id]));
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
     (mode) => mode !== "replyAll" || canReplyAll(thread, account),
@@ -42,11 +42,14 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }
     if (missingBodies) loadThread(thread.id);
   }, [thread.id, missingBodies, loadThread]);
 
+  const lastId = lastMessage(thread).id;
+  const isExpanded = (id: string) => (id === lastId) !== toggled.has(id);
+
   const toggle = (id: string) => {
-    const next = new Set(expanded);
+    const next = new Set(toggled);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    setExpanded(next);
+    setToggled(next);
   };
 
   return (
@@ -92,7 +95,7 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }
             <MessageItem
               key={message.id}
               message={message}
-              expanded={expanded.has(message.id)}
+              expanded={isExpanded(message.id)}
               onToggle={() => toggle(message.id)}
             />
           ))}
