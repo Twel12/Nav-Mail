@@ -1,6 +1,7 @@
 .modal.composer {
   width: min(760px, 100%);
   height: min(620px, 80vh);
+  height: round(min(620px, 80vh), 1px);
   background: var(--bg);
 }
 

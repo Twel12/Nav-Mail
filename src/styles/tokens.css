@@ -9,8 +9,8 @@
   --bg-popover: #ffffff;
   --bg-input: rgba(242, 241, 238, 0.6);
   --text: #37352f;
-  --text-2: rgba(55, 53, 47, 0.65);
-  --text-3: rgba(55, 53, 47, 0.45);
+  --text-2: #7d7c78;
+  --text-3: #a5a4a1;
   --sidebar-text: #5f5e5b;
   --hover: rgba(55, 53, 47, 0.06);
   --active: rgba(55, 53, 47, 0.09);
@@ -56,10 +56,10 @@
   --bg-sidebar: #202020;
   --bg-popover: #252525;
   --bg-input: rgba(255, 255, 255, 0.055);
-  --text: rgba(255, 255, 255, 0.81);
-  --text-2: rgba(255, 255, 255, 0.46);
-  --text-3: rgba(255, 255, 255, 0.28);
-  --sidebar-text: rgba(255, 255, 255, 0.6);
+  --text: #d3d3d3;
+  --text-2: #838383;
+  --text-3: #595959;
+  --sidebar-text: #a6a6a6;
   --hover: rgba(255, 255, 255, 0.055);
   --active: rgba(255, 255, 255, 0.09);
   --border: rgba(255, 255, 255, 0.094);

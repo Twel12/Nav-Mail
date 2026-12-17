@@ -68,6 +68,7 @@
   align-items: center;
   gap: 8px;
   padding-top: 18vh;
+  padding-top: round(18vh, 1px);
   color: var(--text-3);
 }
 

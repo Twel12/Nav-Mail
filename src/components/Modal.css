@@ -6,6 +6,7 @@
   align-items: flex-start;
   justify-content: center;
   padding: 10vh 16px 16px;
+  padding-top: round(10vh, 1px);
   background: var(--overlay);
   animation: fade-in 120ms ease-out;
 }
