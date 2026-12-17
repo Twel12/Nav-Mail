@@ -4,8 +4,8 @@ use tokio::{sync::Semaphore, task::JoinSet};
 
 use crate::{
     error::{Error, Result},
-    gmail::{self, Format, Gmail, SPAM, TRASH},
-    model::Thread,
+    gmail::{self, AddedMessage, Format, Gmail, INBOX, PERSONAL, SENT, SPAM, TRASH, UNREAD},
+    model::{Folder, Person, Thread},
     store::Store,
 };
 
@@ -17,14 +17,27 @@ const BACKFILL_PAGE: u32 = 100;
 const BACKFILL_LIMIT: usize = 2000;
 const CONCURRENT_REQUESTS: usize = 4;
 
-pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
+pub struct NewMail {
+    pub from: Person,
+    pub subject: String,
+    pub snippet: String,
+}
+
+pub struct Synced {
+    pub changed: bool,
+    pub new_mail: Vec<NewMail>,
+}
+
+pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
     let profile = gmail.profile().await?;
     store.replace_labels(&gmail::user_labels(gmail.labels().await?.labels))?;
+    let mut new_mail = Vec::new();
     let changed = match store.history_id()? {
-        Some(start) => match gmail.changed_thread_ids(&start).await {
-            Ok(ids) => {
-                let changed = !ids.is_empty();
-                refresh(gmail, store, ids).await?;
+        Some(start) => match gmail.changes_since(&start).await {
+            Ok(changes) => {
+                let changed = !changes.thread_ids.is_empty();
+                let threads = refresh(gmail, store, changes.thread_ids).await?;
+                new_mail = notable(&changes.added, &threads);
                 changed
             }
             Err(Error::HistoryExpired) => {
@@ -39,7 +52,32 @@ pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
         }
     };
     store.set_history_id(&profile.history_id)?;
-    Ok(backfill(gmail, store).await? || changed)
+    let backfilled = backfill(gmail, store).await?;
+    Ok(Synced {
+        changed: changed || backfilled,
+        new_mail,
+    })
+}
+
+fn notable(added: &[AddedMessage], threads: &[Thread]) -> Vec<NewMail> {
+    added
+        .iter()
+        .filter(|added| {
+            let has = |label| added.label_ids.iter().any(|l| l == label);
+            has(INBOX) && has(UNREAD) && has(PERSONAL) && !has(SENT)
+        })
+        .filter_map(|added| {
+            let thread = threads
+                .iter()
+                .find(|t| t.id == added.thread_id && t.folder == Folder::Inbox && t.unread)?;
+            let message = thread.messages.iter().find(|m| m.id == added.id)?;
+            Some(NewMail {
+                from: message.from.clone(),
+                subject: thread.subject.clone(),
+                snippet: message.snippet.clone(),
+            })
+        })
+        .collect()
 }
 
 pub async fn load_full_thread(gmail: &Gmail, store: &Store, id: &str) -> Result<Thread> {
@@ -96,7 +134,7 @@ async fn backfill(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
     Ok(!threads.is_empty())
 }
 
-async fn refresh(gmail: &Arc<Gmail>, store: &Store, ids: Vec<String>) -> Result<()> {
+async fn refresh(gmail: &Arc<Gmail>, store: &Store, ids: Vec<String>) -> Result<Vec<Thread>> {
     let mut updated = Vec::new();
     let mut removed = Vec::new();
     for (id, thread) in fetch(gmail, ids).await? {
@@ -106,7 +144,8 @@ async fn refresh(gmail: &Arc<Gmail>, store: &Store, ids: Vec<String>) -> Result<
         }
     }
     store.upsert_threads(&updated)?;
-    store.delete_threads(&removed)
+    store.delete_threads(&removed)?;
+    Ok(updated)
 }
 
 async fn fetch(gmail: &Arc<Gmail>, ids: Vec<String>) -> Result<Vec<(String, Option<Thread>)>> {
@@ -132,4 +171,82 @@ async fn fetch(gmail: &Arc<Gmail>, ids: Vec<String>) -> Result<Vec<(String, Opti
         results.push(result.expect("sync task panicked")?);
     }
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Message;
+
+    fn added(id: &str, labels: &[&str]) -> AddedMessage {
+        AddedMessage {
+            id: id.into(),
+            thread_id: "t".into(),
+            label_ids: labels.iter().map(|l| l.to_string()).collect(),
+        }
+    }
+
+    fn thread(folder: Folder, unread: bool) -> Thread {
+        let maya = Person {
+            name: "Maya".into(),
+            email: "maya@example.com".into(),
+        };
+        Thread {
+            id: "t".into(),
+            subject: "Plans".into(),
+            messages: vec![Message {
+                id: "m1".into(),
+                from: maya,
+                to: vec![],
+                cc: vec![],
+                bcc: vec![],
+                reply_to: vec![],
+                date: 0,
+                snippet: "Are we on?".into(),
+                body: None,
+                rfc_message_id: None,
+                references: None,
+            }],
+            labels: vec![],
+            folder,
+            unread,
+            starred: false,
+        }
+    }
+
+    const PERSONAL_INBOX: [&str; 3] = [INBOX, UNREAD, PERSONAL];
+
+    #[test]
+    fn notifies_for_new_unread_personal_mail() {
+        let mail = notable(
+            &[added("m1", &PERSONAL_INBOX)],
+            &[thread(Folder::Inbox, true)],
+        );
+        assert_eq!(mail.len(), 1);
+        assert_eq!(mail[0].from.name, "Maya");
+        assert_eq!(mail[0].subject, "Plans");
+        assert_eq!(mail[0].snippet, "Are we on?");
+    }
+
+    #[test]
+    fn skips_other_categories_and_your_own_mail() {
+        let threads = [thread(Folder::Inbox, true)];
+        assert!(
+            notable(
+                &[added("m1", &[INBOX, UNREAD, "CATEGORY_UPDATES"])],
+                &threads
+            )
+            .is_empty()
+        );
+        assert!(notable(&[added("m1", &[INBOX, UNREAD, PERSONAL, SENT])], &threads).is_empty());
+        assert!(notable(&[added("m1", &[INBOX, PERSONAL])], &threads).is_empty());
+    }
+
+    #[test]
+    fn skips_mail_already_read_or_moved_elsewhere() {
+        let added = [added("m1", &PERSONAL_INBOX)];
+        assert!(notable(&added, &[thread(Folder::Inbox, false)]).is_empty());
+        assert!(notable(&added, &[thread(Folder::Archive, true)]).is_empty());
+        assert!(notable(&added, &[]).is_empty());
+    }
 }

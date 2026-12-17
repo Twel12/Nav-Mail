@@ -6,7 +6,9 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio::sync::Mutex;
 
-use super::api::{ApiThread, ErrorBody, HistoryList, LabelList, Profile, SentMessage, ThreadList};
+use super::api::{
+    AddedMessage, ApiThread, ErrorBody, HistoryList, LabelList, Profile, SentMessage, ThreadList,
+};
 use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
@@ -27,6 +29,11 @@ const METADATA_HEADERS: [&str; 9] = [
 ];
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(32);
+
+pub struct Changes {
+    pub thread_ids: Vec<String>,
+    pub added: Vec<AddedMessage>,
+}
 
 pub struct ThreadPage {
     pub ids: Vec<String>,
@@ -100,8 +107,9 @@ impl Gmail {
         }
     }
 
-    pub async fn changed_thread_ids(&self, start_history_id: &str) -> Result<Vec<String>> {
+    pub async fn changes_since(&self, start_history_id: &str) -> Result<Changes> {
         let mut ids = Vec::new();
+        let mut added = Vec::new();
         let mut page_token: Option<String> = None;
         loop {
             let mut query = vec![("startHistoryId", start_history_id.to_string())];
@@ -112,12 +120,10 @@ impl Gmail {
                 Err(Error::Api { status: 404, .. }) => return Err(Error::HistoryExpired),
                 result => result?,
             };
-            ids.extend(
-                page.history
-                    .into_iter()
-                    .flat_map(|h| h.messages)
-                    .map(|m| m.thread_id),
-            );
+            for history in page.history {
+                ids.extend(history.messages.into_iter().map(|m| m.thread_id));
+                added.extend(history.messages_added.into_iter().map(|a| a.message));
+            }
             match page.next_page_token {
                 Some(token) => page_token = Some(token),
                 None => break,
@@ -125,7 +131,10 @@ impl Gmail {
         }
         ids.sort();
         ids.dedup();
-        Ok(ids)
+        Ok(Changes {
+            thread_ids: ids,
+            added,
+        })
     }
 
     pub async fn modify_thread(&self, id: &str, add: &[&str], remove: &[&str]) -> Result<()> {

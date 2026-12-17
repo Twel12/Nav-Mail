@@ -93,9 +93,26 @@ pub struct HistoryList {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct History {
     #[serde(default)]
     pub messages: Vec<MessageRef>,
+    #[serde(default)]
+    pub messages_added: Vec<MessageAdded>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MessageAdded {
+    pub message: AddedMessage,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddedMessage {
+    pub id: String,
+    pub thread_id: String,
+    #[serde(default)]
+    pub label_ids: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

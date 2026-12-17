@@ -6,6 +6,8 @@ pub const UNREAD: &str = "UNREAD";
 pub const STARRED: &str = "STARRED";
 pub const TRASH: &str = "TRASH";
 pub const SPAM: &str = "SPAM";
+pub const SENT: &str = "SENT";
+pub const PERSONAL: &str = "CATEGORY_PERSONAL";
 
 const COLORS: [&str; 8] = [
     "blue", "green", "orange", "purple", "pink", "yellow", "red", "brown",
