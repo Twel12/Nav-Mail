@@ -1,0 +1,22 @@
+.app {
+  display: flex;
+  height: 100%;
+}
+
+.app__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 1100px) {
+  .app.has-thread .thread-list {
+    flex: 0 0 min(440px, 38%);
+  }
+}
+
+@media (max-width: 1099px) {
+  .app.has-thread .thread-list {
+    display: none;
+  }
+}
