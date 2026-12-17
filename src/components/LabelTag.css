@@ -1,0 +1,21 @@
+.label-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tag-text);
+  background: var(--color-bg);
+}
+
+.label-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--color);
+}

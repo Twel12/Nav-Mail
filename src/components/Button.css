@@ -1,0 +1,37 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 80ms ease-in;
+}
+
+.button--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.button--primary:hover {
+  background: var(--accent-hover);
+}
+
+.button--primary kbd {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.button--ghost {
+  color: var(--text-2);
+}
+
+.button--ghost:hover {
+  background: var(--hover);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
