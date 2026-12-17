@@ -8,32 +8,48 @@ mod gmail;
 mod model;
 mod notifications;
 mod session;
+mod settings;
 mod state;
 mod store;
 mod sync;
+mod tray;
 
 use std::fs;
 
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 
-use crate::{state::AppState, store::Store};
+use crate::{settings::SettingsStore, state::AppState, store::Store};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
-    builder
+    let app = builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&data_dir)?;
             app.manage(AppState::new(Store::open(&data_dir.join("mail.sqlite"))?));
+            let config_dir = app.path().app_config_dir()?;
+            fs::create_dir_all(&config_dir)?;
+            app.manage(SettingsStore::open(config_dir.join("settings.json")));
+            tray::create(app)?;
             match session::restore(&app.state::<AppState>()) {
                 Ok(true) => background::start(app.handle()),
                 Ok(false) => {}
                 Err(error) => eprintln!("Could not restore the saved session: {error}"),
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.state::<SettingsStore>().get().close_to_tray
+            {
+                api.prevent_close();
+                if let Err(error) = window.hide() {
+                    eprintln!("could not hide the window: {error}");
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_session,
@@ -47,6 +63,15 @@ pub fn run() {
             commands::send_message,
             commands::save_attachment,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    #[cfg(target_os = "macos")]
+    app.run(|app, event| {
+        if let tauri::RunEvent::Reopen { .. } = event {
+            tray::show_window(app);
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    app.run(|_, _| {});
 }

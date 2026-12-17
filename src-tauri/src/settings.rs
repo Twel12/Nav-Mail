@@ -1,0 +1,85 @@
+use std::{fs, path::PathBuf, sync::Mutex};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::Result;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub close_to_tray: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            close_to_tray: true,
+        }
+    }
+}
+
+pub struct SettingsStore {
+    path: PathBuf,
+    current: Mutex<Settings>,
+}
+
+impl SettingsStore {
+    pub fn open(path: PathBuf) -> Self {
+        let current = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        Self {
+            path,
+            current: Mutex::new(current),
+        }
+    }
+
+    pub fn get(&self) -> Settings {
+        *self.current.lock().expect("settings lock poisoned")
+    }
+
+    pub fn set_close_to_tray(&self, close_to_tray: bool) -> Result<()> {
+        let mut current = self.current.lock().expect("settings lock poisoned");
+        current.close_to_tray = close_to_tray;
+        fs::write(&self.path, serde_json::to_vec_pretty(&*current)?)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("mail-settings-{name}-{}.json", std::process::id()));
+        let _ = fs::remove_file(&path);
+        path
+    }
+
+    #[test]
+    fn closes_to_tray_by_default() {
+        assert!(
+            SettingsStore::open(temp_path("default"))
+                .get()
+                .close_to_tray
+        );
+    }
+
+    #[test]
+    fn remembers_changes_across_launches() {
+        let path = temp_path("saved");
+        SettingsStore::open(path.clone())
+            .set_close_to_tray(false)
+            .unwrap();
+        assert!(!SettingsStore::open(path).get().close_to_tray);
+    }
+
+    #[test]
+    fn falls_back_to_defaults_for_an_unreadable_file() {
+        let path = temp_path("corrupt");
+        fs::write(&path, "not json").unwrap();
+        assert_eq!(SettingsStore::open(path).get(), Settings::default());
+    }
+}
