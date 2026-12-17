@@ -48,6 +48,21 @@ const newsletterHtml = `
   </td></tr>
 </table>`;
 
+const invoiceHtml = `
+<table width="680" cellpadding="0" cellspacing="0" style="border:1px solid #ddd;font-family:Arial,sans-serif">
+  <tr><td style="background:#1f6feb;padding:28px 40px;color:#fff;font-size:28px;font-weight:bold">Acme Cloud invoice</td></tr>
+  <tr><td style="padding:28px 40px;font-size:15px;color:#333">
+    <p>Hi there,</p>
+    <p>Your invoice for the period Dec 1 – Dec 31 is now available.</p>
+    <table width="600" cellpadding="8" style="border-collapse:collapse;margin:16px 0">
+      <tr><td style="border-bottom:1px solid #eee">Amount due</td><td align="right" style="border-bottom:1px solid #eee"><b>$48.20</b></td></tr>
+      <tr><td style="border-bottom:1px solid #eee">Payment method</td><td align="right" style="border-bottom:1px solid #eee">Visa ending 4421</td></tr>
+      <tr><td>Due date</td><td align="right">January 1</td></tr>
+    </table>
+    <p>No action is needed. We'll charge your card automatically.</p>
+  </td></tr>
+</table>`;
+
 const HOUR = 60 * 60 * 1000;
 const now = Date.now();
 const ago = (hours: number) => now - hours * HOUR;
@@ -112,6 +127,7 @@ export const demoThreads: Thread[] = [
         people.billing,
         1.5,
         "Hi there,\n\nYour invoice for the period Dec 1 – Dec 31 is now available.\n\nAmount due: $48.20\nPayment method: Visa ending 4421\nDue date: January 1\n\nNo action is needed. We'll charge your card automatically.\n\nThe Acme Cloud team",
+        invoiceHtml,
       ],
     ],
     { labels: ["receipt", "finance"], unread: true },

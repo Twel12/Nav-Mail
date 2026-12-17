@@ -4,8 +4,9 @@ const remotePolicy =
   "default-src 'none'; img-src data: cid: https: http:; style-src 'unsafe-inline' https:; font-src data: https:";
 
 const baseStyle = `
-  html { color-scheme: light; }
+  html { color-scheme: light; overflow: hidden; }
   body {
+    transform-origin: 0 0;
     margin: 0;
     padding: 20px;
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;

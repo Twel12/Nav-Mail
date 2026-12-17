@@ -12,9 +12,14 @@ export function EmailFrame({ html }: { html: string }) {
 
   const handleLoad = () => {
     const doc = frame.current!.contentDocument!;
-    const resize = () => setHeight(doc.documentElement.scrollHeight);
-    resize();
-    new ResizeObserver(resize).observe(doc.body);
+    const { body, documentElement } = doc;
+    const fit = () => {
+      const scale = Math.min(1, documentElement.clientWidth / body.scrollWidth);
+      body.style.transform = scale < 1 ? `scale(${scale})` : "";
+      setHeight(Math.ceil(body.scrollHeight * scale));
+    };
+    fit();
+    new ResizeObserver(fit).observe(body);
     doc.addEventListener("click", (event) => {
       const link = (event.target as Element).closest("a[href]") as HTMLAnchorElement | null;
       if (!link) return;

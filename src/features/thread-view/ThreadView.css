@@ -32,9 +32,9 @@
 }
 
 .thread-view__page {
-  max-width: 760px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 24px 48px 120px;
+  padding: 24px 40px 120px;
 }
 
 .thread-view__subject {
