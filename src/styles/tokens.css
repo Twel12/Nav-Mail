@@ -18,7 +18,7 @@
   --border-strong: rgba(55, 53, 47, 0.16);
   --accent: #2383e2;
   --accent-hover: #0077d4;
-  --row-hover: #f3f3f2;
+  --row-hover: #f7f7f6;
   --row-selected: #edf4fc;
   --overlay: rgba(15, 15, 15, 0.45);
   --shadow:
@@ -64,7 +64,7 @@
   --active: rgba(255, 255, 255, 0.09);
   --border: rgba(255, 255, 255, 0.094);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --row-hover: #252525;
+  --row-hover: #1f1f1f;
   --row-selected: #1b2836;
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow:
