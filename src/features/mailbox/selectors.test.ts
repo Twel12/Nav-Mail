@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
+import type { View } from "@/types/mail";
+import { groupByDate, neighbor, senders, threadsInView, unreadCount } from "./selectors";
+
+const inbox: View = {
+  id: "inbox",
+  name: "Inbox",
+  icon: null,
+  matches: (t) => t.folder === "inbox",
+};
+
+describe("threadsInView", () => {
+  it("filters by view and sorts newest first", () => {
+    const old = makeThread({ messages: [makeMessage({ date: 1 })] });
+    const recent = makeThread({ messages: [makeMessage({ date: 2 })] });
+    const archived = makeThread({ folder: "archive" });
+    expect(threadsInView([old, archived, recent], inbox)).toEqual([recent, old]);
+  });
+});
+
+describe("unreadCount", () => {
+  it("counts unread threads in the view", () => {
+    const threads = [
+      makeThread({ unread: true }),
+      makeThread({ unread: false }),
+      makeThread({ unread: true, folder: "archive" }),
+    ];
+    expect(unreadCount(threads, inbox)).toBe(1);
+  });
+});
+
+describe("groupByDate", () => {
+  it("keeps groups in list order", () => {
+    const today = makeThread({ messages: [makeMessage({ date: Date.now() })] });
+    const older = makeThread({ messages: [makeMessage({ date: 0 })] });
+    expect(groupByDate([today, older]).map(([group]) => group)).toEqual(["Today", "Older"]);
+  });
+});
+
+describe("neighbor", () => {
+  const [a, b, c] = [makeThread(), makeThread(), makeThread()];
+
+  it("prefers the next thread", () => {
+    expect(neighbor([a, b, c], b.id)).toBe(c);
+  });
+
+  it("falls back to the previous thread at the end", () => {
+    expect(neighbor([a, b, c], c.id)).toBe(b);
+  });
+
+  it("returns undefined for the only thread", () => {
+    expect(neighbor([a], a.id)).toBeUndefined();
+  });
+});
+
+describe("senders", () => {
+  it("shows the full name for a single sender", () => {
+    expect(senders(makeThread(), account.email)).toBe("Maya Chen");
+  });
+
+  it("lists unique first names and calls the account Me", () => {
+    const thread = makeThread({
+      messages: [
+        makeMessage({ from: maya }),
+        makeMessage({ from: account }),
+        makeMessage({ from: leo }),
+        makeMessage({ from: maya }),
+      ],
+    });
+    expect(senders(thread, account.email)).toBe("Maya, Me, Leo");
+  });
+});

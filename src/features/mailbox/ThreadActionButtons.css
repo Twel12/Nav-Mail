@@ -1,0 +1,9 @@
+.thread-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.thread-actions__active svg {
+  color: var(--c-yellow);
+  fill: var(--c-yellow);
+}
