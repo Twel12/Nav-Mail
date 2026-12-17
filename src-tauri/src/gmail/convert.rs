@@ -1,0 +1,230 @@
+use base64::{
+    Engine,
+    alphabet::URL_SAFE,
+    engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
+};
+
+use super::{
+    address::{parse_address, parse_address_list},
+    api::{ApiMessage, ApiThread, Part},
+    labels::{INBOX, STARRED, TRASH, UNREAD},
+};
+use crate::model::{Body, Folder, Message, Thread};
+
+const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
+    &URL_SAFE,
+    GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
+);
+
+pub fn to_thread(api: ApiThread, with_bodies: bool) -> Thread {
+    let mut labels: Vec<String> = api
+        .messages
+        .iter()
+        .flat_map(|m| m.label_ids.iter().cloned())
+        .collect();
+    labels.sort();
+    labels.dedup();
+    let has = |label: &str| labels.iter().any(|l| l == label);
+
+    let folder = if has(TRASH) {
+        Folder::Trash
+    } else if has(INBOX) {
+        Folder::Inbox
+    } else {
+        Folder::Archive
+    };
+    let unread = has(UNREAD);
+    let starred = has(STARRED);
+    let subject = api
+        .messages
+        .first()
+        .and_then(|m| header(&m.payload, "Subject"))
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("(no subject)")
+        .to_string();
+    labels.retain(|l| ![INBOX, TRASH, UNREAD, STARRED].contains(&l.as_str()));
+
+    Thread {
+        id: api.id,
+        subject,
+        messages: api
+            .messages
+            .into_iter()
+            .map(|m| to_message(m, with_bodies))
+            .collect(),
+        labels,
+        folder,
+        unread,
+        starred,
+    }
+}
+
+fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
+    let payload = &api.payload;
+    Message {
+        from: parse_address(header(payload, "From").unwrap_or_default()),
+        to: parse_address_list(header(payload, "To").unwrap_or_default()),
+        date: api.internal_date.parse().unwrap_or_default(),
+        snippet: decode_entities(&api.snippet),
+        body: with_bodies.then(|| extract_body(payload)),
+        rfc_message_id: header(payload, "Message-ID").map(str::to_string),
+        references: header(payload, "References").map(str::to_string),
+        id: api.id,
+    }
+}
+
+fn header<'a>(part: &'a Part, name: &str) -> Option<&'a str> {
+    part.headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case(name))
+        .map(|h| h.value.as_str())
+}
+
+fn extract_body(part: &Part) -> Body {
+    let mut body = Body {
+        text: None,
+        html: None,
+    };
+    collect_parts(part, &mut body);
+    body
+}
+
+fn collect_parts(part: &Part, body: &mut Body) {
+    if !part.filename.is_empty() {
+        return;
+    }
+    let slot = match part.mime_type.as_str() {
+        "text/plain" => Some(&mut body.text),
+        "text/html" => Some(&mut body.html),
+        _ => None,
+    };
+    if let Some(slot) = slot.filter(|slot| slot.is_none()) {
+        *slot = part
+            .body
+            .as_ref()
+            .and_then(|b| b.data.as_deref())
+            .and_then(|data| BASE64_URL.decode(data).ok())
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    }
+    for child in &part.parts {
+        collect_parts(child, body);
+    }
+}
+
+fn decode_entities(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let decoded = rest.find(';').and_then(|end| {
+            let entity = &rest[1..end];
+            let char = match entity {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some(' '),
+                _ => entity
+                    .strip_prefix("#x")
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| entity.strip_prefix('#').and_then(|n| n.parse().ok()))
+                    .and_then(char::from_u32),
+            }?;
+            Some((char, end + 1))
+        });
+        match decoded {
+            Some((char, length)) => {
+                out.push(char);
+                rest = &rest[length..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thread_json(messages: &str) -> ApiThread {
+        serde_json::from_str(&format!(r#"{{"id":"t1","messages":[{messages}]}}"#)).unwrap()
+    }
+
+    const MESSAGE: &str = r#"{
+        "id": "m1",
+        "labelIds": ["INBOX", "UNREAD", "CATEGORY_UPDATES", "Label_7"],
+        "snippet": "Hi Alex, it&#39;s ready &amp; waiting",
+        "internalDate": "1765980000000",
+        "payload": {
+            "mimeType": "multipart/alternative",
+            "headers": [
+                {"name": "Subject", "value": "Invoice ready"},
+                {"name": "From", "value": "Acme Billing <billing@acme.com>"},
+                {"name": "To", "value": "Alex <alex@example.com>"},
+                {"name": "Message-Id", "value": "<abc@acme.com>"}
+            ],
+            "parts": [
+                {"mimeType": "text/plain", "body": {"data": "SGVsbG8gd29ybGQ"}},
+                {"mimeType": "text/html", "body": {"data": "PGI-SGk8L2I-"}},
+                {"mimeType": "text/plain", "filename": "notes.txt", "body": {"data": "eA"}}
+            ]
+        }
+    }"#;
+
+    #[test]
+    fn converts_headers_and_flags() {
+        let thread = to_thread(thread_json(MESSAGE), false);
+        assert_eq!(thread.subject, "Invoice ready");
+        assert_eq!(thread.folder, Folder::Inbox);
+        assert!(thread.unread && !thread.starred);
+        assert_eq!(thread.labels, ["CATEGORY_UPDATES", "Label_7"]);
+        let message = &thread.messages[0];
+        assert_eq!(message.from.name, "Acme Billing");
+        assert_eq!(message.to[0].email, "alex@example.com");
+        assert_eq!(message.date, 1_765_980_000_000);
+        assert_eq!(message.snippet, "Hi Alex, it's ready & waiting");
+        assert_eq!(message.rfc_message_id.as_deref(), Some("<abc@acme.com>"));
+        assert!(message.body.is_none());
+    }
+
+    #[test]
+    fn extracts_text_and_html_but_not_attachments() {
+        let thread = to_thread(thread_json(MESSAGE), true);
+        let body = thread.messages[0].body.as_ref().unwrap();
+        assert_eq!(body.text.as_deref(), Some("Hello world"));
+        assert_eq!(body.html.as_deref(), Some("<b>Hi</b>"));
+    }
+
+    #[test]
+    fn puts_trash_before_inbox() {
+        let json = MESSAGE.replace("\"INBOX\"", "\"INBOX\", \"TRASH\"");
+        assert_eq!(to_thread(thread_json(&json), false).folder, Folder::Trash);
+    }
+
+    #[test]
+    fn archives_threads_without_inbox() {
+        let json = MESSAGE.replace("\"INBOX\", ", "");
+        assert_eq!(to_thread(thread_json(&json), false).folder, Folder::Archive);
+    }
+
+    #[test]
+    fn falls_back_to_no_subject() {
+        let json = MESSAGE.replace("Invoice ready", " ");
+        assert_eq!(to_thread(thread_json(&json), false).subject, "(no subject)");
+    }
+
+    #[test]
+    fn decodes_entities_and_keeps_stray_ampersands() {
+        assert_eq!(
+            decode_entities("a &lt;b&gt; &#x1F600; & c &bogus;"),
+            "a <b> 😀 & c &bogus;"
+        );
+    }
+}

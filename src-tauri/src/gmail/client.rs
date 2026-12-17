@@ -1,0 +1,164 @@
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use reqwest::{Client, RequestBuilder, StatusCode};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::json;
+use tokio::sync::Mutex;
+
+use super::api::{ApiThread, HistoryList, LabelList, Profile, SentMessage, ThreadList};
+use crate::{
+    auth::{self, Tokens, token_store},
+    config::GoogleConfig,
+    error::{Error, Result},
+};
+
+const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
+const METADATA_HEADERS: [&str; 6] = ["Subject", "From", "To", "Date", "Message-ID", "References"];
+
+pub enum Format {
+    Metadata,
+    Full,
+}
+
+pub struct Gmail {
+    http: Client,
+    config: GoogleConfig,
+    account: String,
+    tokens: Mutex<Tokens>,
+}
+
+impl Gmail {
+    pub fn new(http: Client, config: GoogleConfig, account: String, tokens: Tokens) -> Self {
+        Self {
+            http,
+            config,
+            account,
+            tokens: Mutex::new(tokens),
+        }
+    }
+
+    pub async fn profile(&self) -> Result<Profile> {
+        self.get("/profile", &()).await
+    }
+
+    pub async fn labels(&self) -> Result<LabelList> {
+        self.get("/labels", &()).await
+    }
+
+    pub async fn thread_ids(&self, label: Option<&str>, limit: u32) -> Result<Vec<String>> {
+        let mut query = vec![("maxResults", limit.to_string())];
+        if let Some(label) = label {
+            query.push(("labelIds", label.to_string()));
+        }
+        let list: ThreadList = self.get("/threads", &query).await?;
+        Ok(list.threads.into_iter().map(|t| t.id).collect())
+    }
+
+    pub async fn thread(&self, id: &str, format: Format) -> Result<Option<ApiThread>> {
+        let mut query = vec![(
+            "format",
+            match format {
+                Format::Metadata => "metadata",
+                Format::Full => "full",
+            },
+        )];
+        if let Format::Metadata = format {
+            query.extend(METADATA_HEADERS.map(|h| ("metadataHeaders", h)));
+        }
+        match self.get(&format!("/threads/{id}"), &query).await {
+            Err(Error::Api { status: 404, .. }) => Ok(None),
+            result => result.map(Some),
+        }
+    }
+
+    pub async fn changed_thread_ids(&self, start_history_id: &str) -> Result<Vec<String>> {
+        let mut ids = Vec::new();
+        let mut page_token: Option<String> = None;
+        loop {
+            let mut query = vec![("startHistoryId", start_history_id.to_string())];
+            if let Some(token) = page_token.take() {
+                query.push(("pageToken", token));
+            }
+            let page: HistoryList = match self.get("/history", &query).await {
+                Err(Error::Api { status: 404, .. }) => return Err(Error::HistoryExpired),
+                result => result?,
+            };
+            ids.extend(
+                page.history
+                    .into_iter()
+                    .flat_map(|h| h.messages)
+                    .map(|m| m.thread_id),
+            );
+            match page.next_page_token {
+                Some(token) => page_token = Some(token),
+                None => break,
+            }
+        }
+        ids.sort();
+        ids.dedup();
+        Ok(ids)
+    }
+
+    pub async fn modify_thread(&self, id: &str, add: &[&str], remove: &[&str]) -> Result<()> {
+        let body = json!({ "addLabelIds": add, "removeLabelIds": remove });
+        self.post::<serde_json::Value>(&format!("/threads/{id}/modify"), &body)
+            .await
+            .map(drop)
+    }
+
+    pub async fn set_trashed(&self, id: &str, trashed: bool) -> Result<()> {
+        let action = if trashed { "trash" } else { "untrash" };
+        self.post::<serde_json::Value>(&format!("/threads/{id}/{action}"), &json!({}))
+            .await
+            .map(drop)
+    }
+
+    pub async fn send(&self, raw: &str, thread_id: Option<&str>) -> Result<SentMessage> {
+        let mut body = json!({ "raw": URL_SAFE_NO_PAD.encode(raw) });
+        if let Some(thread_id) = thread_id {
+            body["threadId"] = json!(thread_id);
+        }
+        self.post("/messages/send", &body).await
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &(impl Serialize + ?Sized),
+    ) -> Result<T> {
+        self.execute(self.http.get(format!("{API}{path}")).query(query))
+            .await
+    }
+
+    async fn post<T: DeserializeOwned>(&self, path: &str, body: &serde_json::Value) -> Result<T> {
+        self.execute(self.http.post(format!("{API}{path}")).json(body))
+            .await
+    }
+
+    async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
+        let response = request
+            .bearer_auth(self.access_token().await?)
+            .send()
+            .await?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response.json().await?);
+        }
+        if status == StatusCode::UNAUTHORIZED {
+            return Err(Error::Auth("Gmail rejected the saved sign-in".into()));
+        }
+        let message = response.text().await.unwrap_or_default();
+        Err(Error::Api {
+            status: status.as_u16(),
+            message,
+        })
+    }
+
+    async fn access_token(&self) -> Result<String> {
+        let mut tokens = self.tokens.lock().await;
+        if tokens.is_expired() {
+            *tokens = auth::refresh(&self.http, &self.config, &tokens).await?;
+            token_store::save(&self.account, &tokens)?;
+        }
+        Ok(tokens.access_token.clone())
+    }
+}

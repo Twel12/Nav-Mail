@@ -3,6 +3,7 @@
 mod auth;
 mod config;
 mod error;
+mod gmail;
 mod model;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
