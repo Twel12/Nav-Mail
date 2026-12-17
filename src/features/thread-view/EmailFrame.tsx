@@ -1,6 +1,8 @@
 import { ImageOff } from "lucide-react";
 import { useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/Button";
+import { blockDefaultContextMenu } from "@/lib/contextMenu";
 import { emailDocument, hasRemoteContent, isExternalLink } from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
 
@@ -12,6 +14,7 @@ export function EmailFrame({ html }: { html: string }) {
 
   const handleLoad = () => {
     const doc = frame.current!.contentDocument!;
+    if (isTauri()) blockDefaultContextMenu(doc);
     const { body, documentElement } = doc;
     const fit = () => {
       const scale = Math.min(1, documentElement.clientWidth / body.scrollWidth);
