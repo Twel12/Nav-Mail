@@ -28,7 +28,7 @@ export function App() {
 
   const selectView = (next: View) => {
     setView(next);
-    nav.reset();
+    nav.close();
     setSidebarOpen(false);
   };
 

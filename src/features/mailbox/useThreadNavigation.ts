@@ -16,9 +16,7 @@ export function useThreadNavigation(threads: Thread[], markRead: (id: string) =>
     markRead(id);
   };
 
-  const close = () => setOpenId(null);
-
-  const reset = () => {
+  const close = () => {
     setSelectedId(null);
     setOpenId(null);
   };
@@ -36,8 +34,8 @@ export function useThreadNavigation(threads: Thread[], markRead: (id: string) =>
     action.run();
     if (!action.removes || thread.id !== current?.id) return;
     if (next) go(next.id);
-    else reset();
+    else close();
   };
 
-  return { selectedId, openId, openThread, current, open, close, reset, step, runAction };
+  return { selectedId, openId, openThread, current, open, close, step, runAction };
 }
