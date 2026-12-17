@@ -63,9 +63,17 @@ export function groupByDate(threads: Thread[]) {
   return [...groups];
 }
 
-export function neighbor(threads: Thread[], id: string) {
+export function neighbor(threads: Thread[], id: string, leaving: Set<string> = new Set([id])) {
   const index = threads.findIndex((thread) => thread.id === id);
-  return threads[index + 1] ?? threads[index - 1];
+  const staying = (thread: Thread) => !leaving.has(thread.id);
+  return threads.slice(index + 1).find(staying) ?? threads.slice(0, index).reverse().find(staying);
+}
+
+export function rangeIds(threads: Thread[], from: string, to: string) {
+  const a = threads.findIndex((thread) => thread.id === from);
+  const b = threads.findIndex((thread) => thread.id === to);
+  if (a === -1) return [to];
+  return threads.slice(Math.min(a, b), Math.max(a, b) + 1).map((thread) => thread.id);
 }
 
 export function threadLabels(labels: Label[], thread: Thread) {

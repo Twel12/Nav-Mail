@@ -6,18 +6,18 @@ import { useMailbox } from "./useMailbox";
 import "./ThreadActionButtons.css";
 
 interface Props {
-  thread: Thread;
+  threads: Thread[];
   iconSize?: number;
   className?: string;
-  onAction: (thread: Thread, action: ThreadAction) => void;
+  onAction: (threads: Thread[], action: ThreadAction) => void;
 }
 
-export function ThreadActionButtons({ thread, iconSize, className, onAction }: Props) {
+export function ThreadActionButtons({ threads, iconSize, className, onAction }: Props) {
   const mailbox = useMailbox();
 
   return (
     <div className={cx("thread-actions", className)}>
-      {threadActions(thread, mailbox).map((action) => (
+      {threadActions(threads, mailbox).map((action) => (
         <IconButton
           key={action.id}
           icon={action.icon}
@@ -26,7 +26,7 @@ export function ThreadActionButtons({ thread, iconSize, className, onAction }: P
           className={cx(action.active && "thread-actions__active")}
           onClick={(e) => {
             e.stopPropagation();
-            onAction(thread, action);
+            onAction(threads, action);
           }}
         />
       ))}

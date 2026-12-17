@@ -16,7 +16,7 @@ export interface Mailbox {
   reportSpam: (id: string) => void;
   moveToInbox: (id: string) => void;
   setUnread: (id: string, unread: boolean) => void;
-  toggleStar: (id: string) => void;
+  setStarred: (id: string, starred: boolean) => void;
   block: (id: string, email: string) => void;
   unblock: (email: string) => void;
   send: (draft: Draft, threadId?: string) => void;

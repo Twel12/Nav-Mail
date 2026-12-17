@@ -13,8 +13,9 @@ export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey) {
-        const handler = hotkeys[`mod+${e.key.toLowerCase()}`];
-        if (!handler) return;
+        const key = e.key.toLowerCase();
+        const handler = hotkeys[`mod+${key}`];
+        if (!handler || (key === "a" && isTyping(e.target))) return;
         e.preventDefault();
         handler();
         return;

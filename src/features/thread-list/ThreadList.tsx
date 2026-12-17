@@ -1,9 +1,12 @@
-import { MailCheck, Menu, SquarePen } from "lucide-react";
-import { useCallback, useState } from "react";
+import { MailCheck, Menu, SquareCheck, SquareMinus, SquarePen, X } from "lucide-react";
+import { type MouseEvent, useCallback, useState } from "react";
 import { IconButton } from "@/components/IconButton";
+import { cx } from "@/lib/cx";
 import { groupByDate } from "@/features/mailbox/selectors";
+import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import type { Selection } from "@/features/mailbox/useSelection";
 import type { Thread, View } from "@/types/mail";
 import { ThreadContextMenu } from "./ThreadContextMenu";
 import { ThreadRow } from "./ThreadRow";
@@ -14,8 +17,9 @@ interface Props {
   threads: Thread[];
   selectedId: string | null;
   openId: string | null;
+  selection: Selection;
   onOpen: (id: string) => void;
-  onAction: (thread: Thread, action: ThreadAction) => void;
+  onAction: (threads: Thread[], action: ThreadAction) => void;
   onMenu: () => void;
   onCompose: () => void;
 }
@@ -25,6 +29,7 @@ export function ThreadList({
   threads,
   selectedId,
   openId,
+  selection,
   onOpen,
   onAction,
   onMenu,
@@ -34,9 +39,20 @@ export function ThreadList({
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const menuThread = menu && threads.find((thread) => thread.id === menu.id);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const { checked } = selection;
+  const selecting = checked.length > 0;
+  const allChecked = checked.length === threads.length;
+  const menuTargets =
+    menuThread &&
+    (selection.isChecked(menuThread.id) && checked.length > 1 ? checked : [menuThread]);
+
+  const select = (event: MouseEvent, id: string) => {
+    if (event.shiftKey) selection.extend(id);
+    else selection.toggle(id);
+  };
 
   return (
-    <section className="thread-list">
+    <section className={cx("thread-list", selecting && "is-selecting")}>
       <header className="thread-list__header" data-tauri-drag-region>
         <IconButton
           icon={Menu}
@@ -45,11 +61,38 @@ export function ThreadList({
           className="thread-list__menu"
           onClick={onMenu}
         />
-        <span className="thread-list__icon">{view.icon}</span>
-        <h1 className="thread-list__title">{view.name}</h1>
-        <span className="thread-list__count">{threads.length}</span>
-        <div className="thread-list__spacer" data-tauri-drag-region />
-        <IconButton icon={SquarePen} iconSize={17} label="New message (C)" onClick={onCompose} />
+        {selecting ? (
+          <>
+            <IconButton
+              icon={allChecked ? SquareCheck : SquareMinus}
+              iconSize={17}
+              label={allChecked ? "Deselect all" : "Select all (⌘A)"}
+              onClick={allChecked ? selection.clear : selection.selectAll}
+            />
+            <ThreadActionButtons threads={checked} iconSize={16} onAction={onAction} />
+            <h1 className="thread-list__title">{checked.length} selected</h1>
+            <div className="thread-list__spacer" data-tauri-drag-region />
+            <IconButton
+              icon={X}
+              iconSize={17}
+              label="Clear selection (Esc)"
+              onClick={selection.clear}
+            />
+          </>
+        ) : (
+          <>
+            <span className="thread-list__icon">{view.icon}</span>
+            <h1 className="thread-list__title">{view.name}</h1>
+            <span className="thread-list__count">{threads.length}</span>
+            <div className="thread-list__spacer" data-tauri-drag-region />
+            <IconButton
+              icon={SquarePen}
+              iconSize={17}
+              label="New message (C)"
+              onClick={onCompose}
+            />
+          </>
+        )}
       </header>
 
       <div className="thread-list__scroll">
@@ -67,9 +110,14 @@ export function ThreadList({
                 key={thread.id}
                 thread={thread}
                 selected={thread.id === selectedId}
+                checked={selection.isChecked(thread.id)}
                 open={thread.id === openId}
                 menuOpen={thread.id === menuThread?.id}
-                onOpen={onOpen}
+                onClick={(event) => {
+                  if (event.shiftKey || event.metaKey || event.ctrlKey) select(event, thread.id);
+                  else onOpen(thread.id);
+                }}
+                onCheck={(event) => select(event, thread.id)}
                 onAction={onAction}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -81,9 +129,9 @@ export function ThreadList({
         ))}
       </div>
 
-      {menu && menuThread && (
+      {menu && menuTargets && (
         <ThreadContextMenu
-          thread={menuThread}
+          threads={menuTargets}
           x={menu.x}
           y={menu.y}
           onOpen={onOpen}

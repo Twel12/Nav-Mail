@@ -29,10 +29,11 @@ export function useThreadNavigation(threads: Thread[], markRead: (id: string) =>
     if (next) go(next.id);
   };
 
-  const runAction = (thread: Thread, action: ThreadAction) => {
-    const next = neighbor(threads, thread.id);
+  const runAction = (targets: Thread[], action: ThreadAction) => {
+    const leaving = new Set(targets.map((thread) => thread.id));
+    const next = current && neighbor(threads, current.id, leaving);
     action.run();
-    if (!action.removes || thread.id !== current?.id) return;
+    if (!action.removes || !current || !leaving.has(current.id)) return;
     if (next) go(next.id);
     else close();
   };

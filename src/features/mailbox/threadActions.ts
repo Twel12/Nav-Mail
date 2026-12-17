@@ -28,7 +28,7 @@ export interface ThreadAction {
 
 type Operations = Pick<
   Mailbox,
-  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "toggleStar"
+  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred"
 >;
 
 const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>> = {
@@ -36,69 +36,77 @@ const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>>
   spam: ["Not spam", ShieldCheck],
 };
 
-export function threadActions(thread: Thread, ops: Operations): ThreadAction[] {
-  const { id, folder } = thread;
+export function threadActions(threads: Thread[], ops: Operations): ThreadAction[] {
+  const every = (test: (thread: Thread) => boolean) => threads.every(test);
+  const forEach = (run: (id: string) => void) => () => threads.forEach((thread) => run(thread.id));
+  const folders = new Set(threads.map((thread) => thread.folder));
   const actions: ThreadAction[] = [];
 
-  if (folder === "inbox") {
+  if (every((thread) => thread.folder === "inbox")) {
     actions.push({
       id: "archive",
       label: "Archive",
       icon: Archive,
       hotkey: "e",
       removes: true,
-      run: () => ops.archive(id),
+      run: forEach(ops.archive),
     });
-  } else {
-    const [label, icon] = moveToInboxLabels[folder] ?? ["Move to inbox", ArchiveRestore];
+  } else if (every((thread) => thread.folder !== "inbox")) {
+    const [folder] = folders;
+    const [label, icon] = (folders.size === 1 && moveToInboxLabels[folder]) || [
+      "Move to inbox",
+      ArchiveRestore,
+    ];
     actions.push({
       id: "moveToInbox",
       label,
       icon,
       removes: true,
-      run: () => ops.moveToInbox(id),
+      run: forEach(ops.moveToInbox),
     });
   }
 
-  if (canReportSpam(thread)) {
+  if (every(canReportSpam)) {
     actions.push({
       id: "spam",
       label: "Report spam",
       icon: OctagonAlert,
       hotkey: "!",
       removes: true,
-      run: () => ops.reportSpam(id),
+      run: forEach(ops.reportSpam),
     });
   }
 
-  if (folder !== "trash") {
+  if (every((thread) => thread.folder !== "trash")) {
     actions.push({
       id: "trash",
       label: "Delete",
       icon: Trash2,
       hotkey: "#",
       removes: true,
-      run: () => ops.trash(id),
+      run: forEach(ops.trash),
     });
   }
 
+  const unread = threads.some((thread) => thread.unread);
+  const starred = every((thread) => thread.starred);
   actions.push(
     {
       id: "toggleRead",
-      label: thread.unread ? "Mark as read" : "Mark as unread",
-      icon: thread.unread ? MailOpen : Mail,
+      label: unread ? "Mark as read" : "Mark as unread",
+      icon: unread ? MailOpen : Mail,
       hotkey: "u",
       removes: false,
-      run: () => ops.setUnread(id, !thread.unread),
+      run: forEach((id) => ops.setUnread(id, !unread)),
     },
     {
       id: "star",
-      label: thread.starred ? "Unstar" : "Star",
+      label: starred ? "Unstar" : "Star",
       icon: Star,
       hotkey: "s",
       removes: false,
-      active: thread.starred,
-      run: () => ops.toggleStar(id),
+      active: starred,
+      run: forEach((id) => ops.setStarred(id, !starred)),
     },
   );
 

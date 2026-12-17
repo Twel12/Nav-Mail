@@ -12,6 +12,7 @@
 @media (min-width: 761px) {
   .app.has-thread .thread-list {
     flex: 0 0 clamp(260px, 38%, 440px);
+    flex-basis: round(clamp(260px, 38%, 440px), 1px);
   }
 }
 

@@ -5,18 +5,20 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Thread } from "@/types/mail";
 
 interface Props {
-  thread: Thread;
+  threads: Thread[];
   x: number;
   y: number;
   onOpen: (id: string) => void;
-  onAction: (thread: Thread, action: ThreadAction) => void;
+  onAction: (threads: Thread[], action: ThreadAction) => void;
   onClose: () => void;
 }
 
-export function ThreadContextMenu({ thread, x, y, onOpen, onAction, onClose }: Props) {
+export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: Props) {
   const mailbox = useMailbox();
-  const block = blockAction(thread, mailbox);
-  const actions = threadActions(thread, mailbox).map(toItem);
+  const [thread] = threads;
+  const single = threads.length === 1;
+  const block = single && blockAction(thread, mailbox);
+  const actions = threadActions(threads, mailbox).map(toItem);
   const open: MenuItem = {
     id: "open",
     label: "Open",
@@ -32,7 +34,7 @@ export function ThreadContextMenu({ thread, x, y, onOpen, onAction, onClose }: P
       hotkey: action.hotkey,
       danger: action.id === "trash",
       removes: action.removes,
-      run: () => onAction(thread, action),
+      run: () => onAction(threads, action),
     };
   }
 
@@ -41,7 +43,7 @@ export function ThreadContextMenu({ thread, x, y, onOpen, onAction, onClose }: P
       x={x}
       y={y}
       sections={[
-        [open],
+        single ? [open] : [],
         actions.filter((action) => !action.removes),
         actions.filter((action) => action.removes),
         block ? [toItem(block)] : [],

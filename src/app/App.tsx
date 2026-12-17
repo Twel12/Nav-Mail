@@ -3,8 +3,9 @@ import { type Hotkeys, useHotkeys } from "@/hooks/useHotkeys";
 import { CommandPalette } from "@/features/command-palette/CommandPalette";
 import { Composer } from "@/features/composer/Composer";
 import { threadsInView } from "@/features/mailbox/selectors";
-import { threadActions } from "@/features/mailbox/threadActions";
+import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { useSelection } from "@/features/mailbox/useSelection";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Sidebar } from "@/features/sidebar/Sidebar";
@@ -25,11 +26,18 @@ export function App() {
 
   const threads = threadsInView(mailbox.threads, view);
   const nav = useThreadNavigation(threads, (id) => mailbox.setUnread(id, false));
+  const selection = useSelection(threads);
 
   const selectView = (next: View) => {
     setView(next);
     nav.close();
+    selection.clear();
     setSidebarOpen(false);
+  };
+
+  const runAction = (targets: Thread[], action: ThreadAction) => {
+    nav.runAction(targets, action);
+    if (action.removes) selection.clear();
   };
 
   const openFromPalette = (thread: Thread) => {
@@ -48,14 +56,16 @@ export function App() {
     ArrowUp: () => nav.step(-1),
     Enter: () => nav.current && nav.open(nav.current.id),
     o: () => nav.current && nav.open(nav.current.id),
-    Escape: nav.close,
+    Escape: () => (selection.checked.length ? selection.clear() : nav.close()),
+    x: () => nav.current && selection.toggle(nav.current.id),
+    "mod+a": selection.selectAll,
     c: compose,
     "/": search,
   };
-  if (nav.current) {
-    const thread = nav.current;
-    for (const action of threadActions(thread, mailbox)) {
-      if (action.hotkey) hotkeys[action.hotkey] = () => nav.runAction(thread, action);
+  const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
+  if (targets.length) {
+    for (const action of threadActions(targets, mailbox)) {
+      if (action.hotkey) hotkeys[action.hotkey] = () => runAction(targets, action);
     }
   }
   useHotkeys(hotkeys, !composing && !paletteOpen);
@@ -78,8 +88,9 @@ export function App() {
           threads={threads}
           selectedId={nav.selectedId}
           openId={nav.openId}
+          selection={selection}
           onOpen={nav.open}
-          onAction={nav.runAction}
+          onAction={runAction}
           onMenu={() => setSidebarOpen(true)}
           onCompose={compose}
         />
@@ -89,7 +100,7 @@ export function App() {
             thread={nav.openThread}
             onClose={nav.close}
             onStep={nav.step}
-            onAction={nav.runAction}
+            onAction={runAction}
             hotkeysEnabled={!composing && !paletteOpen}
             theme={theme}
           />

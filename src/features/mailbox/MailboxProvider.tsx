@@ -89,7 +89,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     reportSpam: (id) => modify(id, { folder: "spam" }),
     moveToInbox: (id) => modify(id, { folder: "inbox" }),
     setUnread: (id, unread) => modify(id, { unread }),
-    toggleStar: (id) => modify(id, { starred: !threads.find((t) => t.id === id)?.starred }),
+    setStarred: (id, starred) => modify(id, { starred }),
     blocked,
     block: (id, email) => {
       const thread = threads.find((t) => t.id === id)!;

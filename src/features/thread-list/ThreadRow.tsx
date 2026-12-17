@@ -1,4 +1,4 @@
-import { Paperclip, Star } from "lucide-react";
+import { Paperclip, Square, SquareCheck, Star } from "lucide-react";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
@@ -12,19 +12,23 @@ import type { Thread } from "@/types/mail";
 interface Props {
   thread: Thread;
   selected: boolean;
+  checked: boolean;
   open: boolean;
   menuOpen: boolean;
-  onOpen: (id: string) => void;
-  onAction: (thread: Thread, action: ThreadAction) => void;
+  onClick: (event: MouseEvent) => void;
+  onCheck: (event: MouseEvent) => void;
+  onAction: (threads: Thread[], action: ThreadAction) => void;
   onContextMenu: (event: MouseEvent) => void;
 }
 
 export function ThreadRow({
   thread,
   selected,
+  checked,
   open,
   menuOpen,
-  onOpen,
+  onClick,
+  onCheck,
   onAction,
   onContextMenu,
 }: Props) {
@@ -43,13 +47,29 @@ export function ThreadRow({
         "thread-row",
         thread.unread && "is-unread",
         selected && "is-selected",
+        checked && "is-checked",
         open && "is-open",
         menuOpen && "is-menu-open",
       )}
-      onClick={() => onOpen(thread.id)}
+      onClick={onClick}
       onContextMenu={onContextMenu}
     >
-      <span className="thread-row__dot" />
+      <span className="thread-row__lead">
+        <span className="thread-row__dot" />
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={checked}
+          aria-label="Select"
+          className="thread-row__check"
+          onClick={(e) => {
+            e.stopPropagation();
+            onCheck(e);
+          }}
+        >
+          {checked ? <SquareCheck size={16} /> : <Square size={16} />}
+        </button>
+      </span>
       <span className="thread-row__sender">
         {senders(thread, account.email)}
         {thread.messages.length > 1 && (
@@ -73,7 +93,7 @@ export function ThreadRow({
         {formatListDate(last.date)}
       </span>
       <ThreadActionButtons
-        thread={thread}
+        threads={[thread]}
         iconSize={15}
         className="thread-row__actions"
         onAction={onAction}

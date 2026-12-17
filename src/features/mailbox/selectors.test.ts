@@ -7,6 +7,7 @@ import {
   groupByDate,
   hasAttachments,
   neighbor,
+  rangeIds,
   senders,
   threadsInView,
   unreadCount,
@@ -104,6 +105,25 @@ describe("neighbor", () => {
 
   it("returns undefined for the only thread", () => {
     expect(neighbor([a], a.id)).toBeUndefined();
+  });
+
+  it("skips threads that are leaving too", () => {
+    const d = makeThread();
+    expect(neighbor([a, b, c, d], b.id, new Set([b.id, c.id]))).toBe(d);
+    expect(neighbor([a, b, c], b.id, new Set([b.id, c.id]))).toBe(a);
+  });
+});
+
+describe("rangeIds", () => {
+  const [a, b, c, d] = [makeThread(), makeThread(), makeThread(), makeThread()];
+
+  it("covers both ends in either direction", () => {
+    expect(rangeIds([a, b, c, d], b.id, d.id)).toEqual([b.id, c.id, d.id]);
+    expect(rangeIds([a, b, c, d], c.id, a.id)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it("falls back to the clicked thread when the anchor is gone", () => {
+    expect(rangeIds([a, b], "missing", b.id)).toEqual([b.id]);
   });
 });
 

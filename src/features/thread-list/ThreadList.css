@@ -79,11 +79,11 @@
   --row-bg: var(--bg);
   position: relative;
   display: grid;
-  grid-template-columns: 6px 180px minmax(0, 1fr) auto auto;
+  grid-template-columns: 16px 180px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   height: 38px;
-  padding: 0 12px 0 8px;
+  padding: 0 12px 0 6px;
   border-radius: 6px;
   background: var(--row-bg);
   color: var(--text-2);
@@ -105,9 +105,43 @@
   box-shadow: inset 2px 0 0 var(--text-3);
 }
 
-.thread-row.is-open {
+.thread-row.is-open,
+.thread-row.is-checked {
   --row-bg: var(--row-selected);
   box-shadow: none;
+}
+
+.thread-row__lead {
+  display: grid;
+  place-items: center;
+}
+
+.thread-row__lead > * {
+  grid-area: 1 / 1;
+}
+
+.thread-row__check {
+  display: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--text-3);
+}
+
+.thread-row__check:hover,
+.thread-row.is-checked .thread-row__check {
+  color: var(--text);
+}
+
+.thread-row:hover .thread-row__check,
+.thread-list.is-selecting .thread-row__check {
+  display: grid;
+}
+
+.thread-row:hover .thread-row__dot,
+.thread-list.is-selecting .thread-row__dot {
+  visibility: hidden;
 }
 
 .thread-row__dot {
@@ -196,7 +230,7 @@
 
 @container (max-width: 640px) {
   .thread-row {
-    grid-template-columns: 6px minmax(0, 1fr) auto;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     grid-template-areas:
       "dot sender date"
       ". text text"
@@ -206,7 +240,7 @@
     padding: 10px 12px 10px 8px;
   }
 
-  .thread-row__dot {
+  .thread-row__lead {
     grid-area: dot;
   }
 

@@ -21,7 +21,7 @@ interface Props {
   thread: Thread;
   onClose: () => void;
   onStep: (direction: 1 | -1) => void;
-  onAction: (thread: Thread, action: ThreadAction) => void;
+  onAction: (threads: Thread[], action: ThreadAction) => void;
   hotkeysEnabled: boolean;
   theme: Theme;
 }
@@ -81,13 +81,13 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, 
         />
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
-        <ThreadActionButtons thread={thread} iconSize={17} onAction={onAction} />
+        <ThreadActionButtons threads={[thread]} iconSize={17} onAction={onAction} />
         {block && (
           <IconButton
             icon={block.icon}
             iconSize={17}
             label={block.label}
-            onClick={() => onAction(thread, block)}
+            onClick={() => onAction([thread], block)}
           />
         )}
       </header>
