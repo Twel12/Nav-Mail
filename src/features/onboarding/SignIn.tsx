@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { signIn } from "@/features/gmail/session";
@@ -28,7 +29,7 @@ export function SignIn({ configured, reason, onSignedIn, onDemo }: Props) {
   return (
     <main className="sign-in" data-tauri-drag-region>
       <div className="sign-in__card">
-        <div className="sign-in__logo">📬</div>
+        <Mail size={44} strokeWidth={1.5} className="sign-in__logo" />
         <h1>Welcome to Mail</h1>
         <p className="sign-in__lead">A calm, keyboard-first inbox. Connect your Gmail to start.</p>
 

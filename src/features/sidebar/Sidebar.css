@@ -76,8 +76,8 @@
   align-items: center;
   justify-content: center;
   width: 20px;
-  font-size: 15px;
   flex-shrink: 0;
+  color: var(--text-2);
 }
 
 .sidebar-item__name {

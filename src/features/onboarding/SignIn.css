@@ -16,9 +16,8 @@
 }
 
 .sign-in__logo {
-  font-size: 56px;
-  line-height: 1;
   margin-bottom: 8px;
+  color: var(--text-2);
 }
 
 .sign-in h1 {
