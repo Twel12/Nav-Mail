@@ -17,6 +17,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Gmail sync with a local cache, so the inbox opens instantly and works offline
 - Desktop notifications for new Personal mail while the app is in the background
 - HTML email in a sandboxed frame, with remote images blocked until you allow them
+- Attachments on received mail, saved to your Downloads folder in one click
 - Light and dark themes that follow the system
 - Responsive layout that becomes a single-pane app on phones
 

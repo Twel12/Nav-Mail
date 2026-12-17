@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dateGroup, initials, snippet } from "./format";
+import { dateGroup, formatSize, initials, snippet } from "./format";
 
 describe("dateGroup", () => {
   beforeEach(() => {
@@ -33,5 +33,17 @@ describe("initials", () => {
 describe("snippet", () => {
   it("collapses whitespace and newlines", () => {
     expect(snippet("Hi there,\n\n  thanks!  ")).toBe("Hi there, thanks!");
+  });
+});
+
+describe("formatSize", () => {
+  it.each([
+    [512, "512 B"],
+    [2048, "2.0 KB"],
+    [48210, "47 KB"],
+    [5 * 1024 * 1024, "5.0 MB"],
+    [1536 * 1024 * 1024, "1.5 GB"],
+  ])("formats %i bytes as %s", (bytes, text) => {
+    expect(formatSize(bytes)).toBe(text);
   });
 });

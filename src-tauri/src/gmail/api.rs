@@ -80,8 +80,17 @@ pub struct Header {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PartBody {
     pub data: Option<String>,
+    pub attachment_id: Option<String>,
+    #[serde(default)]
+    pub size: u64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AttachmentData {
+    pub data: String,
 }
 
 #[derive(Debug, Deserialize)]

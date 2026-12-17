@@ -83,6 +83,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     toggleStar: (id) => modify(id, { starred: !threads.find((t) => t.id === id)?.starred }),
     send: (draft, threadId) => upsert(backend.send(draft, threadId)),
     loadThread,
+    saveAttachment: backend.saveAttachment,
     sync: () => backend.sync().catch(fail),
     signOut:
       backend.signOut &&

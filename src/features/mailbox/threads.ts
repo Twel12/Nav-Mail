@@ -28,7 +28,8 @@ export function createMessage(from: Person, draft: Draft): Message {
     replyTo: [],
     date: Date.now(),
     snippet: snippet(draft.body),
-    body: { text: draft.body, html: null },
+    hasAttachments: false,
+    body: { text: draft.body, html: null, attachments: [] },
   };
 }
 

@@ -26,6 +26,16 @@ pub enum Folder {
 pub struct Body {
     pub text: Option<String>,
     pub html: Option<String>,
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attachment {
+    pub id: String,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +49,8 @@ pub struct Message {
     pub reply_to: Vec<Person>,
     pub date: i64,
     pub snippet: String,
+    #[serde(default)]
+    pub has_attachments: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<Body>,
     pub rfc_message_id: Option<String>,

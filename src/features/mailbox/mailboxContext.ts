@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { Draft, Label, Person, Thread, View } from "@/types/mail";
-import type { SyncStatus } from "./backend";
+import type { MailBackend, SyncStatus } from "./backend";
 
 export interface Mailbox {
   account: Person;
@@ -18,6 +18,7 @@ export interface Mailbox {
   toggleStar: (id: string) => void;
   send: (draft: Draft, threadId?: string) => void;
   loadThread: (id: string) => void;
+  saveAttachment: MailBackend["saveAttachment"];
   sync: () => void;
   signOut?: () => void;
 }

@@ -116,6 +116,7 @@ mod tests {
             reply_to: vec![],
             date: 0,
             snippet: String::new(),
+            has_attachments: false,
             body: None,
             rfc_message_id: Some(format!("<{id}@x>")),
             references: references.map(str::to_string),

@@ -1,18 +1,21 @@
 use std::time::Duration;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use reqwest::{Client, RequestBuilder, StatusCode};
+use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio::sync::Mutex;
 
 use super::api::{
-    AddedMessage, ApiThread, ErrorBody, HistoryList, LabelList, Profile, SentMessage, ThreadList,
+    AddedMessage, ApiThread, AttachmentData, ErrorBody, HistoryList, LabelList, Profile,
+    SentMessage, ThreadList,
 };
+use super::convert::BASE64_URL;
 use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
     error::{Error, Result},
+    model::Attachment,
 };
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -137,6 +140,25 @@ impl Gmail {
         })
     }
 
+    pub async fn attachment(
+        &self,
+        message_id: &str,
+        attachment: &Attachment,
+        mut on_progress: impl FnMut(u64),
+    ) -> Result<Vec<u8>> {
+        let url = format!("{API}/messages/{message_id}/attachments/{}", attachment.id);
+        let mut response = self.request(self.http.get(url)).await?;
+        let mut json = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            json.extend_from_slice(&chunk);
+            on_progress((json.len() as u64 * 3 / 4).min(attachment.size));
+        }
+        let data: AttachmentData = serde_json::from_slice(&json)?;
+        BASE64_URL
+            .decode(data.data)
+            .map_err(|_| Error::BadAttachment)
+    }
+
     pub async fn modify_thread(&self, id: &str, add: &[&str], remove: &[&str]) -> Result<()> {
         let body = json!({ "addLabelIds": add, "removeLabelIds": remove });
         self.post::<serde_json::Value>(&format!("/threads/{id}/modify"), &body)
@@ -174,6 +196,10 @@ impl Gmail {
     }
 
     async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {
+        Ok(self.request(request).await?.json().await?)
+    }
+
+    async fn request(&self, request: RequestBuilder) -> Result<Response> {
         let mut backoff = FIRST_BACKOFF;
         loop {
             let response = request
@@ -184,7 +210,7 @@ impl Gmail {
                 .await?;
             let status = response.status();
             if status.is_success() {
-                return Ok(response.json().await?);
+                return Ok(response);
             }
             if status == StatusCode::UNAUTHORIZED {
                 return Err(Error::Auth("Gmail rejected the saved sign-in".into()));

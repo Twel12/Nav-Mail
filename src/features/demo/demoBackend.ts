@@ -27,6 +27,12 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       const thread = find(threadId);
       return save({ ...thread, messages: [...thread.messages, createMessage(demoAccount, draft)] });
     },
+    saveAttachment: async (_messageId, attachment, onProgress) => {
+      for (let step = 1; step <= 10; step++) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        onProgress((attachment.size * step) / 10);
+      }
+    },
     sync: async () => {},
     subscribe: () => () => {},
   };

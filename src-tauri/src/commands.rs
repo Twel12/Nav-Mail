@@ -1,10 +1,11 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State, ipc::Channel};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    background,
+    attachments, background,
     error::{Error, Result},
     gmail::{self, Outgoing},
-    model::{Draft, Label, Person, Session, Thread, ThreadChange},
+    model::{Attachment, Draft, Label, Person, Session, Thread, ThreadChange},
     session,
     state::AppState,
     sync,
@@ -87,4 +88,28 @@ pub async fn send_message(
     }
     let sent = gmail.send(&outgoing.build(), thread_id.as_deref()).await?;
     sync::load_full_thread(&gmail, &state.store, &sent.thread_id).await
+}
+
+#[tauri::command]
+pub async fn save_attachment(
+    app: AppHandle,
+    state: AppStateRef<'_>,
+    message_id: String,
+    attachment: Attachment,
+    on_progress: Channel<u64>,
+) -> Result<()> {
+    let mut percent = 0;
+    let bytes = state
+        .gmail()?
+        .attachment(&message_id, &attachment, |downloaded| {
+            let now = downloaded * 100 / attachment.size.max(1);
+            if now > percent {
+                percent = now;
+                on_progress.send(downloaded).ok();
+            }
+        })
+        .await?;
+    let path = attachments::save(&app.path().download_dir()?, &attachment.filename, &bytes)?;
+    app.opener().reveal_item_in_dir(path)?;
+    Ok(())
 }

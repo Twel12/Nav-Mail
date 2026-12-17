@@ -9,9 +9,9 @@ use super::{
     api::{ApiMessage, ApiThread, Part},
     labels::{INBOX, SPAM, STARRED, TRASH, UNREAD},
 };
-use crate::model::{Body, Folder, Message, Thread};
+use crate::model::{Attachment, Body, Folder, Message, Thread};
 
-const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
+pub(super) const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
     &URL_SAFE,
     GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent),
 );
@@ -63,6 +63,11 @@ pub fn to_thread(api: ApiThread, with_bodies: bool) -> Thread {
 
 fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
     let payload = &api.payload;
+    let body = with_bodies.then(|| extract_body(payload));
+    let has_attachments = match &body {
+        Some(body) => !body.attachments.is_empty(),
+        None => payload.mime_type == "multipart/mixed",
+    };
     Message {
         from: parse_address(header(payload, "From").unwrap_or_default()),
         to: parse_address_list(header(payload, "To").unwrap_or_default()),
@@ -71,7 +76,8 @@ fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
         reply_to: parse_address_list(header(payload, "Reply-To").unwrap_or_default()),
         date: api.internal_date.parse().unwrap_or_default(),
         snippet: clean_snippet(&decode_entities(&api.snippet)),
-        body: with_bodies.then(|| extract_body(payload)),
+        has_attachments,
+        body,
         rfc_message_id: header(payload, "Message-ID").map(str::to_string),
         references: header(payload, "References").map(str::to_string),
         id: api.id,
@@ -89,6 +95,7 @@ fn extract_body(part: &Part) -> Body {
     let mut body = Body {
         text: None,
         html: None,
+        attachments: Vec::new(),
     };
     collect_parts(part, &mut body);
     body
@@ -96,6 +103,16 @@ fn extract_body(part: &Part) -> Body {
 
 fn collect_parts(part: &Part, body: &mut Body) {
     if !part.filename.is_empty() {
+        if let Some(part_body) = &part.body
+            && let Some(id) = &part_body.attachment_id
+        {
+            body.attachments.push(Attachment {
+                id: id.clone(),
+                filename: part.filename.clone(),
+                mime_type: part.mime_type.clone(),
+                size: part_body.size,
+            });
+        }
         return;
     }
     let slot = match part.mime_type.as_str() {
@@ -214,7 +231,8 @@ mod tests {
             "parts": [
                 {"mimeType": "text/plain", "body": {"data": "SGVsbG8gd29ybGQ"}},
                 {"mimeType": "text/html", "body": {"data": "PGI-SGk8L2I-"}},
-                {"mimeType": "text/plain", "filename": "notes.txt", "body": {"data": "eA"}}
+                {"mimeType": "text/plain", "filename": "notes.txt", "body": {"data": "eA"}},
+                {"mimeType": "application/pdf", "filename": "invoice.pdf", "body": {"attachmentId": "att1", "size": 48210}}
             ]
         }
     }"#;
@@ -237,14 +255,31 @@ mod tests {
         assert_eq!(message.snippet, "Hi Alex, it's ready & waiting");
         assert_eq!(message.rfc_message_id.as_deref(), Some("<abc@acme.com>"));
         assert!(message.body.is_none());
+        assert!(!message.has_attachments);
     }
 
     #[test]
-    fn extracts_text_and_html_but_not_attachments() {
+    fn guesses_attachments_from_a_mixed_message() {
+        let json = MESSAGE.replace("multipart/alternative", "multipart/mixed");
+        assert!(to_thread(thread_json(&json), false).messages[0].has_attachments);
+    }
+
+    #[test]
+    fn keeps_attachments_out_of_the_text_and_html() {
         let thread = to_thread(thread_json(MESSAGE), true);
+        assert!(thread.messages[0].has_attachments);
         let body = thread.messages[0].body.as_ref().unwrap();
         assert_eq!(body.text.as_deref(), Some("Hello world"));
         assert_eq!(body.html.as_deref(), Some("<b>Hi</b>"));
+        assert_eq!(
+            body.attachments,
+            [Attachment {
+                id: "att1".into(),
+                filename: "invoice.pdf".into(),
+                mime_type: "application/pdf".into(),
+                size: 48210,
+            }]
+        );
     }
 
     #[test]

@@ -5,6 +5,10 @@ export function lastMessage(thread: Thread) {
   return thread.messages[thread.messages.length - 1];
 }
 
+export function hasAttachments(thread: Thread) {
+  return thread.messages.some((message) => message.hasAttachments);
+}
+
 export function threadsInView(threads: Thread[], view: View) {
   return threads.filter(view.matches).sort((a, b) => lastMessage(b).date - lastMessage(a).date);
 }

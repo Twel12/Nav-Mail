@@ -112,25 +112,23 @@ async fn full_sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {
         .flat_map(|(_, t)| t)
         .collect::<Vec<_>>();
     store.upsert_threads(&threads)?;
-    store.set_backfill_token(recent.next_page_token.as_deref())
+    store.set_backfill(recent.next_page_token.as_deref(), 0)
 }
 
 async fn backfill(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
-    let Some(token) = store.backfill_token()? else {
+    let Some((token, walked)) = store.backfill()? else {
         return Ok(false);
     };
-    if store.thread_count()? >= BACKFILL_LIMIT {
-        store.set_backfill_token(None)?;
-        return Ok(false);
-    }
     let page = gmail.thread_page(None, BACKFILL_PAGE, Some(&token)).await?;
+    let walked = walked + page.ids.len();
     let threads = fetch(gmail, page.ids)
         .await?
         .into_iter()
         .flat_map(|(_, t)| t)
         .collect::<Vec<_>>();
     store.upsert_threads(&threads)?;
-    store.set_backfill_token(page.next_page_token.as_deref())?;
+    let next = page.next_page_token.filter(|_| walked < BACKFILL_LIMIT);
+    store.set_backfill(next.as_deref(), walked)?;
     Ok(!threads.is_empty())
 }
 
@@ -203,6 +201,7 @@ mod tests {
                 reply_to: vec![],
                 date: 0,
                 snippet: "Are we on?".into(),
+                has_attachments: false,
                 body: None,
                 rfc_message_id: None,
                 references: None,

@@ -138,9 +138,3 @@
 .sync-status--error .sidebar-item {
   color: var(--c-red);
 }
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

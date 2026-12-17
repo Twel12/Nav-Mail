@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { MailBackend } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
@@ -15,6 +15,11 @@ export function createGmailBackend(account: Person): MailBackend {
     loadThread: (id) => invoke<Thread>("load_thread", { id }),
     modifyThread: (id, change) => invoke("modify_thread", { id, change }),
     send: (draft, threadId) => invoke<Thread>("send_message", { draft, threadId }),
+    saveAttachment: (messageId, attachment, onProgress) => {
+      const channel = new Channel<number>();
+      channel.onmessage = onProgress;
+      return invoke("save_attachment", { messageId, attachment, onProgress: channel });
+    },
     sync: () => invoke("sync_now"),
     signOut: () => invoke("sign_out"),
     subscribe: (listener) => {

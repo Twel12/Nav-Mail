@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { View } from "@/types/mail";
-import { groupByDate, neighbor, senders, threadsInView, unreadCount } from "./selectors";
+import {
+  groupByDate,
+  hasAttachments,
+  neighbor,
+  senders,
+  threadsInView,
+  unreadCount,
+} from "./selectors";
 
 const inbox: View = {
   id: "inbox",
@@ -9,6 +16,16 @@ const inbox: View = {
   icon: null,
   matches: (t) => t.folder === "inbox",
 };
+
+describe("hasAttachments", () => {
+  it("is true when any message has an attachment", () => {
+    const plain = makeMessage();
+    expect(hasAttachments(makeThread({ messages: [plain] }))).toBe(false);
+    expect(
+      hasAttachments(makeThread({ messages: [plain, makeMessage({ hasAttachments: true })] })),
+    ).toBe(true);
+  });
+});
 
 describe("threadsInView", () => {
   it("filters by view and sorts newest first", () => {

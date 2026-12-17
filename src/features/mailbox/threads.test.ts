@@ -11,7 +11,7 @@ describe("createSentThread", () => {
     expect(thread.messages[0]).toMatchObject({
       from: account,
       snippet: "Hey there",
-      body: { text: "Hey\n\nthere", html: null },
+      body: { text: "Hey\n\nthere", html: null, attachments: [] },
     });
   });
 

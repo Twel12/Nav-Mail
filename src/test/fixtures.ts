@@ -16,7 +16,8 @@ export function makeMessage(overrides: Partial<Message> = {}): Message {
     replyTo: [],
     date: Date.UTC(2026, 11, 17, 12),
     snippet: "Hello",
-    body: { text: "Hello", html: null },
+    hasAttachments: false,
+    body: { text: "Hello", html: null, attachments: [] },
     ...overrides,
   };
 }

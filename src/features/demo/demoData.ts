@@ -1,5 +1,5 @@
 import { snippet } from "@/lib/format";
-import type { Label, Person, Thread } from "@/types/mail";
+import type { Attachment, Label, Person, Thread } from "@/types/mail";
 
 export const demoAccount: Person = { name: "Alex Morgan", email: "alex@example.com" };
 
@@ -73,7 +73,7 @@ let messageCount = 0;
 
 function thread(
   subject: string,
-  messages: [Person, number, string, string?][],
+  messages: [Person, number, string, string?, Attachment[]?][],
   options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> & {
     cc?: Person[];
   } = {},
@@ -85,7 +85,7 @@ function thread(
     folder: options.folder ?? "inbox",
     unread: options.unread ?? false,
     starred: options.starred ?? false,
-    messages: messages.map(([from, hoursAgo, body, html]) => ({
+    messages: messages.map(([from, hoursAgo, body, html, attachments]) => ({
       id: `m${++messageCount}`,
       from,
       to: [from.email === demoAccount.email ? people.maya : demoAccount],
@@ -94,7 +94,8 @@ function thread(
       replyTo: [],
       date: ago(hoursAgo),
       snippet: snippet(body),
-      body: { text: body, html: html ?? null },
+      hasAttachments: attachments !== undefined,
+      body: { text: body, html: html ?? null, attachments: attachments ?? [] },
     })),
   };
 }
@@ -129,6 +130,14 @@ export const demoThreads: Thread[] = [
         1.5,
         "Hi there,\n\nYour invoice for the period Dec 1 – Dec 31 is now available.\n\nAmount due: $48.20\nPayment method: Visa ending 4421\nDue date: January 1\n\nNo action is needed. We'll charge your card automatically.\n\nThe Acme Cloud team",
         invoiceHtml,
+        [
+          {
+            id: "invoice-pdf",
+            filename: "Acme-invoice-December.pdf",
+            mimeType: "application/pdf",
+            size: 48210,
+          },
+        ],
       ],
     ],
     { labels: ["receipt", "finance"], unread: true },

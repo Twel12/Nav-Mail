@@ -12,6 +12,8 @@ pub enum Error {
     Api { status: u16, message: String },
     #[error("Gmail history is too old to sync incrementally")]
     HistoryExpired,
+    #[error("Gmail sent an attachment that could not be decoded")]
+    BadAttachment,
     #[error("Network error: {0}")]
     Http(#[from] reqwest::Error),
     #[error("Database error: {0}")]
@@ -24,6 +26,8 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Tauri(#[from] tauri::Error),
+    #[error("Could not show the file: {0}")]
+    Opener(#[from] tauri_plugin_opener::Error),
 }
 
 impl Error {

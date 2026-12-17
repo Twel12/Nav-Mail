@@ -1,9 +1,9 @@
-import { Star } from "lucide-react";
+import { Paperclip, Star } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
 import { formatListDate } from "@/lib/format";
-import { lastMessage, senders, threadLabels } from "@/features/mailbox/selectors";
+import { hasAttachments, lastMessage, senders, threadLabels } from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
@@ -54,6 +54,9 @@ export function ThreadRow({ thread, selected, open, onOpen, onAction }: Props) {
         ))}
       </span>
       <span className="thread-row__date">
+        {hasAttachments(thread) && (
+          <Paperclip size={13} className="thread-row__clip" aria-label="Has attachments" />
+        )}
         {thread.starred && <Star size={13} className="thread-row__star" />}
         {formatListDate(last.date)}
       </span>

@@ -83,7 +83,7 @@ describe("canReplyAll", () => {
 describe("forwardedText", () => {
   it("adds a header with the original sender, recipients and text", () => {
     const text = forwardedText(
-      makeMessage({ cc: [leo], body: { text: "See attached", html: null } }),
+      makeMessage({ cc: [leo], body: { text: "See attached", html: null, attachments: [] } }),
       "Plans",
     );
     expect(text).toContain(
@@ -94,7 +94,9 @@ describe("forwardedText", () => {
   });
 
   it("falls back to the HTML part as text", () => {
-    const message = makeMessage({ body: { text: null, html: "<p>Hi</p><p>there</p>" } });
+    const message = makeMessage({
+      body: { text: null, html: "<p>Hi</p><p>there</p>", attachments: [] },
+    });
     expect(forwardedText(message, "Plans").endsWith("\n\nHi\nthere")).toBe(true);
   });
 });

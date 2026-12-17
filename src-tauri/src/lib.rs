@@ -1,3 +1,4 @@
+mod attachments;
 mod auth;
 mod background;
 mod commands;
@@ -44,6 +45,7 @@ pub fn run() {
             commands::load_thread,
             commands::modify_thread,
             commands::send_message,
+            commands::save_attachment,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

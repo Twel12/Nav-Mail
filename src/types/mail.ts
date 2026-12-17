@@ -14,9 +14,17 @@ export interface Person {
   email: string;
 }
 
+export interface Attachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface MessageBody {
   text: string | null;
   html: string | null;
+  attachments: Attachment[];
 }
 
 export interface Message {
@@ -28,6 +36,7 @@ export interface Message {
   replyTo: Person[];
   date: number;
   snippet: string;
+  hasAttachments: boolean;
   body?: MessageBody;
 }
 

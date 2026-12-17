@@ -27,16 +27,18 @@ CREATE TABLE IF NOT EXISTS threads (
 );
 CREATE TABLE IF NOT EXISTS backfill (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    page_token TEXT
+    page_token TEXT,
+    walked INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
     text TEXT,
-    html TEXT
+    html TEXT,
+    attachments TEXT NOT NULL
 );
 ";
 
-const CACHE_VERSION: i64 = 4;
+const CACHE_VERSION: i64 = 7;
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -57,8 +59,9 @@ impl Store {
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CACHE_VERSION {
             connection.execute_batch(&format!(
-                "UPDATE account SET history_id = NULL; PRAGMA user_version = {CACHE_VERSION};"
+                "DROP TABLE bodies; DROP TABLE backfill; UPDATE account SET history_id = NULL; PRAGMA user_version = {CACHE_VERSION};"
             ))?;
+            connection.execute_batch(SCHEMA)?;
         }
         Ok(Self {
             connection: Mutex::new(connection),
@@ -108,30 +111,25 @@ impl Store {
         })
     }
 
-    pub fn backfill_token(&self) -> Result<Option<String>> {
+    pub fn backfill(&self) -> Result<Option<(String, usize)>> {
         self.with(|db| {
-            db.query_row("SELECT page_token FROM backfill", [], |row| row.get(0))
-                .optional()
-                .map(Option::flatten)
+            db.query_row(
+                "SELECT page_token, walked FROM backfill WHERE page_token IS NOT NULL",
+                [],
+                |row| Ok((row.get(0)?, row.get::<_, i64>(1)? as usize)),
+            )
+            .optional()
         })
     }
 
-    pub fn set_backfill_token(&self, token: Option<&str>) -> Result<()> {
+    pub fn set_backfill(&self, token: Option<&str>, walked: usize) -> Result<()> {
         self.with(|db| {
             db.execute(
-                "INSERT INTO backfill (id, page_token) VALUES (1, ?1)
-                 ON CONFLICT (id) DO UPDATE SET page_token = ?1",
-                [token],
+                "INSERT INTO backfill (id, page_token, walked) VALUES (1, ?1, ?2)
+                 ON CONFLICT (id) DO UPDATE SET page_token = ?1, walked = ?2",
+                params![token, walked as i64],
             )
             .map(drop)
-        })
-    }
-
-    pub fn thread_count(&self) -> Result<usize> {
-        self.with(|db| {
-            db.query_row("SELECT COUNT(*) FROM threads", [], |row| {
-                row.get::<_, i64>(0).map(|count| count as usize)
-            })
         })
     }
 
@@ -186,47 +184,52 @@ impl Store {
         };
         let mut thread: Thread = serde_json::from_str(&data)?;
         for message in &mut thread.messages {
-            message.body = self.with(|db| {
+            let row = self.with(|db| {
                 db.query_row(
-                    "SELECT text, html FROM bodies WHERE message_id = ?1",
+                    "SELECT text, html, attachments FROM bodies WHERE message_id = ?1",
                     [&message.id],
-                    |row| {
-                        Ok(Body {
-                            text: row.get(0)?,
-                            html: row.get(1)?,
-                        })
-                    },
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?)),
                 )
                 .optional()
             })?;
+            message.body = match row {
+                Some((text, html, attachments)) => Some(Body {
+                    text,
+                    html,
+                    attachments: serde_json::from_str(&attachments)?,
+                }),
+                None => None,
+            };
         }
         Ok(Some(thread))
     }
 
     pub fn upsert_threads(&self, threads: &[Thread]) -> Result<()> {
-        let rows = threads
-            .iter()
-            .map(|thread| {
-                let mut stripped = thread.clone();
-                stripped.messages.iter_mut().for_each(|m| m.body = None);
-                Ok((thread, serde_json::to_string(&stripped)?))
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let mut thread_rows = Vec::new();
+        let mut body_rows = Vec::new();
+        for thread in threads {
+            let mut stripped = thread.clone();
+            stripped.messages.iter_mut().for_each(|m| m.body = None);
+            thread_rows.push((thread, serde_json::to_string(&stripped)?));
+            for message in &thread.messages {
+                if let Some(body) = &message.body {
+                    body_rows.push((message, body, serde_json::to_string(&body.attachments)?));
+                }
+            }
+        }
         self.with(|db| {
             let tx = db.transaction()?;
-            for (thread, data) in &rows {
+            for (thread, data) in &thread_rows {
                 tx.execute(
                     "INSERT OR REPLACE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
                     params![thread.id, thread.last_date(), data],
                 )?;
-                for message in &thread.messages {
-                    if let Some(body) = &message.body {
-                        tx.execute(
-                            "INSERT OR REPLACE INTO bodies (message_id, text, html) VALUES (?1, ?2, ?3)",
-                            params![message.id, body.text, body.html],
-                        )?;
-                    }
-                }
+            }
+            for (message, body, attachments) in &body_rows {
+                tx.execute(
+                    "INSERT OR REPLACE INTO bodies (message_id, text, html, attachments) VALUES (?1, ?2, ?3, ?4)",
+                    params![message.id, body.text, body.html, attachments],
+                )?;
             }
             tx.commit()
         })
@@ -263,7 +266,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Folder, Message};
+    use crate::model::{Attachment, Folder, Message};
 
     fn person(email: &str) -> Person {
         Person {
@@ -285,9 +288,11 @@ mod tests {
                 reply_to: vec![],
                 date,
                 snippet: "snippet".into(),
+                has_attachments: false,
                 body: body.map(|text| Body {
                     text: Some(text.into()),
                     html: None,
+                    attachments: vec![],
                 }),
                 rfc_message_id: None,
                 references: None,
@@ -314,6 +319,25 @@ mod tests {
     }
 
     #[test]
+    fn keeps_attachments_with_the_body() {
+        let store = Store::in_memory().unwrap();
+        let mut full = thread("t1", 1, Some("Hi"));
+        let attachment = Attachment {
+            id: "att1".into(),
+            filename: "invoice.pdf".into(),
+            mime_type: "application/pdf".into(),
+            size: 48210,
+        };
+        full.messages[0].body.as_mut().unwrap().attachments = vec![attachment.clone()];
+        store.upsert_threads(&[full]).unwrap();
+        let loaded = store.thread("t1").unwrap().unwrap();
+        assert_eq!(
+            loaded.messages[0].body.as_ref().unwrap().attachments,
+            [attachment]
+        );
+    }
+
+    #[test]
     fn keeps_bodies_when_a_thread_is_refreshed_from_metadata() {
         let store = Store::in_memory().unwrap();
         store
@@ -328,17 +352,13 @@ mod tests {
     }
 
     #[test]
-    fn tracks_the_backfill_cursor_and_thread_count() {
+    fn tracks_the_backfill_cursor() {
         let store = Store::in_memory().unwrap();
-        assert!(store.backfill_token().unwrap().is_none());
-        store.set_backfill_token(Some("page-2")).unwrap();
-        assert_eq!(store.backfill_token().unwrap().as_deref(), Some("page-2"));
-        store.set_backfill_token(None).unwrap();
-        assert!(store.backfill_token().unwrap().is_none());
-        store
-            .upsert_threads(&[thread("a", 1, None), thread("b", 2, None)])
-            .unwrap();
-        assert_eq!(store.thread_count().unwrap(), 2);
+        assert!(store.backfill().unwrap().is_none());
+        store.set_backfill(Some("page-2"), 100).unwrap();
+        assert_eq!(store.backfill().unwrap(), Some(("page-2".into(), 100)));
+        store.set_backfill(None, 200).unwrap();
+        assert!(store.backfill().unwrap().is_none());
     }
 
     #[test]
@@ -390,5 +410,29 @@ mod tests {
         assert_eq!(store.threads().unwrap().len(), 1);
         assert!(store.history_id().unwrap().is_none());
         assert!(store.account().unwrap().is_some());
+    }
+
+    #[test]
+    fn refetches_bodies_cached_before_attachments() {
+        let store = Store::in_memory().unwrap();
+        store
+            .upsert_threads(&[thread("t", 1, Some("hello"))])
+            .unwrap();
+        let connection = store.connection.into_inner().unwrap();
+        connection
+            .execute_batch(
+                "DROP TABLE bodies;
+                 CREATE TABLE bodies (message_id TEXT PRIMARY KEY, text TEXT, html TEXT);
+                 INSERT INTO bodies VALUES ('t-m', 'hello', NULL);
+                 PRAGMA user_version = 4;",
+            )
+            .unwrap();
+
+        let store = Store::init(connection).unwrap();
+        assert!(!store.thread("t").unwrap().unwrap().has_bodies());
+        store
+            .upsert_threads(&[thread("t", 1, Some("hello"))])
+            .unwrap();
+        assert!(store.thread("t").unwrap().unwrap().has_bodies());
     }
 }
