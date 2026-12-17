@@ -14,8 +14,7 @@ export function createGmailBackend(account: Person): MailBackend {
     listThreads: () => invoke<Thread[]>("list_threads"),
     loadThread: (id) => invoke<Thread>("load_thread", { id }),
     modifyThread: (id, change) => invoke("modify_thread", { id, change }),
-    send: (draft) => invoke<Thread>("send_message", { draft }),
-    reply: (threadId, body) => invoke<Thread>("reply", { threadId, body }),
+    send: (draft, threadId) => invoke<Thread>("send_message", { draft, threadId }),
     sync: () => invoke("sync_now"),
     signOut: () => invoke("sign_out"),
     subscribe: (listener) => {

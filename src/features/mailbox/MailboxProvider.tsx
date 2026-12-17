@@ -77,8 +77,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     moveToInbox: (id) => modify(id, { folder: "inbox" }),
     setUnread: (id, unread) => modify(id, { unread }),
     toggleStar: (id) => modify(id, { starred: !threads.find((t) => t.id === id)?.starred }),
-    send: (draft) => upsert(backend.send(draft)),
-    reply: (id, body) => upsert(backend.reply(id, body)),
+    send: (draft, threadId) => upsert(backend.send(draft, threadId)),
     loadThread,
     sync: () => backend.sync().catch(fail),
     signOut:

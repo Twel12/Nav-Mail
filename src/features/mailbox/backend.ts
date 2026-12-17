@@ -16,8 +16,7 @@ export interface MailBackend {
   listThreads: () => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
-  send: (draft: Draft) => Promise<Thread>;
-  reply: (threadId: string, body: string) => Promise<Thread>;
+  send: (draft: Draft, threadId?: string) => Promise<Thread>;
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   signOut?: () => Promise<void>;

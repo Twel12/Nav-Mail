@@ -1,10 +1,5 @@
 import type { MailBackend } from "@/features/mailbox/backend";
-import {
-  applyChange,
-  createMessage,
-  createSentThread,
-  replyRecipient,
-} from "@/features/mailbox/threads";
+import { applyChange, createMessage, createSentThread } from "@/features/mailbox/threads";
 import type { Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFolders, demoViews } from "./demoViews";
@@ -27,11 +22,10 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     modifyThread: async (id, change) => {
       save(applyChange(find(id), change));
     },
-    send: async (draft) => save(createSentThread(draft, demoAccount)),
-    reply: async (threadId, body) => {
+    send: async (draft, threadId) => {
+      if (!threadId) return save(createSentThread(draft, demoAccount));
       const thread = find(threadId);
-      const message = createMessage(demoAccount, [replyRecipient(thread, demoAccount)], body);
-      return save({ ...thread, messages: [...thread.messages, message] });
+      return save({ ...thread, messages: [...thread.messages, createMessage(demoAccount, draft)] });
     },
     sync: async () => {},
     subscribe: () => () => {},

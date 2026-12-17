@@ -41,7 +41,6 @@ pub fn run() {
             commands::load_thread,
             commands::modify_thread,
             commands::send_message,
-            commands::reply,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

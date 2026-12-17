@@ -10,7 +10,8 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 
 - Smart views (Team, Calendar, Travel, Receipts, Newsletters), mailboxes and colored labels
 - Inbox grouped by date, with hover actions and unread counts
-- Threads open beside the list, with collapsed history and inline replies
+- Threads open beside the list, with collapsed history and inline reply, reply all and forward
+- Cc and Bcc on new mail and replies, with Reply-To respected
 - Block-based composer: `/` commands plus markdown shortcuts (`-`, `1.`, `[]`, `#`, `>`, ` ``` `)
 - Command palette (`⌘K` / `Ctrl+K`) to search mail and jump anywhere
 - Gmail sync with a local cache, so the inbox opens instantly and works offline
@@ -29,6 +30,9 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 | `#`           | Delete                    |
 | `u`           | Toggle read / unread      |
 | `s`           | Star                      |
+| `r`           | Reply                     |
+| `a`           | Reply all                 |
+| `f`           | Forward                   |
 | `c`           | New message               |
 | `/` or `⌘K`   | Command palette           |
 | `⌘Enter`      | Send (composer and reply) |
@@ -113,7 +117,8 @@ The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). Gmail 
 - [x] Interface on demo data
 - [x] Gmail: OAuth sign-in, sync and local cache
 - [x] Safe HTML email rendering
-- [ ] Rich text (HTML) sending, attachments and reply-all
+- [x] Cc, Bcc, reply all and forward
+- [ ] Rich text (HTML) sending and attachments
 - [ ] iOS and Android builds
 - [ ] IMAP/SMTP accounts
 

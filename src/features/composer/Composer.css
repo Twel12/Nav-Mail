@@ -27,23 +27,6 @@
   padding: 4px 56px 24px;
 }
 
-.composer__field {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 36px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-3);
-}
-
-.composer__field input {
-  flex: 1;
-  border: 0;
-  outline: none;
-  background: none;
-}
-
-.composer__field input::placeholder,
 .composer__subject::placeholder {
   color: var(--text-3);
 }

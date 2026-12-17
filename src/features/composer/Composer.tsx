@@ -6,18 +6,21 @@ import { Modal } from "@/components/Modal";
 import { BlockEditor } from "@/features/editor/BlockEditor";
 import { type Block, blocksToText, newBlock } from "@/features/editor/blocks";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { hasRecipients, trimRecipients } from "@/lib/addresses";
+import type { Recipients } from "@/types/mail";
 import "./Composer.css";
+import { RecipientFields } from "./RecipientFields";
 
 export function Composer({ onClose }: { onClose: () => void }) {
   const { send } = useMailbox();
-  const [to, setTo] = useState("");
+  const [recipients, setRecipients] = useState<Recipients>({ to: "", cc: "", bcc: "" });
   const [subject, setSubject] = useState("");
   const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
-  const canSend = to.trim() !== "";
+  const canSend = hasRecipients(recipients);
 
   const submit = () => {
     if (!canSend) return;
-    send({ to: to.trim(), subject: subject.trim(), body: blocksToText(blocks) });
+    send({ ...trimRecipients(recipients), subject: subject.trim(), body: blocksToText(blocks) });
     onClose();
   };
 
@@ -35,15 +38,7 @@ export function Composer({ onClose }: { onClose: () => void }) {
         </header>
 
         <div className="composer__body">
-          <label className="composer__field">
-            <span>To</span>
-            <input
-              autoFocus
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              placeholder="Name or email"
-            />
-          </label>
+          <RecipientFields value={recipients} onChange={setRecipients} autoFocus />
           <input
             className="composer__subject"
             value={subject}

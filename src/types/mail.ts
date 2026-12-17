@@ -23,6 +23,9 @@ export interface Message {
   id: string;
   from: Person;
   to: Person[];
+  cc: Person[];
+  bcc: Person[];
+  replyTo: Person[];
   date: number;
   snippet: string;
   body?: MessageBody;
@@ -53,8 +56,13 @@ export interface ThreadChange {
   starred?: boolean;
 }
 
-export interface Draft {
+export interface Recipients {
   to: string;
+  cc: string;
+  bcc: string;
+}
+
+export interface Draft extends Recipients {
   subject: string;
   body: string;
 }

@@ -64,6 +64,9 @@ fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
     Message {
         from: parse_address(header(payload, "From").unwrap_or_default()),
         to: parse_address_list(header(payload, "To").unwrap_or_default()),
+        cc: parse_address_list(header(payload, "Cc").unwrap_or_default()),
+        bcc: parse_address_list(header(payload, "Bcc").unwrap_or_default()),
+        reply_to: parse_address_list(header(payload, "Reply-To").unwrap_or_default()),
         date: api.internal_date.parse().unwrap_or_default(),
         snippet: decode_entities(&api.snippet),
         body: with_bodies.then(|| extract_body(payload)),
@@ -168,6 +171,8 @@ mod tests {
                 {"name": "Subject", "value": "Invoice ready"},
                 {"name": "From", "value": "Acme Billing <billing@acme.com>"},
                 {"name": "To", "value": "Alex <alex@example.com>"},
+                {"name": "Cc", "value": "Maya <maya@example.com>, leo@example.com"},
+                {"name": "Reply-To", "value": "support@acme.com"},
                 {"name": "Message-Id", "value": "<abc@acme.com>"}
             ],
             "parts": [
@@ -188,6 +193,10 @@ mod tests {
         let message = &thread.messages[0];
         assert_eq!(message.from.name, "Acme Billing");
         assert_eq!(message.to[0].email, "alex@example.com");
+        let cc: Vec<_> = message.cc.iter().map(|p| p.email.as_str()).collect();
+        assert_eq!(cc, ["maya@example.com", "leo@example.com"]);
+        assert!(message.bcc.is_empty());
+        assert_eq!(message.reply_to[0].email, "support@acme.com");
         assert_eq!(message.date, 1_765_980_000_000);
         assert_eq!(message.snippet, "Hi Alex, it's ready & waiting");
         assert_eq!(message.rfc_message_id.as_deref(), Some("<abc@acme.com>"));

@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS bodies (
 );
 ";
 
+const CACHE_VERSION: i64 = 1;
+
 pub struct Store {
     connection: Mutex<Connection>,
 }
@@ -48,6 +50,13 @@ impl Store {
 
     fn init(connection: Connection) -> Result<Self> {
         connection.execute_batch(SCHEMA)?;
+        let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version != CACHE_VERSION {
+            connection.execute_batch(&format!(
+                "DELETE FROM threads; DELETE FROM bodies; UPDATE account SET history_id = NULL;
+                 PRAGMA user_version = {CACHE_VERSION};"
+            ))?;
+        }
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -251,6 +260,9 @@ mod tests {
                 id: format!("{id}-m"),
                 from: person("maya@example.com"),
                 to: vec![person("alex@example.com")],
+                cc: vec![],
+                bcc: vec![],
+                reply_to: vec![],
                 date,
                 snippet: "snippet".into(),
                 body: body.map(|text| Body {
@@ -337,5 +349,22 @@ mod tests {
         store.clear().unwrap();
         assert!(store.account().unwrap().is_none());
         assert!(store.labels().unwrap().is_empty());
+    }
+
+    #[test]
+    fn drops_cached_mail_from_an_older_cache_version() {
+        let store = Store::in_memory().unwrap();
+        store.set_account(&person("alex@example.com")).unwrap();
+        store.set_history_id("42").unwrap();
+        store
+            .upsert_threads(&[thread("t", 1, Some("hello"))])
+            .unwrap();
+        let connection = store.connection.into_inner().unwrap();
+        connection.execute_batch("PRAGMA user_version = 0").unwrap();
+
+        let store = Store::init(connection).unwrap();
+        assert!(store.threads().unwrap().is_empty());
+        assert!(store.history_id().unwrap().is_none());
+        assert!(store.account().unwrap().is_some());
     }
 }

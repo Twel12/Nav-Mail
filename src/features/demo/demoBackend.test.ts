@@ -3,6 +3,8 @@ import { makeThread, maya } from "@/test/fixtures";
 import { createDemoBackend } from "./demoBackend";
 import { demoAccount } from "./demoData";
 
+const draft = { to: "", cc: "", bcc: "", subject: "Hi", body: "Thanks!" };
+
 describe("createDemoBackend", () => {
   it("remembers changes between calls", async () => {
     const thread = makeThread();
@@ -14,15 +16,16 @@ describe("createDemoBackend", () => {
 
   it("adds sent mail to the list", async () => {
     const backend = createDemoBackend([]);
-    const sent = await backend.send({ to: "sam@example.com", subject: "Hi", body: "Hey" });
+    const sent = await backend.send({ ...draft, to: "sam@example.com" });
     expect(await backend.listThreads()).toEqual([sent]);
   });
 
-  it("appends replies addressed to the other person", async () => {
+  it("appends replies to the thread", async () => {
     const thread = makeThread();
     const backend = createDemoBackend([thread]);
-    const replied = await backend.reply(thread.id, "Thanks!");
+    const replied = await backend.send({ ...draft, to: "Maya Chen <maya@example.com>" }, thread.id);
     const reply = replied.messages.at(-1)!;
+    expect(replied.messages).toHaveLength(2);
     expect(reply.body?.text).toBe("Thanks!");
     expect(reply.to).toEqual([maya]);
     expect(reply.from).toEqual(demoAccount);

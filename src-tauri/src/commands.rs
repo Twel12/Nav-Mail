@@ -70,24 +70,21 @@ pub async fn modify_thread(state: AppStateRef<'_>, id: String, change: ThreadCha
 }
 
 #[tauri::command]
-pub async fn send_message(state: AppStateRef<'_>, draft: Draft) -> Result<Thread> {
+pub async fn send_message(
+    state: AppStateRef<'_>,
+    draft: Draft,
+    thread_id: Option<String>,
+) -> Result<Thread> {
     let gmail = state.gmail()?;
     let account = state.store.account()?.ok_or(Error::NotSignedIn)?;
-    let sent = gmail
-        .send(&Outgoing::new(&account, &draft).build(), None)
-        .await?;
+    let mut outgoing = Outgoing::new(&account, &draft);
+    if let Some(id) = &thread_id {
+        let thread = state.store.thread(id)?.ok_or(Error::Api {
+            status: 404,
+            message: "Thread not found".into(),
+        })?;
+        outgoing = outgoing.in_thread(&thread);
+    }
+    let sent = gmail.send(&outgoing.build(), thread_id.as_deref()).await?;
     sync::load_full_thread(&gmail, &state.store, &sent.thread_id).await
-}
-
-#[tauri::command]
-pub async fn reply(state: AppStateRef<'_>, thread_id: String, body: String) -> Result<Thread> {
-    let gmail = state.gmail()?;
-    let account = state.store.account()?.ok_or(Error::NotSignedIn)?;
-    let thread = state.store.thread(&thread_id)?.ok_or(Error::Api {
-        status: 404,
-        message: "Thread not found".into(),
-    })?;
-    let raw = Outgoing::reply(&account, &thread, &body).build();
-    gmail.send(&raw, Some(&thread_id)).await?;
-    sync::load_full_thread(&gmail, &state.store, &thread_id).await
 }

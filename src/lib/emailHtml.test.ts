@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emailDocument, hasRemoteContent, isExternalLink } from "./emailHtml";
+import { emailDocument, hasRemoteContent, htmlToText, isExternalLink } from "./emailHtml";
 
 describe("hasRemoteContent", () => {
   it.each([
@@ -42,5 +42,20 @@ describe("isExternalLink", () => {
     expect(isExternalLink("mailto:a@example.com")).toBe(true);
     expect(isExternalLink("javascript:alert(1)")).toBe(false);
     expect(isExternalLink("file:///etc/passwd")).toBe(false);
+  });
+});
+
+describe("htmlToText", () => {
+  it("keeps paragraphs and line breaks but drops markup", () => {
+    const html = `<html><head><style>p { color: red }</style></head><body>
+      <h1>Issue   214</h1>
+      <p>Line one<br>line <b>two</b></p>
+      <p>Read &amp; share&nbsp;&#8212; it&rsquo;s free&#x21;</p>
+    </body></html>`;
+    expect(htmlToText(html)).toBe("Issue 214\nLine one\nline two\nRead & share — it’s free!");
+  });
+
+  it("leaves unknown entities alone", () => {
+    expect(htmlToText("a &bogus; b")).toBe("a &bogus; b");
   });
 });

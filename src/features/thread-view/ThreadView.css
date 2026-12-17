@@ -107,20 +107,14 @@
   border-top: 1px solid var(--border);
 }
 
-.reply-prompt {
+.reply-actions {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  color: var(--text-3);
-  text-align: left;
-  border: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.reply-prompt:hover {
-  background: var(--hover);
+.reply-actions .reply-actions__button {
+  border: 1px solid var(--border);
 }
 
 .reply-box {
@@ -130,13 +124,31 @@
   box-shadow: rgba(15, 15, 15, 0.04) 0 2px 8px;
 }
 
-.reply-box__to {
+.reply-box__mode {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.reply-box .recipients {
+  margin-bottom: 10px;
+}
+
+.reply-box__forwarded {
+  max-height: 240px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--border-strong);
+  font: inherit;
   font-size: 13px;
   color: var(--text-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .reply-box .block-editor {

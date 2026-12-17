@@ -14,7 +14,17 @@ use crate::{
 };
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
-const METADATA_HEADERS: [&str; 6] = ["Subject", "From", "To", "Date", "Message-ID", "References"];
+const METADATA_HEADERS: [&str; 9] = [
+    "Subject",
+    "From",
+    "To",
+    "Cc",
+    "Bcc",
+    "Reply-To",
+    "Date",
+    "Message-ID",
+    "References",
+];
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(32);
 

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
-import { createSentThread, needsBodies, replyRecipient } from "./threads";
+import { account, makeMessage, makeThread } from "@/test/fixtures";
+import { createSentThread, needsBodies } from "./threads";
+
+const draft = { to: "sam@example.com", cc: "", bcc: "", subject: "Hi", body: "Hey\n\nthere" };
 
 describe("createSentThread", () => {
   it("files the draft under sent with a snippet and body", () => {
-    const thread = createSentThread(
-      { to: "sam@example.com", subject: "Hi", body: "Hey\n\nthere" },
-      account,
-    );
+    const thread = createSentThread(draft, account);
     expect(thread.folder).toBe("sent");
     expect(thread.messages[0]).toMatchObject({
       from: account,
@@ -16,23 +15,21 @@ describe("createSentThread", () => {
     });
   });
 
-  it("uses a placeholder for an empty subject", () => {
-    const thread = createSentThread({ to: "sam@example.com", subject: "", body: "" }, account);
-    expect(thread.subject).toBe("(no subject)");
-  });
-});
-
-describe("replyRecipient", () => {
-  it("replies to the first person who is not the account", () => {
-    const thread = makeThread({
-      messages: [makeMessage({ from: account, to: [maya] }), makeMessage({ from: maya })],
+  it("addresses the message to every recipient", () => {
+    const thread = createSentThread(
+      { ...draft, to: "Sam <sam@example.com>", cc: "leo@example.com", bcc: "boss@example.com" },
+      account,
+    );
+    expect(thread.messages[0]).toMatchObject({
+      to: [{ name: "Sam", email: "sam@example.com" }],
+      cc: [{ name: "leo@example.com", email: "leo@example.com" }],
+      bcc: [{ name: "boss@example.com", email: "boss@example.com" }],
     });
-    expect(replyRecipient(thread, account)).toBe(maya);
   });
 
-  it("replies to the original recipient on a thread you started", () => {
-    const thread = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
-    expect(replyRecipient(thread, account)).toBe(maya);
+  it("uses a placeholder for an empty subject", () => {
+    const thread = createSentThread({ ...draft, subject: "", body: "" }, account);
+    expect(thread.subject).toBe("(no subject)");
   });
 });
 

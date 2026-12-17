@@ -58,7 +58,9 @@ let messageCount = 0;
 function thread(
   subject: string,
   messages: [Person, number, string, string?][],
-  options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> = {},
+  options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> & {
+    cc?: Person[];
+  } = {},
 ): Thread {
   return {
     id: `t${++threadCount}`,
@@ -71,6 +73,9 @@ function thread(
       id: `m${++messageCount}`,
       from,
       to: [from.email === demoAccount.email ? people.maya : demoAccount],
+      cc: (options.cc ?? []).filter((person) => person !== from),
+      bcc: [],
+      replyTo: [],
       date: ago(hoursAgo),
       snippet: snippet(body),
       body: { text: body, html: html ?? null },
@@ -98,7 +103,7 @@ export const demoThreads: Thread[] = [
         "Fair point Leo. Let's move it to Feb 14 and revisit at the next check-in. Alex, does that change anything on the mobile side?",
       ],
     ],
-    { labels: ["work", "team"], unread: true, starred: true },
+    { labels: ["work", "team"], unread: true, starred: true, cc: [people.leo, people.ana] },
   ),
   thread(
     "Your invoice for December is ready",

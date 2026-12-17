@@ -14,8 +14,7 @@ export interface Mailbox {
   moveToInbox: (id: string) => void;
   setUnread: (id: string, unread: boolean) => void;
   toggleStar: (id: string) => void;
-  send: (draft: Draft) => void;
-  reply: (id: string, body: string) => void;
+  send: (draft: Draft, threadId?: string) => void;
   loadThread: (id: string) => void;
   sync: () => void;
   signOut?: () => void;

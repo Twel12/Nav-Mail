@@ -27,6 +27,10 @@ export function formatFullDate(ts: number) {
   });
 }
 
+export function formatLongDate(ts: number) {
+  return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 export function dateGroup(ts: number) {
   const today = startOfDay(Date.now());
   if (ts >= today) return "Today";

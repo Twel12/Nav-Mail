@@ -3,13 +3,17 @@ import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
 import { lastMessage, threadLabels } from "@/features/mailbox/selectors";
+import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { useHotkeys } from "@/hooks/useHotkeys";
 import type { Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
+import { ReplyActions } from "./ReplyActions";
 import { ReplyBox } from "./ReplyBox";
+import { replyModes } from "./replyModes";
 import "./ThreadView.css";
 
 interface Props {
@@ -17,11 +21,20 @@ interface Props {
   onClose: () => void;
   onStep: (direction: 1 | -1) => void;
   onAction: (thread: Thread, action: ThreadAction) => void;
+  hotkeysEnabled: boolean;
 }
 
-export function ThreadView({ thread, onClose, onStep, onAction }: Props) {
-  const { labels, loadThread } = useMailbox();
+export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }: Props) {
+  const { account, labels, loadThread } = useMailbox();
   const [expanded, setExpanded] = useState(() => new Set([lastMessage(thread).id]));
+  const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
+  const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
+    (mode) => mode !== "replyAll" || canReplyAll(thread, account),
+  );
+  useHotkeys(
+    Object.fromEntries(modes.map((mode) => [replyModes[mode].hotkey, () => setReplyMode(mode)])),
+    hotkeysEnabled && replyMode === null,
+  );
   const tags = threadLabels(labels, thread);
   const missingBodies = needsBodies(thread);
 
@@ -84,7 +97,13 @@ export function ThreadView({ thread, onClose, onStep, onAction }: Props) {
             />
           ))}
 
-          <ReplyBox thread={thread} />
+          <div className="thread-view__reply">
+            {replyMode ? (
+              <ReplyBox thread={thread} mode={replyMode} onClose={() => setReplyMode(null)} />
+            ) : (
+              <ReplyActions modes={modes} onSelect={setReplyMode} />
+            )}
+          </div>
         </article>
       </div>
     </section>

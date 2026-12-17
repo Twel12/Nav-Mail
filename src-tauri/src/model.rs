@@ -33,6 +33,9 @@ pub struct Message {
     pub id: String,
     pub from: Person,
     pub to: Vec<Person>,
+    pub cc: Vec<Person>,
+    pub bcc: Vec<Person>,
+    pub reply_to: Vec<Person>,
     pub date: i64,
     pub snippet: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -62,6 +65,8 @@ pub struct ThreadChange {
 #[derive(Debug, Deserialize)]
 pub struct Draft {
     pub to: String,
+    pub cc: String,
+    pub bcc: String,
     pub subject: String,
     pub body: String,
 }

@@ -90,6 +90,7 @@ export function App() {
             onClose={nav.close}
             onStep={nav.step}
             onAction={nav.runAction}
+            hotkeysEnabled={!composing && !paletteOpen}
           />
         )}
       </main>
