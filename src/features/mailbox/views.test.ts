@@ -1,23 +1,45 @@
 import { describe, expect, it } from "vitest";
 import { demoFolders, demoViews } from "@/features/demo/demoViews";
 import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
-import { leo, makeMessage, makeThread, maya } from "@/test/fixtures";
+import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
 import { homeViewFor, personView, viewSections } from "./views";
 
 describe("viewSections", () => {
   it("hides the labels section when there are no labels", () => {
-    const sections = viewSections({ views: demoViews, folders: demoFolders, labels: [] });
+    const sections = viewSections({
+      accounts: [account],
+      views: demoViews,
+      folders: demoFolders,
+      labels: [],
+    });
     expect(sections.map((s) => s.title)).toEqual(["Views", "Mailboxes"]);
+  });
+
+  it("lists each account's inbox when there are several", () => {
+    const work = { id: "work", name: "Work", email: "alex@work.example.com" };
+    const sections = viewSections({
+      accounts: [account, work],
+      views: demoViews,
+      folders: demoFolders,
+      labels: [],
+    });
+    expect(sections.map((s) => s.title)).toEqual(["Views", "Accounts", "Mailboxes"]);
+    const [, workInbox] = sections[1].views;
+    expect(workInbox.matches(makeThread({ account: "work" }))).toBe(true);
+    expect(workInbox.matches(makeThread())).toBe(false);
+    expect(workInbox.matches(makeThread({ account: "work", folder: "archive" }))).toBe(false);
   });
 
   it("turns labels into views", () => {
     const sections = viewSections({
+      accounts: [account],
       views: demoViews,
       folders: demoFolders,
-      labels: [{ id: "L1", name: "Work", color: "blue" }],
+      labels: [{ id: "L1", account: account.id, name: "Work", color: "blue" }],
     });
     const work = sections[2].views[0];
     expect(work.matches(makeThread({ labels: ["L1"] }))).toBe(true);
+    expect(work.matches(makeThread({ labels: ["L1"], account: "other" }))).toBe(false);
     expect(work.matches(makeThread({ labels: ["L1"], folder: "trash" }))).toBe(false);
     expect(work.matches(makeThread({ labels: ["L1"], folder: "spam" }))).toBe(false);
   });

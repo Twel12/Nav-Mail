@@ -20,8 +20,15 @@ export function RecipientFields({ value, onChange, autoFocus = false }: Props) {
     (["to", "cc", "bcc"] as const).filter((field) => field === "to" || value[field] !== ""),
   );
   const [focused, setFocused] = useState<Field | null>(autoFocus ? "to" : null);
-  const { threads, account } = useMailbox();
-  const people = useMemo(() => contacts(threads, account.email), [threads, account.email]);
+  const { threads, accounts } = useMailbox();
+  const people = useMemo(
+    () =>
+      contacts(
+        threads,
+        accounts.map((account) => account.email),
+      ),
+    [threads, accounts],
+  );
   const id = useId();
   const hidden = (["cc", "bcc"] as const).filter((field) => !shown.includes(field));
 

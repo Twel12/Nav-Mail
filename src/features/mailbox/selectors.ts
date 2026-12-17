@@ -1,6 +1,10 @@
 import { parseAddresses, typedAddress } from "@/lib/addresses";
 import { dateGroup } from "@/lib/format";
-import type { Label, Person, Thread, View } from "@/types/mail";
+import type { Account, Label, Person, Thread, View } from "@/types/mail";
+
+export function accountOf(accounts: Account[], thread: Thread) {
+  return accounts.find((account) => account.id === thread.account)!;
+}
 
 export function lastMessage(thread: Thread) {
   const sent = thread.messages.filter((message) => !message.draft);
@@ -37,13 +41,14 @@ export function involves(thread: Thread, email: string) {
   );
 }
 
-export function contacts(threads: Thread[], accountEmail: string): Person[] {
+export function contacts(threads: Thread[], ownEmails: string[]): Person[] {
+  const own = new Set(ownEmails.map((email) => email.toLowerCase()));
   const seen = new Map<string, { person: Person; count: number }>();
   for (const { messages } of threads) {
     for (const message of messages) {
       for (const person of [message.from, ...message.to, ...message.cc]) {
         const key = person.email.toLowerCase();
-        if (key === accountEmail.toLowerCase()) continue;
+        if (own.has(key)) continue;
         const entry = seen.get(key);
         if (!entry) seen.set(key, { person, count: 1 });
         else {
@@ -105,7 +110,9 @@ export function rangeIds(threads: Thread[], from: string, to: string) {
 }
 
 export function threadLabels(labels: Label[], thread: Thread) {
-  return labels.filter((label) => thread.labels.includes(label.id));
+  return labels.filter(
+    (label) => label.account === thread.account && thread.labels.includes(label.id),
+  );
 }
 
 export function senders(thread: Thread, accountEmail: string) {

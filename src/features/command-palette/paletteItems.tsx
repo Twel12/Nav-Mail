@@ -1,4 +1,4 @@
-import { LogOut, Moon, RefreshCw, Settings, SquarePen } from "lucide-react";
+import { Moon, RefreshCw, Settings, SquarePen, UserPlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { lastMessage, matchesPerson } from "@/features/mailbox/selectors";
@@ -19,7 +19,7 @@ export interface PaletteHandlers {
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onSync: () => void;
-  onSignOut?: () => void;
+  onAddAccount?: () => void;
   onSelectView: (view: View) => void;
   onSelectPerson: (person: Person) => void;
   onOpenThread: (thread: Thread) => void;
@@ -62,8 +62,8 @@ export function paletteItems(
     action("sync", "Sync now", <RefreshCw size={16} />, handlers.onSync),
     action("theme", "Toggle dark mode", <Moon size={16} />, handlers.onToggleTheme),
     action("settings", "Settings", <Settings size={16} />, handlers.onOpenSettings, "⌘,"),
-    ...(handlers.onSignOut
-      ? [action("signOut", "Sign out", <LogOut size={16} />, handlers.onSignOut)]
+    ...(handlers.onAddAccount
+      ? [action("addAccount", "Add account", <UserPlus size={16} />, handlers.onAddAccount)]
       : []),
     ...views.map((view) => ({
       key: view.id,

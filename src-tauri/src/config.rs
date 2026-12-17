@@ -1,3 +1,4 @@
+#[derive(Clone, Copy)]
 pub struct GoogleConfig {
     pub client_id: &'static str,
     pub client_secret: &'static str,

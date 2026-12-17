@@ -48,13 +48,19 @@ describe("contacts", () => {
       makeThread({ messages: [makeMessage({ from: leo, cc: [maya] })] }),
       makeThread({ messages: [makeMessage({ from: maya })] }),
     ];
-    expect(contacts(threads, account.email)).toEqual([maya, leo]);
+    expect(contacts(threads, [account.email])).toEqual([maya, leo]);
+  });
+
+  it("leaves out every one of your accounts", () => {
+    const work = { name: "Alex at work", email: "alex@work.example.com" };
+    const threads = [makeThread({ messages: [makeMessage({ from: work, cc: [maya] })] })];
+    expect(contacts(threads, [account.email, work.email])).toEqual([maya]);
   });
 
   it("prefers a real name over a bare address", () => {
     const bare = { name: "maya@example.com", email: "MAYA@example.com" };
     const threads = [makeThread({ messages: [makeMessage({ from: bare }), makeMessage()] })];
-    expect(contacts(threads, account.email)).toEqual([maya]);
+    expect(contacts(threads, [account.email])).toEqual([maya]);
   });
 });
 

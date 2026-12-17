@@ -36,11 +36,11 @@ describe("paletteItems", () => {
     expect(titles).toEqual(["New message", "Newsletters"]);
   });
 
-  it("offers sign out only when the backend supports it", () => {
-    const titles = (onSignOut?: () => void) =>
-      paletteItems("sign", [], [], [], { ...handlers, onSignOut }).map((item) => item.title);
+  it("offers adding an account only when the backend supports it", () => {
+    const titles = (onAddAccount?: () => void) =>
+      paletteItems("add", [], [], [], { ...handlers, onAddAccount }).map((item) => item.title);
     expect(titles()).toEqual([]);
-    expect(titles(vi.fn())).toEqual(["Sign out"]);
+    expect(titles(vi.fn())).toEqual(["Add account"]);
   });
 
   it("finds people by name or email", () => {

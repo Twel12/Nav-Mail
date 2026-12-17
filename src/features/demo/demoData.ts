@@ -1,17 +1,17 @@
 import { snippet } from "@/lib/format";
-import type { Attachment, Label, Person, Thread } from "@/types/mail";
+import type { Account, Attachment, Label, Person, Thread } from "@/types/mail";
 
-export const demoAccount: Person = { name: "Alex Morgan", email: "alex@example.com" };
+export const demoAccount: Account = { id: "demo", name: "Alex Morgan", email: "alex@example.com" };
 
 export const demoLabels: Label[] = [
-  { id: "work", name: "Work", color: "blue" },
-  { id: "team", name: "Team", color: "pink" },
-  { id: "personal", name: "Personal", color: "green" },
-  { id: "finance", name: "Finance", color: "yellow" },
-  { id: "travel", name: "Travel", color: "orange" },
-  { id: "newsletter", name: "Newsletter", color: "purple" },
-  { id: "receipt", name: "Receipt", color: "brown" },
-  { id: "calendar", name: "Calendar", color: "red" },
+  { id: "work", account: "demo", name: "Work", color: "blue" },
+  { id: "team", account: "demo", name: "Team", color: "pink" },
+  { id: "personal", account: "demo", name: "Personal", color: "green" },
+  { id: "finance", account: "demo", name: "Finance", color: "yellow" },
+  { id: "travel", account: "demo", name: "Travel", color: "orange" },
+  { id: "newsletter", account: "demo", name: "Newsletter", color: "purple" },
+  { id: "receipt", account: "demo", name: "Receipt", color: "brown" },
+  { id: "calendar", account: "demo", name: "Calendar", color: "red" },
 ];
 
 const people = {
@@ -80,6 +80,7 @@ function thread(
 ): Thread {
   return {
     id: `t${++threadCount}`,
+    account: demoAccount.id,
     subject,
     labels: options.labels ?? [],
     folder: options.folder ?? "inbox",

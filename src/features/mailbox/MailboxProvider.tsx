@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { toCommandError } from "@/lib/errors";
 import { keyedQueue } from "@/lib/keyedQueue";
-import type { Label, Thread, ThreadChange } from "@/types/mail";
+import type { BlockedSender, Label, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
 import { type Mailbox, MailboxContext } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
@@ -10,16 +10,16 @@ import { changeBack } from "./threads";
 
 interface Props {
   backend: MailBackend;
-  onSignedOut: (reason?: string) => void;
+  onAccountsChanged: () => void;
   children: ReactNode;
 }
 
-export function MailboxProvider({ backend, onSignedOut, children }: Props) {
+export function MailboxProvider({ backend, onAccountsChanged, children }: Props) {
   const [{ threads }, dispatch] = useReducer(mailboxReducer, { threads: [], opened: [] });
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
-  const [blocked, setBlocked] = useState<string[]>([]);
+  const [blocked, setBlocked] = useState<BlockedSender[]>([]);
   const [enqueue] = useState(keyedQueue);
 
   const refresh = useCallback(
@@ -34,30 +34,21 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     [backend],
   );
 
-  const showStatus = useCallback(
-    (next: SyncStatus) => {
-      if (next.state === "error" && (next.kind === "auth" || next.kind === "permission")) {
-        onSignedOut(next.message);
-      } else setStatus(next);
-    },
-    [onSignedOut],
-  );
-
   const fail = useCallback(
     (error: unknown) => {
-      showStatus({ state: "error", ...toCommandError(error) });
+      setStatus({ state: "error", ...toCommandError(error) });
       refresh().catch(() => {});
     },
-    [showStatus, refresh],
+    [refresh],
   );
 
   useEffect(() => {
     refresh().catch(fail);
     return backend.subscribe({
-      onStatus: showStatus,
+      onStatus: setStatus,
       onChanged: () => refresh().catch(fail),
     });
-  }, [backend, refresh, showStatus, fail]);
+  }, [backend, refresh, fail]);
 
   useEffect(() => {
     backend.listBlocked().then(setBlocked, (error) => {
@@ -70,9 +61,12 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
   };
 
-  const setBlockedFlag = (email: string, flag: boolean) => {
-    const address = email.toLowerCase();
-    setBlocked((list) => [...list.filter((a) => a !== address), ...(flag ? [address] : [])]);
+  const setBlockedFlag = (account: string, email: string, flag: boolean) => {
+    const sender = { account, email: email.toLowerCase() };
+    setBlocked((list) => [
+      ...list.filter((b) => b.account !== account || b.email !== sender.email),
+      ...(flag ? [sender] : []),
+    ]);
   };
 
   const upsert = useCallback(
@@ -85,7 +79,8 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
   const loadThread = useCallback((id: string) => upsert(backend.loadThread(id)), [backend, upsert]);
 
   const mailbox: Mailbox = {
-    account: backend.account,
+    accounts: backend.accounts,
+    signedOut: backend.signedOut,
     views: backend.views,
     folders: backend.folders,
     labels,
@@ -101,10 +96,10 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     blocked,
     block: (id, email) => {
       const thread = threads.find((t) => t.id === id)!;
-      setBlockedFlag(email, true);
-      const filter = enqueue("filters", () => backend.block(email));
+      setBlockedFlag(thread.account, email, true);
+      const filter = enqueue("filters", () => backend.block(thread.account, email));
       filter.catch((error) => {
-        setBlockedFlag(email, false);
+        setBlockedFlag(thread.account, email, false);
         fail(error);
       });
       if (!canReportSpam(thread)) return;
@@ -117,10 +112,10 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
         ),
       ).catch(fail);
     },
-    unblock: (email) => {
-      setBlockedFlag(email, false);
-      enqueue("filters", () => backend.unblock(email)).catch((error) => {
-        setBlockedFlag(email, true);
+    unblock: (account, email) => {
+      setBlockedFlag(account, email, false);
+      enqueue("filters", () => backend.unblock(account, email)).catch((error) => {
+        setBlockedFlag(account, email, true);
         fail(error);
       });
     },
@@ -133,9 +128,9 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
         if (change) modify(state.id, change);
       }
     },
-    send: (draft, threadId, draftId) => upsert(backend.send(draft, threadId, draftId)),
-    saveDraft: (draft, threadId, draftId) =>
-      backend.saveDraft(draft, threadId, draftId).catch((error) => {
+    send: (from, draft, threadId, draftId) => upsert(backend.send(from, draft, threadId, draftId)),
+    saveDraft: (from, draft, threadId, draftId) =>
+      backend.saveDraft(from, draft, threadId, draftId).catch((error) => {
         fail(error);
         return undefined;
       }),
@@ -148,10 +143,11 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     loadThread,
     saveAttachment: backend.saveAttachment,
     sync: () => backend.sync().catch(fail),
-    signOut:
-      backend.signOut &&
-      (() => {
-        backend.signOut!().then(() => onSignedOut(), fail);
+    addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),
+    removeAccount:
+      backend.removeAccount &&
+      ((account) => {
+        backend.removeAccount!(account).then(onAccountsChanged, fail);
       }),
   };
 

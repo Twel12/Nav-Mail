@@ -1,7 +1,7 @@
 import { Archive, File, type LucideIcon, OctagonAlert, Send, Star, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { LabelDot } from "@/components/LabelTag";
-import type { Label, Person, Thread, View } from "@/types/mail";
+import type { Account, Label, Person, Thread, View } from "@/types/mail";
 import { involves } from "./selectors";
 
 export const inInbox =
@@ -31,10 +31,23 @@ export function folderViews(matches: Record<FolderId, View["matches"]>): View[] 
 
 export function labelView(label: Label): View {
   return {
-    id: `label:${label.id}`,
+    id: `label:${label.account}:${label.id}`,
     name: label.name,
     icon: <LabelDot label={label} />,
-    matches: (t) => t.labels.includes(label.id) && t.folder !== "trash" && t.folder !== "spam",
+    matches: (t) =>
+      t.account === label.account &&
+      t.labels.includes(label.id) &&
+      t.folder !== "trash" &&
+      t.folder !== "spam",
+  };
+}
+
+export function accountView(account: Account): View {
+  return {
+    id: `account:${account.id}`,
+    name: account.email,
+    icon: <Avatar person={account} size={18} />,
+    matches: (t) => t.account === account.id && t.folder === "inbox",
   };
 }
 
@@ -54,14 +67,20 @@ export interface ViewSection {
 }
 
 interface ViewSource {
+  accounts: Account[];
   views: View[];
   folders: View[];
   labels: Label[];
 }
 
-export function viewSections({ views, folders, labels }: ViewSource): ViewSection[] {
+export function viewSections({ accounts, views, folders, labels }: ViewSource): ViewSection[] {
   return [
     { title: "Views", views, showUnread: true },
+    {
+      title: "Accounts",
+      views: accounts.length > 1 ? accounts.map(accountView) : [],
+      showUnread: true,
+    },
     { title: "Mailboxes", views: folders, showUnread: false },
     { title: "Labels", views: labels.map(labelView), showUnread: false },
   ].filter((section) => section.views.length > 0);
@@ -71,6 +90,9 @@ export function allViews(source: ViewSource) {
   return viewSections(source).flatMap((section) => section.views);
 }
 
-export function homeViewFor(thread: Thread, { views, folders }: Omit<ViewSource, "labels">) {
+export function homeViewFor(
+  thread: Thread,
+  { views, folders }: Pick<ViewSource, "views" | "folders">,
+) {
   return [...views, ...folders].find((view) => view.matches(thread))!;
 }

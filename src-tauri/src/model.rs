@@ -111,11 +111,28 @@ pub struct SavedDraft {
     pub attachments: Vec<OutgoingAttachment>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Account {
+    pub id: String,
+    pub name: String,
+    pub email: String,
+}
+
+impl Account {
+    pub fn person(&self) -> Person {
+        Person {
+            name: self.name.clone(),
+            email: self.email.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Session {
     pub configured: bool,
-    pub account: Option<Person>,
-    pub reason: Option<String>,
+    pub accounts: Vec<Account>,
+    pub signed_out: Vec<Account>,
 }
 
 impl Thread {

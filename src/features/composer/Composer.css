@@ -71,3 +71,14 @@
     font-size: 24px;
   }
 }
+
+.composer__from select {
+  flex: 1;
+  min-width: 0;
+  margin-left: -4px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}

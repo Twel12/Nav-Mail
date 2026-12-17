@@ -20,11 +20,13 @@ const emptyFields = { to: "", cc: "", bcc: "", subject: "" };
 
 interface Props {
   saved?: SavedDraft;
+  from?: string;
   onClose: () => void;
 }
 
-export function Composer({ saved, onClose }: Props) {
-  const { send } = useMailbox();
+export function Composer({ saved, from: savedFrom, onClose }: Props) {
+  const { accounts, send } = useMailbox();
+  const [from, setFrom] = useState(savedFrom ?? accounts[0].id);
   const [{ subject: savedSubject, ...savedRecipients }] = useState(() =>
     saved ? savedFields(saved) : emptyFields,
   );
@@ -47,12 +49,17 @@ export function Composer({ saved, onClose }: Props) {
       !hasRecipients(draft) && !draft.subject && !draft.body && !draft.attachments.length;
     return blank ? null : draft;
   }, [recipients, subject, blocks, files.attachments]);
-  const draft = useDraftAutosave(content, undefined, saved?.id);
+  const draft = useDraftAutosave(content, from, undefined, saved?.id);
 
   const submit = () => {
     if (!canSend || !content) return;
-    draft.take().then((draftId) => send(content, undefined, draftId));
+    draft.take().then((draftId) => send(from, content, undefined, draftId));
     onClose();
+  };
+
+  const changeFrom = (account: string) => {
+    draft.discard();
+    setFrom(account);
   };
 
   const discard = () => {
@@ -74,6 +81,18 @@ export function Composer({ saved, onClose }: Props) {
         </header>
 
         <div className="composer__body">
+          {accounts.length > 1 && (
+            <div className="recipients__field composer__from">
+              <label htmlFor="composer-from">From</label>
+              <select id="composer-from" value={from} onChange={(e) => changeFrom(e.target.value)}>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name ? `${account.name} <${account.email}>` : account.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <RecipientFields value={recipients} onChange={setRecipients} autoFocus />
           <input
             className="composer__subject"

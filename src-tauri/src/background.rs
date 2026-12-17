@@ -1,11 +1,14 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
+use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
+use tokio::task::JoinSet;
 
 use crate::{
     error::{Error, Result},
+    gmail::Gmail,
     imap, notifications,
-    state::AppState,
+    state::{AppState, Mailbox},
     sync::{self, NewMail},
 };
 
@@ -15,39 +18,38 @@ const FIRST_RETRY: Duration = Duration::from_secs(5);
 const MAX_RETRY: Duration = Duration::from_secs(5 * 60);
 const SEPARATE_NOTIFICATIONS: usize = 3;
 
-pub fn start(app: &AppHandle) {
+pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     notifications::request_permission();
-    let generation = app.state::<AppState>().next_generation();
     let poller = app.clone();
+    let polled = Arc::clone(&mailbox);
     tauri::async_runtime::spawn(async move {
-        while poller.state::<AppState>().is_current(generation) {
-            sync_now(&poller).await.ok();
+        while polled.is_open() {
+            sync_now(&poller, &polled).await.ok();
             tokio::time::sleep(INTERVAL).await;
         }
     });
     let watcher = app.clone();
-    tauri::async_runtime::spawn(async move { watch_inbox(&watcher, generation).await });
+    tauri::async_runtime::spawn(async move { watch_inbox(&watcher, &mailbox).await });
 }
 
-async fn watch_inbox(app: &AppHandle, generation: u64) {
-    let state = app.state::<AppState>();
+async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
     let mut uid_next = None;
     let mut retry = FIRST_RETRY;
-    while state.is_current(generation) {
-        match next_change(&state, uid_next).await {
+    while mailbox.is_open() {
+        match next_change(&mailbox.gmail, uid_next).await {
             Ok(inbox) => {
                 retry = FIRST_RETRY;
                 uid_next = inbox.uid_next;
-                if inbox.changed && state.is_current(generation) {
-                    sync_now(app).await.ok();
+                if inbox.changed && mailbox.is_open() {
+                    sync_now(app, mailbox).await.ok();
                 }
             }
             Err(Error::MissingPermission) => {
-                app.emit("sync-failed", &Error::MissingPermission).ok();
+                failed(app, mailbox, &Error::MissingPermission);
                 return;
             }
             Err(error) => {
-                eprintln!("inbox watch failed: {error:?}");
+                eprintln!("inbox watch failed for {}: {error:?}", mailbox.account.id);
                 tokio::time::sleep(retry).await;
                 retry = (retry * 2).min(MAX_RETRY);
             }
@@ -55,41 +57,66 @@ async fn watch_inbox(app: &AppHandle, generation: u64) {
     }
 }
 
-async fn next_change(state: &AppState, uid_next: Option<u32>) -> Result<imap::Inbox> {
-    let gmail = state.gmail()?;
+async fn next_change(gmail: &Gmail, uid_next: Option<u32>) -> Result<imap::Inbox> {
     let token = gmail.imap_token().await?;
     imap::wait_for_change(imap::GMAIL, gmail.account(), &token, uid_next, IDLE_FOR).await
 }
 
-pub async fn sync_now(app: &AppHandle) -> Result<()> {
-    let state = app.state::<AppState>();
-    let gmail = state.gmail()?;
+pub async fn sync_all(app: &AppHandle) -> Result<()> {
+    let mut tasks = JoinSet::new();
+    for mailbox in app.state::<AppState>().mailboxes() {
+        let app = app.clone();
+        tasks.spawn(async move { sync_now(&app, &mailbox).await });
+    }
+    let mut result = Ok(());
+    while let Some(done) = tasks.join_next().await {
+        result = result.and(done.expect("sync task panicked"));
+    }
+    result
+}
+
+pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
+    let account = &mailbox.account.id;
     {
-        let _running = state.sync_lock.lock().await;
-        app.emit("sync-started", ())?;
-        match sync::sync(&gmail, &state.store).await {
+        let _running = mailbox.sync_lock.lock().await;
+        app.emit("sync-started", account)?;
+        match sync::sync(&mailbox.gmail, &mailbox.store).await {
             Ok(synced) => {
                 if !synced.new_mail.is_empty() && !window_focused(app) {
                     notify(app, &synced.new_mail);
                 }
-                app.emit("sync-finished", synced.changed)?;
+                finished(app, mailbox, synced.changed)?;
             }
             Err(error) => {
-                eprintln!("sync failed: {error:?}");
-                app.emit("sync-failed", &error)?;
+                eprintln!("sync failed for {account}: {error:?}");
+                failed(app, mailbox, &error);
                 return Err(error);
             }
         }
     }
-    let Ok(_backfilling) = state.backfill_lock.try_lock() else {
+    let Ok(_backfilling) = mailbox.backfill_lock.try_lock() else {
         return Ok(());
     };
-    match sync::backfill(&gmail, &state.store).await {
-        Ok(true) => app.emit("sync-finished", true)?,
+    match sync::backfill(&mailbox.gmail, &mailbox.store).await {
+        Ok(true) => finished(app, mailbox, true)?,
         Ok(false) => {}
-        Err(error) => eprintln!("backfill failed: {error:?}"),
+        Err(error) => eprintln!("backfill failed for {account}: {error:?}"),
     }
     Ok(())
+}
+
+fn finished(app: &AppHandle, mailbox: &Mailbox, changed: bool) -> tauri::Result<()> {
+    app.emit(
+        "sync-finished",
+        json!({ "account": mailbox.account.id, "changed": changed }),
+    )
+}
+
+fn failed(app: &AppHandle, mailbox: &Mailbox, error: &Error) {
+    let payload = json!({ "account": mailbox.account.id, "error": error });
+    if let Err(emit_error) = app.emit("sync-failed", payload) {
+        eprintln!("could not report the sync failure: {emit_error}");
+    }
 }
 
 #[cfg(target_os = "macos")]

@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
-import { lastMessage, latestDraft, threadLabels } from "@/features/mailbox/selectors";
+import { accountOf, lastMessage, latestDraft, threadLabels } from "@/features/mailbox/selectors";
 import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
@@ -28,14 +28,14 @@ interface Props {
 
 export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, theme }: Props) {
   const mailbox = useMailbox();
-  const { account, labels, loadThread, openDraft } = mailbox;
+  const { accounts, labels, loadThread, openDraft } = mailbox;
   const block = blockAction(thread, mailbox);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
   const [saved, setSaved] = useState<SavedDraft>();
   const draft = latestDraft(thread);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
-    (mode) => mode !== "replyAll" || canReplyAll(thread, account),
+    (mode) => mode !== "replyAll" || canReplyAll(thread, accountOf(accounts, thread)),
   );
   useHotkeys(
     Object.fromEntries(modes.map((mode) => [replyModes[mode].hotkey, () => setReplyMode(mode)])),

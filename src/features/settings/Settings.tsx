@@ -1,13 +1,13 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Layout } from "@/app/useLayout";
-import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
+import { AccountsSection } from "./AccountsSection";
 import { useAppSettings } from "./appSettings";
 import "./Settings.css";
 
@@ -58,7 +58,8 @@ function Row({ title, detail, children }: { title: string; detail?: string; chil
 }
 
 export function Settings({ theme, layout, onTheme, onLayout, onClose }: Props) {
-  const { account, blocked, unblock, signOut } = useMailbox();
+  const { accounts, blocked, unblock } = useMailbox();
+  const emailOf = (id: string) => accounts.find((account) => account.id === id)!.email;
   const [app, updateApp] = useAppSettings();
 
   return (
@@ -110,26 +111,20 @@ export function Settings({ theme, layout, onTheme, onLayout, onClose }: Props) {
           )}
         </section>
 
-        <section>
-          <h2 className="settings__section">Account</h2>
-          <div className="settings__row">
-            <Avatar person={account} size={32} />
-            <div className="settings__text">
-              <div className="settings__title">{account.name}</div>
-              <div className="settings__detail">{account.email}</div>
-            </div>
-            {signOut && <Button onClick={signOut}>Sign out</Button>}
-          </div>
-        </section>
+        <AccountsSection />
 
         <section>
           <h2 className="settings__section">Blocked senders</h2>
           {blocked.length === 0 && (
             <p className="settings__empty">Mail from people you block goes straight to spam.</p>
           )}
-          {blocked.map((email) => (
-            <Row key={email} title={email}>
-              <Button onClick={() => unblock(email)}>Unblock</Button>
+          {blocked.map(({ account, email }) => (
+            <Row
+              key={`${account}:${email}`}
+              title={email}
+              detail={accounts.length > 1 ? `Blocked in ${emailOf(account)}` : undefined}
+            >
+              <Button onClick={() => unblock(account, email)}>Unblock</Button>
             </Row>
           ))}
         </section>

@@ -8,7 +8,7 @@ import { allViews } from "@/features/mailbox/views";
 import { type PaletteHandlers, type PaletteItem, paletteItems } from "./paletteItems";
 import "./CommandPalette.css";
 
-interface Props extends Omit<PaletteHandlers, "onSync" | "onSignOut"> {
+interface Props extends Omit<PaletteHandlers, "onSync" | "onAddAccount"> {
   onClose: () => void;
 }
 
@@ -17,13 +17,17 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const people = useMemo(
-    () => contacts(mailbox.threads, mailbox.account.email),
-    [mailbox.threads, mailbox.account.email],
+    () =>
+      contacts(
+        mailbox.threads,
+        mailbox.accounts.map((account) => account.email),
+      ),
+    [mailbox.threads, mailbox.accounts],
   );
   const items = paletteItems(query, mailbox.threads, allViews(mailbox), people, {
     ...handlers,
     onSync: mailbox.sync,
-    onSignOut: mailbox.signOut,
+    onAddAccount: mailbox.addAccount,
   });
   const current = Math.min(active, items.length - 1);
 

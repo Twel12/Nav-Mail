@@ -1,8 +1,9 @@
 import type {
+  Account,
   Attachment,
+  BlockedSender,
   Draft,
   Label,
-  Person,
   SavedDraft,
   Thread,
   ThreadChange,
@@ -18,15 +19,16 @@ export interface SyncListener {
 }
 
 export interface MailBackend {
-  account: Person;
+  accounts: Account[];
+  signedOut: Account[];
   views: View[];
   folders: View[];
   listLabels: () => Promise<Label[]>;
   listThreads: () => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
-  send: (draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
-  saveDraft: (draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
+  send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
+  saveDraft: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft>;
   saveAttachment: (
@@ -34,10 +36,11 @@ export interface MailBackend {
     attachment: Attachment,
     onProgress: (downloaded: number) => void,
   ) => Promise<void>;
-  listBlocked: () => Promise<string[]>;
-  block: (email: string) => Promise<void>;
-  unblock: (email: string) => Promise<void>;
+  listBlocked: () => Promise<BlockedSender[]>;
+  block: (account: string, email: string) => Promise<void>;
+  unblock: (account: string, email: string) => Promise<void>;
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
-  signOut?: () => Promise<void>;
+  addAccount?: () => Promise<void>;
+  removeAccount?: (account: string) => Promise<void>;
 }

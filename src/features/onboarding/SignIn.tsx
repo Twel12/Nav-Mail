@@ -1,21 +1,25 @@
 import { Mail } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/Button";
-import { signIn } from "@/features/gmail/session";
+import { signIn } from "@/features/accounts/session";
 import { toCommandError } from "@/lib/errors";
-import type { Person } from "@/types/mail";
+import type { Account } from "@/types/mail";
 import "./SignIn.css";
 
 interface Props {
   configured: boolean;
-  reason?: string;
-  onSignedIn: (account: Person) => void;
+  signedOut: Account[];
+  onSignedIn: () => void;
   onDemo: () => void;
 }
 
-export function SignIn({ configured, reason, onSignedIn, onDemo }: Props) {
+export function SignIn({ configured, signedOut, onSignedIn, onDemo }: Props) {
   const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState(reason);
+  const [error, setError] = useState(
+    signedOut.length
+      ? `Sign in again to ${signedOut.map((account) => account.email).join(", ")}.`
+      : undefined,
+  );
 
   const start = () => {
     setWaiting(true);

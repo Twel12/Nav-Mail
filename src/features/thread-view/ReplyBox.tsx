@@ -16,7 +16,7 @@ import {
   replyFields,
   savedFields,
 } from "@/features/mailbox/replies";
-import { lastMessage } from "@/features/mailbox/selectors";
+import { accountOf, lastMessage } from "@/features/mailbox/selectors";
 import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
@@ -31,9 +31,9 @@ interface Props {
 }
 
 export function ReplyBox({ thread, mode, saved, onClose }: Props) {
-  const { account, send } = useMailbox();
+  const { accounts, send } = useMailbox();
   const [fields, setFields] = useState(() =>
-    saved ? savedFields(saved) : replyFields(thread, account, mode),
+    saved ? savedFields(saved) : replyFields(thread, accountOf(accounts, thread), mode),
   );
   const [editing, setEditing] = useState(
     () => (mode === "forward" && !saved) || !hasRecipients(fields),
@@ -59,11 +59,11 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
       attachments: files.attachments,
     };
   }, [forwarding, bodiesReady, blocks, fields, note, thread.subject, files.attachments]);
-  const draft = useDraftAutosave(hasContent ? message : null, thread.id, saved?.id);
+  const draft = useDraftAutosave(hasContent ? message : null, thread.account, thread.id, saved?.id);
 
   const submit = () => {
     if (!canSend || !message) return;
-    draft.take().then((draftId) => send(message, thread.id, draftId));
+    draft.take().then((draftId) => send(thread.account, message, thread.id, draftId));
     onClose();
   };
 

@@ -1,6 +1,6 @@
 import { parseAddresses } from "@/lib/addresses";
 import { snippet } from "@/lib/format";
-import type { Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
+import type { Account, Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
 
 export type ThreadState = Pick<Thread, "id" | "folder" | "unread" | "starred">;
 
@@ -63,9 +63,10 @@ export function createMessage(from: Person, draft: Draft): Message {
   };
 }
 
-export function createSentThread(draft: Draft, from: Person): Thread {
+export function createSentThread(draft: Draft, from: Account): Thread {
   return {
     id: crypto.randomUUID(),
+    account: from.id,
     subject: draft.subject || "(no subject)",
     labels: [],
     folder: "sent",

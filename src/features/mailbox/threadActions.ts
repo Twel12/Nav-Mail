@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Thread } from "@/types/mail";
 import type { Mailbox } from "./mailboxContext";
-import { canReportSpam, correspondent } from "./selectors";
+import { accountOf, canReportSpam, correspondent } from "./selectors";
 
 export interface ThreadAction {
   id: "archive" | "moveToInbox" | "spam" | "trash" | "toggleRead" | "star" | "block" | "unblock";
@@ -124,18 +124,24 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
 
 export function blockAction(
   thread: Thread,
-  { account, blocked, block, unblock }: Pick<Mailbox, "account" | "blocked" | "block" | "unblock">,
+  {
+    accounts,
+    blocked,
+    block,
+    unblock,
+  }: Pick<Mailbox, "accounts" | "blocked" | "block" | "unblock">,
 ): ThreadAction | undefined {
-  const sender = correspondent(thread, account.email);
+  const sender = correspondent(thread, accountOf(accounts, thread).email);
   if (!sender) return undefined;
   const name = sender.name || sender.email;
-  if (blocked.includes(sender.email.toLowerCase())) {
+  const email = sender.email.toLowerCase();
+  if (blocked.some((b) => b.account === thread.account && b.email === email)) {
     return {
       id: "unblock",
       label: `Unblock ${name}`,
       icon: UserCheck,
       removes: false,
-      run: () => unblock(sender.email),
+      run: () => unblock(thread.account, sender.email),
     };
   }
   return {
@@ -145,6 +151,6 @@ export function blockAction(
     removes: canReportSpam(thread),
     run: () => block(thread.id, sender.email),
     done: () => `Blocked ${name}`,
-    undo: () => unblock(sender.email),
+    undo: () => unblock(thread.account, sender.email),
   };
 }

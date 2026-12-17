@@ -1,40 +1,34 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
+import { createDesktopBackend } from "@/features/accounts/desktopBackend";
+import { getSession } from "@/features/accounts/session";
 import { createDemoBackend } from "@/features/demo/demoBackend";
-import { createGmailBackend } from "@/features/gmail/gmailBackend";
-import { getSession } from "@/features/gmail/session";
 import type { MailBackend } from "@/features/mailbox/backend";
 import { MailboxProvider } from "@/features/mailbox/MailboxProvider";
 import { SignIn } from "@/features/onboarding/SignIn";
+import type { Account } from "@/types/mail";
 import { App } from "./App";
 
 type Phase =
   | { name: "loading" }
-  | { name: "signedOut"; configured: boolean; reason?: string }
+  | { name: "signedOut"; configured: boolean; signedOut: Account[] }
   | { name: "ready"; backend: MailBackend };
 
-async function initialPhase(): Promise<Phase> {
+async function currentPhase(): Promise<Phase> {
   if (!isTauri()) return { name: "ready", backend: createDemoBackend() };
   const session = await getSession();
-  if (session.account) return { name: "ready", backend: createGmailBackend(session.account) };
-  return {
-    name: "signedOut",
-    configured: session.configured,
-    reason: session.reason ?? undefined,
-  };
+  if (session.accounts.length) return { name: "ready", backend: createDesktopBackend(session) };
+  return { name: "signedOut", configured: session.configured, signedOut: session.signedOut };
 }
 
 export function Root() {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
 
-  useEffect(() => {
-    initialPhase().then(setPhase);
+  const reload = useCallback(() => {
+    currentPhase().then(setPhase);
   }, []);
 
-  const signedOut = useCallback(
-    (reason?: string) => setPhase({ name: "signedOut", configured: true, reason }),
-    [],
-  );
+  useEffect(reload, [reload]);
 
   switch (phase.name) {
     case "loading":
@@ -43,19 +37,17 @@ export function Root() {
       return (
         <SignIn
           configured={phase.configured}
-          reason={phase.reason}
-          onSignedIn={(account) =>
-            setPhase({ name: "ready", backend: createGmailBackend(account) })
-          }
+          signedOut={phase.signedOut}
+          onSignedIn={reload}
           onDemo={() => setPhase({ name: "ready", backend: createDemoBackend() })}
         />
       );
     case "ready":
       return (
         <MailboxProvider
-          key={phase.backend.account.email}
+          key={phase.backend.accounts.map((account) => account.id).join()}
           backend={phase.backend}
-          onSignedOut={signedOut}
+          onAccountsChanged={reload}
         >
           <App />
         </MailboxProvider>

@@ -4,6 +4,7 @@ import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
 import { formatListDate } from "@/lib/format";
 import {
+  accountOf,
   hasAttachments,
   lastMessage,
   latestDraft,
@@ -38,7 +39,7 @@ export function ThreadRow({
   onAction,
   onContextMenu,
 }: Props) {
-  const { account, labels } = useMailbox();
+  const { accounts, labels } = useMailbox();
   const ref = useRef<HTMLDivElement>(null);
   const last = lastMessage(thread);
   const sentCount = thread.messages.filter((message) => !message.draft).length;
@@ -78,7 +79,7 @@ export function ThreadRow({
         </button>
       </span>
       <span className="thread-row__sender">
-        {senders(thread, account.email)}
+        {senders(thread, accountOf(accounts, thread).email)}
         {latestDraft(thread) && <span className="thread-row__draft">Draft</span>}
         {sentCount > 1 && <span className="thread-row__n">{sentCount}</span>}
       </span>

@@ -3,15 +3,29 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Draft } from "@/types/mail";
 import { createDraftSaver } from "./draftSaver";
 
-export function useDraftAutosave(content: Draft | null, threadId?: string, savedId?: string) {
+export function useDraftAutosave(
+  content: Draft | null,
+  account: string,
+  threadId?: string,
+  savedId?: string,
+) {
   const { saveDraft, deleteDraft, sync } = useMailbox();
-  const [saver] = useState(() =>
+  const create = (owner: string, id?: string, saved: Draft | null = null) =>
     createDraftSaver(
-      { save: (draft, id) => saveDraft(draft, threadId, id), remove: deleteDraft, changed: sync },
-      savedId,
-      content,
-    ),
-  );
+      {
+        save: (draft, draftId) => saveDraft(owner, draft, threadId, draftId),
+        remove: deleteDraft,
+        changed: sync,
+      },
+      id,
+      saved,
+    );
+  const [current, setCurrent] = useState(() => ({
+    account,
+    saver: create(account, savedId, content),
+  }));
+  if (current.account !== account) setCurrent({ account, saver: create(account) });
+  const { saver } = current;
   useEffect(() => saver.update(content), [saver, content]);
   useEffect(() => () => saver.close(), [saver]);
   return saver;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
-import type { Folder } from "@/types/mail";
+import type { BlockedSender, Folder } from "@/types/mail";
 import { blockAction, threadActions } from "./threadActions";
 
 function ops() {
@@ -111,8 +111,8 @@ describe("threadActions on a selection", () => {
 });
 
 describe("blockAction", () => {
-  const blocking = (blocked: string[] = []) => ({
-    account,
+  const blocking = (blocked: BlockedSender[] = []) => ({
+    accounts: [account],
     blocked,
     block: vi.fn(),
     unblock: vi.fn(),
@@ -127,7 +127,7 @@ describe("blockAction", () => {
     expect(ops.block).toHaveBeenCalledWith(thread.id, maya.email);
     expect(action.done!(1)).toBe("Blocked Maya Chen");
     action.undo!();
-    expect(ops.unblock).toHaveBeenCalledWith(maya.email);
+    expect(ops.unblock).toHaveBeenCalledWith(account.id, maya.email);
   });
 
   it("keeps the thread in place when it is not in the inbox or archive", () => {
@@ -135,11 +135,16 @@ describe("blockAction", () => {
   });
 
   it("unblocks a blocked sender", () => {
-    const ops = blocking(["maya@example.com"]);
+    const ops = blocking([{ account: account.id, email: "maya@example.com" }]);
     const action = blockAction(makeThread(), ops)!;
     expect(action).toMatchObject({ id: "unblock", label: "Unblock Maya Chen", removes: false });
     action.run();
-    expect(ops.unblock).toHaveBeenCalledWith(maya.email);
+    expect(ops.unblock).toHaveBeenCalledWith(account.id, maya.email);
+  });
+
+  it("only counts a block made in the thread's own account", () => {
+    const ops = blocking([{ account: "other", email: "maya@example.com" }]);
+    expect(blockAction(makeThread(), ops)!.id).toBe("block");
   });
 
   it("has nothing to block in your own threads", () => {

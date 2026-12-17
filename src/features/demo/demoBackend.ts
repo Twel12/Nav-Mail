@@ -1,12 +1,12 @@
 import type { MailBackend, SyncListener } from "@/features/mailbox/backend";
 import { applyChange, createMessage, createSentThread } from "@/features/mailbox/threads";
-import type { Draft, Message, Thread } from "@/types/mail";
+import type { BlockedSender, Draft, Message, Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFolders, demoViews } from "./demoViews";
 
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
   let threads = initialThreads;
-  let blocked: string[] = [];
+  let blocked: BlockedSender[] = [];
   let listener: SyncListener | undefined;
   const drafts = new Map<string, Draft>();
   const find = (id: string) => threads.find((thread) => thread.id === id)!;
@@ -31,7 +31,8 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
   };
 
   return {
-    account: demoAccount,
+    accounts: [demoAccount],
+    signedOut: [],
     views: demoViews,
     folders: demoFolders,
     listLabels: async () => demoLabels,
@@ -40,7 +41,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     modifyThread: async (id, change) => {
       save(applyChange(find(id), change));
     },
-    send: async (draft, threadId, draftId) => {
+    send: async (_from, draft, threadId, draftId) => {
       const draftThread = draftId ? holding(draftId) : undefined;
       if (draftId) await deleteDraft(draftId);
       if (!threadId) {
@@ -50,7 +51,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       const thread = find(threadId);
       return save({ ...thread, messages: [...thread.messages, createMessage(demoAccount, draft)] });
     },
-    saveDraft: async (draft, threadId, draftId) => {
+    saveDraft: async (_from, draft, threadId, draftId) => {
       const id = draftId ?? crypto.randomUUID();
       drafts.set(id, draft);
       const message = { ...createMessage(demoAccount, draft), id, draft: true };
@@ -84,11 +85,11 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       }
     },
     listBlocked: async () => blocked,
-    block: async (email) => {
-      blocked = [...blocked, email.toLowerCase()];
+    block: async (account, email) => {
+      blocked = [...blocked, { account, email: email.toLowerCase() }];
     },
-    unblock: async (email) => {
-      blocked = blocked.filter((address) => address !== email.toLowerCase());
+    unblock: async (account, email) => {
+      blocked = blocked.filter((b) => b.account !== account || b.email !== email.toLowerCase());
     },
     sync: async () => listener?.onChanged(),
     subscribe: (next) => {

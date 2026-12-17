@@ -1,62 +1,107 @@
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use reqwest::Client;
 
 use crate::{
-    auth::Tokens,
-    config::GoogleConfig,
+    accounts::Accounts,
     error::{Error, Result},
     gmail::Gmail,
+    model::Account,
     store::Store,
 };
 
-pub struct AppState {
-    pub http: Client,
+pub struct Mailbox {
+    pub account: Account,
     pub store: Store,
+    pub gmail: Arc<Gmail>,
     pub sync_lock: tokio::sync::Mutex<()>,
     pub backfill_lock: tokio::sync::Mutex<()>,
-    gmail: Mutex<Option<Arc<Gmail>>>,
-    generation: AtomicU64,
+    open: AtomicBool,
 }
 
-impl AppState {
-    pub fn new(store: Store) -> Self {
+impl Mailbox {
+    pub fn new(account: Account, store: Store, gmail: Gmail) -> Self {
         Self {
-            http: Client::new(),
+            account,
             store,
+            gmail: Arc::new(gmail),
             sync_lock: tokio::sync::Mutex::new(()),
             backfill_lock: tokio::sync::Mutex::new(()),
-            gmail: Mutex::new(None),
-            generation: AtomicU64::new(0),
+            open: AtomicBool::new(true),
         }
     }
 
-    pub fn gmail(&self) -> Result<Arc<Gmail>> {
-        self.gmail
-            .lock()
-            .expect("gmail lock poisoned")
-            .clone()
+    pub fn is_open(&self) -> bool {
+        self.open.load(Ordering::SeqCst)
+    }
+
+    fn close(&self) {
+        self.open.store(false, Ordering::SeqCst);
+    }
+}
+
+pub struct AppState {
+    pub http: Client,
+    pub accounts: Accounts,
+    dir: PathBuf,
+    mailboxes: Mutex<Vec<Arc<Mailbox>>>,
+}
+
+impl AppState {
+    pub fn new(dir: PathBuf) -> Result<Self> {
+        Ok(Self {
+            http: Client::new(),
+            accounts: Accounts::open(dir.join("accounts.json"))?,
+            dir,
+            mailboxes: Mutex::new(Vec::new()),
+        })
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn cache_path(&self, account: &str) -> PathBuf {
+        self.dir.join("accounts").join(format!("{account}.sqlite"))
+    }
+
+    pub fn mailbox(&self, account: &str) -> Result<Arc<Mailbox>> {
+        self.mailboxes()
+            .into_iter()
+            .find(|mailbox| mailbox.account.id == account)
             .ok_or(Error::NotSignedIn)
     }
 
-    pub fn connect(&self, config: GoogleConfig, account: &str, tokens: Tokens) {
-        let gmail = Gmail::new(self.http.clone(), config, account.to_string(), tokens);
-        *self.gmail.lock().expect("gmail lock poisoned") = Some(Arc::new(gmail));
+    pub fn mailboxes(&self) -> Vec<Arc<Mailbox>> {
+        self.mailboxes
+            .lock()
+            .expect("mailboxes lock poisoned")
+            .clone()
     }
 
-    pub fn disconnect(&self) {
-        self.next_generation();
-        *self.gmail.lock().expect("gmail lock poisoned") = None;
+    pub fn insert(&self, mailbox: Arc<Mailbox>) {
+        let mut mailboxes = self.mailboxes.lock().expect("mailboxes lock poisoned");
+        mailboxes.retain(|existing| {
+            let replaced = existing.account.id == mailbox.account.id;
+            if replaced {
+                existing.close();
+            }
+            !replaced
+        });
+        mailboxes.push(mailbox);
     }
 
-    pub fn next_generation(&self) -> u64 {
-        self.generation.fetch_add(1, Ordering::SeqCst) + 1
-    }
-
-    pub fn is_current(&self, generation: u64) -> bool {
-        self.generation.load(Ordering::SeqCst) == generation
+    pub fn remove(&self, account: &str) -> Option<Arc<Mailbox>> {
+        let mut mailboxes = self.mailboxes.lock().expect("mailboxes lock poisoned");
+        let index = mailboxes.iter().position(|m| m.account.id == account)?;
+        let mailbox = mailboxes.remove(index);
+        mailbox.close();
+        Some(mailbox)
     }
 }

@@ -24,14 +24,18 @@ describe("createDemoBackend", () => {
 
   it("adds sent mail to the list", async () => {
     const backend = createDemoBackend([]);
-    const sent = await backend.send({ ...draft, to: "sam@example.com" });
+    const sent = await backend.send("demo", { ...draft, to: "sam@example.com" });
     expect(await backend.listThreads()).toEqual([sent]);
   });
 
   it("appends replies to the thread", async () => {
     const thread = makeThread();
     const backend = createDemoBackend([thread]);
-    const replied = await backend.send({ ...draft, to: "Maya Chen <maya@example.com>" }, thread.id);
+    const replied = await backend.send(
+      "demo",
+      { ...draft, to: "Maya Chen <maya@example.com>" },
+      thread.id,
+    );
     const reply = replied.messages.at(-1)!;
     expect(replied.messages).toHaveLength(2);
     expect(reply.body?.text).toBe("Thanks!");
@@ -43,13 +47,13 @@ describe("createDemoBackend", () => {
 describe("demo drafts", () => {
   it("keeps a new draft in its own thread until it is sent", async () => {
     const backend = createDemoBackend([]);
-    const id = await backend.saveDraft({ ...draft, to: "sam@example.com" });
-    expect(await backend.saveDraft({ ...draft, subject: "Hello" }, undefined, id)).toBe(id);
+    const id = await backend.saveDraft("demo", { ...draft, to: "sam@example.com" });
+    expect(await backend.saveDraft("demo", { ...draft, subject: "Hello" }, undefined, id)).toBe(id);
     const [thread] = await backend.listThreads();
     expect(thread.subject).toBe("Hello");
     expect(thread.messages).toHaveLength(1);
     expect((await backend.openDraft(thread.messages[0].id)).subject).toBe("Hello");
-    const sent = await backend.send({ ...draft, to: "sam@example.com" }, undefined, id);
+    const sent = await backend.send("demo", { ...draft, to: "sam@example.com" }, undefined, id);
     const threads = await backend.listThreads();
     expect(threads).toHaveLength(1);
     expect(sent.id).toBe(thread.id);
@@ -59,8 +63,8 @@ describe("demo drafts", () => {
   it("replaces a reply draft in place and deletes it", async () => {
     const thread = makeThread();
     const backend = createDemoBackend([thread]);
-    const id = await backend.saveDraft({ ...draft, to: account.email }, thread.id);
-    await backend.saveDraft({ ...draft, body: "Later" }, thread.id, id);
+    const id = await backend.saveDraft("demo", { ...draft, to: account.email }, thread.id);
+    await backend.saveDraft("demo", { ...draft, body: "Later" }, thread.id, id);
     const [saved] = await backend.listThreads();
     expect(saved.messages.map((m) => m.draft ?? false)).toEqual([false, true]);
     expect(saved.messages[1].snippet).toBe("Later");

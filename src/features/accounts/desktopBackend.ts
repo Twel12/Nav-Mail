@@ -1,0 +1,123 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
+import type { CommandError } from "@/lib/errors";
+import type { Account, Label, SavedDraft } from "@/types/mail";
+import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
+import { splitId, type StoredThread, tagId, tagThread } from "./ids";
+import { removeAccount, type Session, signIn } from "./session";
+
+interface SyncFinished {
+  account: string;
+  changed: boolean;
+}
+
+interface SyncFailed {
+  account: string;
+  error: CommandError;
+}
+
+export function createDesktopBackend({ accounts, signedOut }: Session): MailBackend {
+  const perAccount = <T>(load: (account: Account) => Promise<T[]>) =>
+    Promise.all(accounts.map(load)).then((lists) => lists.flat());
+  const accountWith = (id: string) => accounts.find((account) => account.id === id);
+
+  return {
+    accounts,
+    signedOut,
+    views: gmailViews,
+    folders: gmailFolders,
+    listLabels: () =>
+      perAccount(({ id }) =>
+        invoke<Omit<Label, "account">[]>("list_labels", { account: id }).then((labels) =>
+          labels.map((label) => ({ ...label, account: id })),
+        ),
+      ),
+    listThreads: () =>
+      perAccount(({ id }) =>
+        invoke<StoredThread[]>("list_threads", { account: id }).then((threads) =>
+          threads.map((thread) => tagThread(id, thread)),
+        ),
+      ),
+    loadThread: (threadId) => {
+      const { account, id } = splitId(threadId);
+      return invoke<StoredThread>("load_thread", { account, id }).then((thread) =>
+        tagThread(account, thread),
+      );
+    },
+    modifyThread: (threadId, change) => invoke("modify_thread", { ...splitId(threadId), change }),
+    send: (from, draft, threadId, draftId) =>
+      invoke<StoredThread>("send_message", {
+        account: from,
+        draft,
+        threadId: threadId && splitId(threadId).id,
+        draftId: draftId && splitId(draftId).id,
+      }).then((thread) => tagThread(from, thread)),
+    saveDraft: (from, draft, threadId, draftId) =>
+      invoke<string>("save_draft", {
+        account: from,
+        draft,
+        threadId: threadId && splitId(threadId).id,
+        draftId: draftId && splitId(draftId).id,
+      }).then((id) => tagId(from, id)),
+    deleteDraft: (draftId) => invoke("delete_draft", splitId(draftId)),
+    openDraft: (messageId) => {
+      const { account, id } = splitId(messageId);
+      return invoke<SavedDraft>("open_draft", { account, messageId: id }).then((draft) => ({
+        ...draft,
+        id: tagId(account, draft.id),
+      }));
+    },
+    saveAttachment: (messageId, attachment, onProgress) => {
+      const { account, id } = splitId(messageId);
+      const channel = new Channel<number>();
+      channel.onmessage = onProgress;
+      return invoke("save_attachment", {
+        account,
+        messageId: id,
+        attachment,
+        onProgress: channel,
+      });
+    },
+    listBlocked: () =>
+      perAccount(({ id }) =>
+        invoke<string[]>("list_blocked", { account: id }).then((emails) =>
+          emails.map((email) => ({ account: id, email })),
+        ),
+      ),
+    block: (account, email) => invoke("block_sender", { account, email }),
+    unblock: (account, email) => invoke("unblock_sender", { account, email }),
+    sync: () => invoke("sync_now"),
+    addAccount: () => signIn().then(() => {}),
+    removeAccount: (account) => removeAccount(account).then(() => {}),
+    subscribe: (listener) => {
+      const syncing = new Set<string>();
+      const settle = (account: string, status: SyncStatus) => {
+        syncing.delete(account);
+        listener.onStatus(syncing.size ? { state: "syncing" } : status);
+      };
+      const subscriptions = Promise.all([
+        listen<string>("sync-started", ({ payload }) => {
+          if (!accountWith(payload)) return;
+          syncing.add(payload);
+          listener.onStatus({ state: "syncing" });
+        }),
+        listen<SyncFinished>("sync-finished", ({ payload }) => {
+          if (!accountWith(payload.account)) return;
+          settle(payload.account, { state: "idle" });
+          if (payload.changed) listener.onChanged();
+        }),
+        listen<SyncFailed>("sync-failed", ({ payload }) => {
+          const account = accountWith(payload.account);
+          if (!account) return;
+          const { kind, message } = payload.error;
+          const where = accounts.length > 1 ? `${account.email}: ` : "";
+          settle(account.id, { state: "error", kind, message: where + message });
+        }),
+      ]);
+      return () => {
+        subscriptions.then((unlisteners) => unlisteners.forEach((unlisten) => unlisten()));
+      };
+    },
+  };
+}

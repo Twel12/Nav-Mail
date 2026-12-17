@@ -34,7 +34,7 @@ export function App() {
   const { theme, setTheme, toggleTheme } = useTheme();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
-  const [composing, setComposing] = useState<{ saved?: SavedDraft } | null>(null);
+  const [composing, setComposing] = useState<{ saved?: SavedDraft; from?: string } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -74,7 +74,9 @@ export function App() {
   };
 
   const resumeDraft = (thread: Thread) =>
-    mailbox.openDraft(lastMessage(thread).id).then((saved) => saved && setComposing({ saved }));
+    mailbox
+      .openDraft(lastMessage(thread).id)
+      .then((saved) => saved && setComposing({ saved, from: thread.account }));
 
   const open = (id: string) => {
     const thread = threads.find((t) => t.id === id)!;
@@ -174,7 +176,13 @@ export function App() {
           onDismiss={dismissUndo}
         />
       )}
-      {composing && <Composer saved={composing.saved} onClose={() => setComposing(null)} />}
+      {composing && (
+        <Composer
+          saved={composing.saved}
+          from={composing.from}
+          onClose={() => setComposing(null)}
+        />
+      )}
       {settingsOpen && (
         <Settings
           theme={theme}

@@ -7,19 +7,19 @@ use crate::{
     error::{Error, Result},
     gmail::{self, Outgoing},
     model::{
-        Attachment, Draft, Label, OutgoingAttachment, Person, SavedDraft, Session, Thread,
+        Account, Attachment, Draft, Label, OutgoingAttachment, SavedDraft, Session, Thread,
         ThreadChange,
     },
     session,
     settings::{Settings, SettingsStore},
-    state::AppState,
+    state::{AppState, Mailbox},
     sync,
 };
 
 type AppStateRef<'a> = State<'a, AppState>;
 
 #[tauri::command]
-pub fn get_session(state: AppStateRef) -> Result<Session> {
+pub fn get_session(state: AppStateRef) -> Session {
     session::current(&state)
 }
 
@@ -34,47 +34,55 @@ pub fn set_settings(store: State<SettingsStore>, settings: Settings) -> Result<(
 }
 
 #[tauri::command]
-pub async fn sign_in(app: AppHandle, state: AppStateRef<'_>) -> Result<Person> {
-    let person = session::sign_in(&app, &state).await?;
-    background::start(&app);
-    Ok(person)
+pub async fn sign_in(app: AppHandle, state: AppStateRef<'_>) -> Result<Account> {
+    let mailbox = session::sign_in(&app, &state).await?;
+    let account = mailbox.account.clone();
+    background::start(&app, mailbox);
+    Ok(account)
 }
 
 #[tauri::command]
-pub fn sign_out(state: AppStateRef) -> Result<()> {
-    session::sign_out(&state)
+pub fn remove_account(state: AppStateRef, account: String) -> Result<()> {
+    session::remove(&state, &account)
 }
 
 #[tauri::command]
-pub fn list_labels(state: AppStateRef) -> Result<Vec<Label>> {
-    state.store.labels()
+pub fn list_labels(state: AppStateRef, account: String) -> Result<Vec<Label>> {
+    state.mailbox(&account)?.store.labels()
 }
 
 #[tauri::command]
-pub fn list_threads(state: AppStateRef) -> Result<Vec<Thread>> {
-    state.store.threads()
+pub fn list_threads(state: AppStateRef, account: String) -> Result<Vec<Thread>> {
+    state.mailbox(&account)?.store.threads()
 }
 
 #[tauri::command]
 pub async fn sync_now(app: AppHandle) -> Result<()> {
-    background::sync_now(&app).await
+    background::sync_all(&app).await
 }
 
 #[tauri::command]
-pub async fn load_thread(state: AppStateRef<'_>, id: String) -> Result<Thread> {
-    match state.store.thread(&id)? {
+pub async fn load_thread(state: AppStateRef<'_>, account: String, id: String) -> Result<Thread> {
+    let mailbox = state.mailbox(&account)?;
+    match mailbox.store.thread(&id)? {
         Some(thread) if thread.has_bodies() => {
-            state.store.mark_opened(&id)?;
+            mailbox.store.mark_opened(&id)?;
             Ok(thread)
         }
-        _ => sync::load_full_thread(&*state.gmail()?, &state.store, &id).await,
+        _ => sync::load_full_thread(&mailbox.gmail, &mailbox.store, &id).await,
     }
 }
 
 #[tauri::command]
-pub async fn modify_thread(state: AppStateRef<'_>, id: String, change: ThreadChange) -> Result<()> {
-    let gmail = state.gmail()?;
-    let thread = state.store.thread(&id)?.ok_or(Error::Api {
+pub async fn modify_thread(
+    state: AppStateRef<'_>,
+    account: String,
+    id: String,
+    change: ThreadChange,
+) -> Result<()> {
+    let mailbox = state.mailbox(&account)?;
+    let gmail = &mailbox.gmail;
+    let thread = mailbox.store.thread(&id)?.ok_or(Error::Api {
         status: 404,
         message: "Thread not found".into(),
     })?;
@@ -85,14 +93,14 @@ pub async fn modify_thread(state: AppStateRef<'_>, id: String, change: ThreadCha
     if !edit.add.is_empty() || !edit.remove.is_empty() {
         gmail.modify_thread(&id, &edit.add, &edit.remove).await?;
     }
-    state.store.update_thread(&id, &change)
+    mailbox.store.update_thread(&id, &change)
 }
 
-fn raw_message(state: &AppState, draft: &Draft, thread_id: Option<&str>) -> Result<String> {
-    let account = state.store.account()?.ok_or(Error::NotSignedIn)?;
-    let mut outgoing = Outgoing::new(&account, draft);
+fn raw_message(mailbox: &Mailbox, draft: &Draft, thread_id: Option<&str>) -> Result<String> {
+    let from = mailbox.account.person();
+    let mut outgoing = Outgoing::new(&from, draft);
     if let Some(id) = thread_id {
-        let thread = state.store.thread(id)?.ok_or(Error::Api {
+        let thread = mailbox.store.thread(id)?.ok_or(Error::Api {
             status: 404,
             message: "Thread not found".into(),
         })?;
@@ -104,41 +112,52 @@ fn raw_message(state: &AppState, draft: &Draft, thread_id: Option<&str>) -> Resu
 #[tauri::command]
 pub async fn send_message(
     state: AppStateRef<'_>,
+    account: String,
     draft: Draft,
     thread_id: Option<String>,
     draft_id: Option<String>,
 ) -> Result<Thread> {
-    let gmail = state.gmail()?;
+    let mailbox = state.mailbox(&account)?;
+    let gmail = &mailbox.gmail;
     let thread_id = thread_id.as_deref();
-    let raw = raw_message(&state, &draft, thread_id)?;
+    let raw = raw_message(&mailbox, &draft, thread_id)?;
     let sent = match draft_id {
         Some(id) => gmail.send_draft(&id, &raw, thread_id).await?,
         None => gmail.send(&raw, thread_id).await?,
     };
-    sync::load_full_thread(&gmail, &state.store, &sent.thread_id).await
+    sync::load_full_thread(gmail, &mailbox.store, &sent.thread_id).await
 }
 
 #[tauri::command]
 pub async fn save_draft(
     state: AppStateRef<'_>,
+    account: String,
     draft: Draft,
     thread_id: Option<String>,
     draft_id: Option<String>,
 ) -> Result<String> {
-    let gmail = state.gmail()?;
+    let mailbox = state.mailbox(&account)?;
     let thread_id = thread_id.as_deref();
-    let raw = raw_message(&state, &draft, thread_id)?;
-    gmail.save_draft(draft_id.as_deref(), &raw, thread_id).await
+    let raw = raw_message(&mailbox, &draft, thread_id)?;
+    mailbox
+        .gmail
+        .save_draft(draft_id.as_deref(), &raw, thread_id)
+        .await
 }
 
 #[tauri::command]
-pub async fn delete_draft(state: AppStateRef<'_>, id: String) -> Result<()> {
-    state.gmail()?.delete_draft(&id).await
+pub async fn delete_draft(state: AppStateRef<'_>, account: String, id: String) -> Result<()> {
+    state.mailbox(&account)?.gmail.delete_draft(&id).await
 }
 
 #[tauri::command]
-pub async fn open_draft(state: AppStateRef<'_>, message_id: String) -> Result<SavedDraft> {
-    let gmail = state.gmail()?;
+pub async fn open_draft(
+    state: AppStateRef<'_>,
+    account: String,
+    message_id: String,
+) -> Result<SavedDraft> {
+    let mailbox = state.mailbox(&account)?;
+    let gmail = &mailbox.gmail;
     let id = gmail
         .draft_for_message(&message_id)
         .await?
@@ -164,13 +183,15 @@ pub async fn open_draft(state: AppStateRef<'_>, message_id: String) -> Result<Sa
 pub async fn save_attachment(
     app: AppHandle,
     state: AppStateRef<'_>,
+    account: String,
     message_id: String,
     attachment: Attachment,
     on_progress: Channel<u64>,
 ) -> Result<()> {
     let mut percent = 0;
     let bytes = state
-        .gmail()?
+        .mailbox(&account)?
+        .gmail
         .attachment(&message_id, &attachment, |downloaded| {
             let now = downloaded * 100 / attachment.size.max(1);
             if now > percent {
@@ -185,16 +206,16 @@ pub async fn save_attachment(
 }
 
 #[tauri::command]
-pub async fn list_blocked(state: AppStateRef<'_>) -> Result<Vec<String>> {
-    state.gmail()?.blocked_senders().await
+pub async fn list_blocked(state: AppStateRef<'_>, account: String) -> Result<Vec<String>> {
+    state.mailbox(&account)?.gmail.blocked_senders().await
 }
 
 #[tauri::command]
-pub async fn block_sender(state: AppStateRef<'_>, email: String) -> Result<()> {
-    state.gmail()?.block_sender(&email).await
+pub async fn block_sender(state: AppStateRef<'_>, account: String, email: String) -> Result<()> {
+    state.mailbox(&account)?.gmail.block_sender(&email).await
 }
 
 #[tauri::command]
-pub async fn unblock_sender(state: AppStateRef<'_>, email: String) -> Result<()> {
-    state.gmail()?.unblock_sender(&email).await
+pub async fn unblock_sender(state: AppStateRef<'_>, account: String, email: String) -> Result<()> {
+    state.mailbox(&account)?.gmail.unblock_sender(&email).await
 }

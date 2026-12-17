@@ -72,7 +72,7 @@ pub fn authorize_url(
             ("code_challenge_method", "S256"),
             ("state", state),
             ("access_type", "offline"),
-            ("prompt", "consent"),
+            ("prompt", "consent select_account"),
         ],
     )
     .expect("static auth url is valid")

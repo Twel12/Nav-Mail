@@ -1,3 +1,4 @@
+mod accounts;
 mod attachments;
 mod auth;
 mod background;
@@ -21,7 +22,7 @@ use std::fs;
 
 use tauri::{Manager, WindowEvent};
 
-use crate::{settings::SettingsStore, state::AppState, store::Store};
+use crate::{settings::SettingsStore, state::AppState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -31,8 +32,8 @@ pub fn run() {
     let app = builder
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            fs::create_dir_all(&data_dir)?;
-            app.manage(AppState::new(Store::open(&data_dir.join("mail.sqlite"))?));
+            fs::create_dir_all(data_dir.join("accounts"))?;
+            app.manage(AppState::new(data_dir)?);
             let config_dir = app.path().app_config_dir()?;
             fs::create_dir_all(&config_dir)?;
             app.manage(SettingsStore::open(config_dir.join("settings.json")));
@@ -41,9 +42,12 @@ pub fn run() {
             menu::create(app)?;
             background::stay_awake();
             match session::restore(&app.state::<AppState>()) {
-                Ok(true) => background::start(app.handle()),
-                Ok(false) => {}
-                Err(error) => eprintln!("Could not restore the saved session: {error}"),
+                Ok(mailboxes) => {
+                    for mailbox in mailboxes {
+                        background::start(app.handle(), mailbox);
+                    }
+                }
+                Err(error) => eprintln!("Could not restore the saved accounts: {error}"),
             }
             Ok(())
         })
@@ -62,7 +66,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_settings,
             commands::sign_in,
-            commands::sign_out,
+            commands::remove_account,
             commands::list_labels,
             commands::list_threads,
             commands::sync_now,

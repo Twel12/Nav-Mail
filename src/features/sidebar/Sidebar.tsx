@@ -29,7 +29,7 @@ interface Props {
 export function Sidebar(props: Props) {
   const { activeView, open, theme, onSelectView } = props;
   const mailbox = useMailbox();
-  const { account, threads } = mailbox;
+  const { accounts, threads } = mailbox;
   const [width, setWidth] = useSidebarWidth();
 
   return (
@@ -41,8 +41,10 @@ export function Sidebar(props: Props) {
       >
         <div className="sidebar__header" data-tauri-drag-region>
           <div className="sidebar__account" data-tauri-drag-region>
-            <Avatar person={account} size={22} />
-            <span className="sidebar__account-name">{account.name}</span>
+            <Avatar person={accounts[0]} size={22} />
+            <span className="sidebar__account-name">
+              {accounts.length > 1 ? "All accounts" : accounts[0].name || accounts[0].email}
+            </span>
           </div>
           <IconButton
             icon={SquarePen}

@@ -5,12 +5,22 @@ export type LabelColor =
 
 export interface Label {
   id: string;
+  account: string;
   name: string;
   color: LabelColor;
 }
 
 export interface Person {
   name: string;
+  email: string;
+}
+
+export interface Account extends Person {
+  id: string;
+}
+
+export interface BlockedSender {
+  account: string;
   email: string;
 }
 
@@ -45,6 +55,7 @@ export type Folder = "inbox" | "archive" | "spam" | "trash" | "sent" | "drafts";
 
 export interface Thread {
   id: string;
+  account: string;
   subject: string;
   messages: Message[];
   labels: string[];
