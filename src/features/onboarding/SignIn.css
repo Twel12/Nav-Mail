@@ -1,0 +1,52 @@
+.sign-in {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.sign-in__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(380px, 100%);
+  text-align: center;
+}
+
+.sign-in__logo {
+  font-size: 56px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.sign-in h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sign-in__lead,
+.sign-in__note {
+  margin: 0 0 14px;
+  color: var(--text-2);
+}
+
+.sign-in__note code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.sign-in .button {
+  justify-content: center;
+  width: 100%;
+  height: 38px;
+}
+
+.sign-in__error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--c-red);
+}
