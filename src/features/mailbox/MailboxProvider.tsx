@@ -77,6 +77,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     status,
     archive: (id) => modify(id, { folder: "archive" }),
     trash: (id) => modify(id, { folder: "trash" }),
+    reportSpam: (id) => modify(id, { folder: "spam" }),
     moveToInbox: (id) => modify(id, { folder: "inbox" }),
     setUnread: (id, unread) => modify(id, { unread }),
     toggleStar: (id) => modify(id, { starred: !threads.find((t) => t.id === id)?.starred }),

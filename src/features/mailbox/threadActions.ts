@@ -4,6 +4,8 @@ import {
   type LucideIcon,
   Mail,
   MailOpen,
+  OctagonAlert,
+  ShieldCheck,
   Star,
   Trash2,
   Undo2,
@@ -12,7 +14,7 @@ import type { Thread } from "@/types/mail";
 import type { Mailbox } from "./mailboxContext";
 
 export interface ThreadAction {
-  id: "archive" | "moveToInbox" | "trash" | "toggleRead" | "star";
+  id: "archive" | "moveToInbox" | "spam" | "trash" | "toggleRead" | "star";
   label: string;
   icon: LucideIcon;
   hotkey?: string;
@@ -21,7 +23,15 @@ export interface ThreadAction {
   run: () => void;
 }
 
-type Operations = Pick<Mailbox, "archive" | "trash" | "moveToInbox" | "setUnread" | "toggleStar">;
+type Operations = Pick<
+  Mailbox,
+  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "toggleStar"
+>;
+
+const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>> = {
+  trash: ["Restore", Undo2],
+  spam: ["Not spam", ShieldCheck],
+};
 
 export function threadActions(thread: Thread, ops: Operations): ThreadAction[] {
   const { id, folder } = thread;
@@ -37,12 +47,24 @@ export function threadActions(thread: Thread, ops: Operations): ThreadAction[] {
       run: () => ops.archive(id),
     });
   } else {
+    const [label, icon] = moveToInboxLabels[folder] ?? ["Move to inbox", ArchiveRestore];
     actions.push({
       id: "moveToInbox",
-      label: folder === "trash" ? "Restore" : "Move to inbox",
-      icon: folder === "trash" ? Undo2 : ArchiveRestore,
+      label,
+      icon,
       removes: true,
       run: () => ops.moveToInbox(id),
+    });
+  }
+
+  if (folder === "inbox" || folder === "archive") {
+    actions.push({
+      id: "spam",
+      label: "Report spam",
+      icon: OctagonAlert,
+      hotkey: "!",
+      removes: true,
+      run: () => ops.reportSpam(id),
     });
   }
 

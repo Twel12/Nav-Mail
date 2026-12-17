@@ -7,7 +7,7 @@ use base64::{
 use super::{
     address::{parse_address, parse_address_list},
     api::{ApiMessage, ApiThread, Part},
-    labels::{INBOX, STARRED, TRASH, UNREAD},
+    labels::{INBOX, SPAM, STARRED, TRASH, UNREAD},
 };
 use crate::model::{Body, Folder, Message, Thread};
 
@@ -28,6 +28,8 @@ pub fn to_thread(api: ApiThread, with_bodies: bool) -> Thread {
 
     let folder = if has(TRASH) {
         Folder::Trash
+    } else if has(SPAM) {
+        Folder::Spam
     } else if has(INBOX) {
         Folder::Inbox
     } else {
@@ -42,7 +44,7 @@ pub fn to_thread(api: ApiThread, with_bodies: bool) -> Thread {
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("(no subject)")
         .to_string();
-    labels.retain(|l| ![INBOX, TRASH, UNREAD, STARRED].contains(&l.as_str()));
+    labels.retain(|l| ![INBOX, SPAM, TRASH, UNREAD, STARRED].contains(&l.as_str()));
 
     Thread {
         id: api.id,
@@ -249,6 +251,14 @@ mod tests {
     fn puts_trash_before_inbox() {
         let json = MESSAGE.replace("\"INBOX\"", "\"INBOX\", \"TRASH\"");
         assert_eq!(to_thread(thread_json(&json), false).folder, Folder::Trash);
+    }
+
+    #[test]
+    fn files_spam_before_inbox() {
+        let json = MESSAGE.replace("\"INBOX\"", "\"INBOX\", \"SPAM\"");
+        let thread = to_thread(thread_json(&json), false);
+        assert_eq!(thread.folder, Folder::Spam);
+        assert!(!thread.labels.iter().any(|l| l == SPAM));
     }
 
     #[test]

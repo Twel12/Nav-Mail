@@ -79,19 +79,22 @@ pub struct LabelEdit {
 
 pub fn label_edit(current: Folder, change: &ThreadChange) -> LabelEdit {
     let mut edit = LabelEdit::default();
-    match change.folder {
-        Some(Folder::Trash) => edit.trash = Some(true),
-        Some(folder) => {
-            if current == Folder::Trash {
-                edit.trash = Some(false);
-            }
-            if folder == Folder::Inbox {
-                edit.add.push(INBOX);
-            } else {
-                edit.remove.push(INBOX);
-            }
+    if let Some(folder) = change.folder {
+        if folder == Folder::Trash {
+            edit.trash = Some(true);
+        } else if current == Folder::Trash {
+            edit.trash = Some(false);
         }
-        None => {}
+        if folder == Folder::Spam {
+            edit.add.push(SPAM);
+        } else if current == Folder::Spam {
+            edit.remove.push(SPAM);
+        }
+        match folder {
+            Folder::Inbox => edit.add.push(INBOX),
+            Folder::Archive | Folder::Spam => edit.remove.push(INBOX),
+            Folder::Trash => {}
+        }
     }
     let mut toggle = |flag: Option<bool>, label| match flag {
         Some(true) => edit.add.push(label),
@@ -128,6 +131,28 @@ mod tests {
         let edit = label_edit(Folder::Trash, &change(Some(Folder::Inbox), None, None));
         assert_eq!(edit.trash, Some(false));
         assert_eq!(edit.add, vec![INBOX]);
+    }
+
+    #[test]
+    fn reports_spam_out_of_the_inbox() {
+        let edit = label_edit(Folder::Inbox, &change(Some(Folder::Spam), None, None));
+        assert_eq!(edit.add, vec![SPAM]);
+        assert_eq!(edit.remove, vec![INBOX]);
+    }
+
+    #[test]
+    fn marks_not_spam_back_into_the_inbox() {
+        let edit = label_edit(Folder::Spam, &change(Some(Folder::Inbox), None, None));
+        assert_eq!(edit.add, vec![INBOX]);
+        assert_eq!(edit.remove, vec![SPAM]);
+        assert_eq!(edit.trash, None);
+    }
+
+    #[test]
+    fn clears_spam_when_trashing_it() {
+        let edit = label_edit(Folder::Spam, &change(Some(Folder::Trash), None, None));
+        assert_eq!(edit.trash, Some(true));
+        assert_eq!(edit.remove, vec![SPAM]);
     }
 
     #[test]

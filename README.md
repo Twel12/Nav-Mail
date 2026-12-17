@@ -28,6 +28,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 | `Esc`         | Close thread              |
 | `e`           | Archive                   |
 | `#`           | Delete                    |
+| `!`           | Report spam               |
 | `u`           | Toggle read / unread      |
 | `s`           | Star                      |
 | `r`           | Reply                     |

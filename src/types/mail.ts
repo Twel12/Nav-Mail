@@ -31,7 +31,7 @@ export interface Message {
   body?: MessageBody;
 }
 
-export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
+export type Folder = "inbox" | "archive" | "spam" | "trash" | "sent" | "drafts";
 
 export interface Thread {
   id: string;

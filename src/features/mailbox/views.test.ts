@@ -19,6 +19,7 @@ describe("viewSections", () => {
     const work = sections[2].views[0];
     expect(work.matches(makeThread({ labels: ["L1"] }))).toBe(true);
     expect(work.matches(makeThread({ labels: ["L1"], folder: "trash" }))).toBe(false);
+    expect(work.matches(makeThread({ labels: ["L1"], folder: "spam" }))).toBe(false);
   });
 });
 
@@ -30,6 +31,7 @@ describe("homeViewFor", () => {
       "sent",
     );
     expect(homeViewFor(makeThread({ folder: "trash" }), source).id).toBe("trash");
+    expect(homeViewFor(makeThread({ folder: "spam", starred: true }), source).id).toBe("spam");
   });
 });
 

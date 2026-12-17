@@ -31,12 +31,13 @@ export const gmailViews: View[] = [
   },
 ];
 
-const notTrash: View["matches"] = (t) => t.folder !== "trash";
+const notJunk: View["matches"] = (t) => t.folder !== "trash" && t.folder !== "spam";
 
 export const gmailFolders: View[] = folderViews({
-  starred: (t) => t.starred && notTrash(t),
-  drafts: (t) => t.labels.includes("DRAFT") && notTrash(t),
-  sent: (t) => t.labels.includes("SENT") && notTrash(t),
-  all: notTrash,
+  starred: (t) => t.starred && notJunk(t),
+  drafts: (t) => t.labels.includes("DRAFT") && notJunk(t),
+  sent: (t) => t.labels.includes("SENT") && notJunk(t),
+  all: notJunk,
+  spam: (t) => t.folder === "spam",
   trash: (t) => t.folder === "trash",
 });

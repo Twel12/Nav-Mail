@@ -12,6 +12,7 @@ use crate::{
 const RECENT_LIMIT: u32 = 150;
 const INBOX_LIMIT: u32 = 100;
 const TRASH_LIMIT: u32 = 25;
+const SPAM_LIMIT: u32 = 25;
 const BACKFILL_PAGE: u32 = 100;
 const BACKFILL_LIMIT: usize = 2000;
 const CONCURRENT_REQUESTS: usize = 4;
@@ -64,6 +65,7 @@ async fn full_sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {
             .ids,
     );
     ids.extend(gmail.thread_page(Some(TRASH), TRASH_LIMIT, None).await?.ids);
+    ids.extend(gmail.thread_page(Some(SPAM), SPAM_LIMIT, None).await?.ids);
     ids.sort();
     ids.dedup();
     let threads = fetch(gmail, ids)
@@ -121,8 +123,7 @@ async fn fetch(gmail: &Arc<Gmail>, ids: Vec<String>) -> Result<Vec<(String, Opti
             let thread = gmail
                 .thread(&id, Format::Metadata)
                 .await?
-                .map(|api| gmail::to_thread(api, false))
-                .filter(|thread| !thread.labels.iter().any(|l| l == SPAM));
+                .map(|api| gmail::to_thread(api, false));
             Ok::<_, Error>((id, thread))
         });
     }

@@ -1,4 +1,4 @@
-import { Archive, File, type LucideIcon, Send, Star, Trash2 } from "lucide-react";
+import { Archive, File, type LucideIcon, OctagonAlert, Send, Star, Trash2 } from "lucide-react";
 import { LabelDot } from "@/components/LabelTag";
 import type { Label, Thread, View } from "@/types/mail";
 
@@ -7,13 +7,14 @@ export const inInbox =
   (thread) =>
     thread.folder === "inbox" && thread.labels.includes(labelId);
 
-type FolderId = "starred" | "drafts" | "sent" | "all" | "trash";
+type FolderId = "starred" | "drafts" | "sent" | "all" | "spam" | "trash";
 
 const folders: [FolderId, string, LucideIcon][] = [
   ["starred", "Starred", Star],
   ["drafts", "Drafts", File],
   ["sent", "Sent", Send],
   ["all", "All mail", Archive],
+  ["spam", "Spam", OctagonAlert],
   ["trash", "Trash", Trash2],
 ];
 
@@ -31,7 +32,7 @@ export function labelView(label: Label): View {
     id: `label:${label.id}`,
     name: label.name,
     icon: <LabelDot label={label} />,
-    matches: (t) => t.labels.includes(label.id) && t.folder !== "trash",
+    matches: (t) => t.labels.includes(label.id) && t.folder !== "trash" && t.folder !== "spam",
   };
 }
 

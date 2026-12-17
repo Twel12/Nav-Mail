@@ -32,6 +32,7 @@ const people = {
   calendar: { name: "Calendar", email: "calendar-notification@example.com" },
   shop: { name: "Paperline Store", email: "orders@paperline.store" },
   git: { name: "Forge", email: "notifications@forge.dev" },
+  prize: { name: "Rewards Center", email: "winner@prize-claims.example" },
 } satisfies Record<string, Person>;
 
 const newsletterHtml = `
@@ -341,6 +342,11 @@ export const demoThreads: Thread[] = [
     "Holiday plans",
     [[demoAccount, 12, "Thinking we could do a short trip over the holidays. Thoughts?"]],
     { labels: ["personal"], folder: "drafts" },
+  ),
+  thread(
+    "You have won a $500 gift card",
+    [[people.prize, 30, "Claim your reward now by confirming your card details within 24 hours."]],
+    { folder: "spam" },
   ),
   thread(
     "Limited offer: 50% off premium",

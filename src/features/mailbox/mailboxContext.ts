@@ -12,6 +12,7 @@ export interface Mailbox {
   status: SyncStatus;
   archive: (id: string) => void;
   trash: (id: string) => void;
+  reportSpam: (id: string) => void;
   moveToInbox: (id: string) => void;
   setUnread: (id: string, unread: boolean) => void;
   toggleStar: (id: string) => void;

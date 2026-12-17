@@ -18,6 +18,7 @@ pub struct Label {
 pub enum Folder {
     Inbox,
     Archive,
+    Spam,
     Trash,
 }
 
