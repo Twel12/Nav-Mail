@@ -1,5 +1,6 @@
 import { Avatar } from "@/components/Avatar";
 import { displayNames, formatAddresses } from "@/lib/addresses";
+import type { Theme } from "@/features/theme/useTheme";
 import { formatFullDate } from "@/lib/format";
 import type { Message } from "@/types/mail";
 import { MessageBody } from "./MessageBody";
@@ -8,6 +9,7 @@ interface Props {
   message: Message;
   expanded: boolean;
   onToggle: () => void;
+  theme: Theme;
 }
 
 function recipientLine({ to, cc, bcc }: Message) {
@@ -30,7 +32,7 @@ function recipientTitle({ to, cc, bcc }: Message) {
     .join("\n");
 }
 
-export function MessageItem({ message, expanded, onToggle }: Props) {
+export function MessageItem({ message, expanded, onToggle, theme }: Props) {
   return (
     <div className="message">
       <button type="button" className="message__header" aria-expanded={expanded} onClick={onToggle}>
@@ -47,7 +49,7 @@ export function MessageItem({ message, expanded, onToggle }: Props) {
         </span>
         <span className="message__date">{formatFullDate(message.date)}</span>
       </button>
-      {expanded && <MessageBody message={message} />}
+      {expanded && <MessageBody message={message} theme={theme} />}
     </div>
   );
 }

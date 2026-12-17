@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emailDocument, hasRemoteContent, htmlToText, isExternalLink } from "./emailHtml";
+import {
+  emailDocument,
+  hasOwnColors,
+  hasRemoteContent,
+  htmlToText,
+  isExternalLink,
+} from "./emailHtml";
 
 describe("hasRemoteContent", () => {
   it.each([
@@ -19,7 +25,33 @@ describe("hasRemoteContent", () => {
   });
 });
 
+describe("hasOwnColors", () => {
+  it.each([
+    "<style>p { margin: 0 }</style><p>Hi</p>",
+    '<table bgcolor="#f4f4f4"><tr><td>Hi</td></tr></table>',
+    '<div style="color:rgb(34,34,34)">Hi</div>',
+    '<font color="red">Hi</font>',
+    '<td style="background-color: #fff">Hi</td>',
+  ])("detects %s", (html) => {
+    expect(hasOwnColors(html)).toBe(true);
+  });
+
+  it("ignores plain mail and colour words in the text", () => {
+    expect(hasOwnColors('<div dir="ltr">My favourite color: blue</div>')).toBe(false);
+    expect(
+      hasOwnColors(
+        '<blockquote class="gmail_quote" style="margin:0 0 0 .8ex;border-left:1px solid #ccc">Hi</blockquote>',
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("emailDocument", () => {
+  it("follows the dark theme only when asked", () => {
+    expect(emailDocument("<p>Hi</p>", false, true)).toContain("color-scheme: dark");
+    expect(emailDocument("<p>Hi</p>", false)).not.toContain("color-scheme: dark");
+  });
+
   it("blocks remote loads by default", () => {
     const doc = emailDocument("<p>Hi</p>", false);
     expect(doc).toContain("default-src 'none'; img-src data: cid:;");

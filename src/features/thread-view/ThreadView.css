@@ -240,7 +240,7 @@
   margin: 0 0 24px;
 }
 
-:root[data-theme="dark"] .email-frame__page {
+:root[data-theme="dark"] .email-frame__page:not(.email-frame__page--dark) {
   padding: 12px;
   border-radius: 8px;
   background: #fff;
@@ -252,6 +252,10 @@
   min-height: 80px;
   border: 0;
   background: #fff;
+}
+
+.email-frame__page--dark iframe {
+  background: transparent;
 }
 
 .email-frame__notice {

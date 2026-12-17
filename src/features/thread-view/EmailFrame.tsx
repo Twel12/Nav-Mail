@@ -3,14 +3,16 @@ import { useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/Button";
 import { blockDefaultContextMenu } from "@/lib/contextMenu";
-import { emailDocument, hasRemoteContent, isExternalLink } from "@/lib/emailHtml";
+import type { Theme } from "@/features/theme/useTheme";
+import { emailDocument, hasOwnColors, hasRemoteContent, isExternalLink } from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
 
-export function EmailFrame({ html }: { html: string }) {
+export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [allowRemote, setAllowRemote] = useState(false);
   const [height, setHeight] = useState(0);
   const blocked = !allowRemote && hasRemoteContent(html);
+  const dark = theme === "dark" && !hasOwnColors(html);
 
   const handleLoad = () => {
     const doc = frame.current!.contentDocument!;
@@ -40,12 +42,12 @@ export function EmailFrame({ html }: { html: string }) {
           <Button onClick={() => setAllowRemote(true)}>Show images</Button>
         </div>
       )}
-      <div className="email-frame__page">
+      <div className={dark ? "email-frame__page email-frame__page--dark" : "email-frame__page"}>
         <iframe
           ref={frame}
           title="Email content"
           sandbox="allow-same-origin"
-          srcDoc={emailDocument(html, allowRemote)}
+          srcDoc={emailDocument(html, allowRemote, dark)}
           style={{ height }}
           onLoad={handleLoad}
         />

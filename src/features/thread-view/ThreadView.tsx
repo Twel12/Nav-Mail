@@ -8,6 +8,7 @@ import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
 import type { Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
@@ -22,9 +23,10 @@ interface Props {
   onStep: (direction: 1 | -1) => void;
   onAction: (thread: Thread, action: ThreadAction) => void;
   hotkeysEnabled: boolean;
+  theme: Theme;
 }
 
-export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }: Props) {
+export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, theme }: Props) {
   const { account, labels, loadThread } = useMailbox();
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
@@ -97,6 +99,7 @@ export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled }
               message={message}
               expanded={isExpanded(message.id)}
               onToggle={() => toggle(message.id)}
+              theme={theme}
             />
           ))}
 

@@ -91,6 +91,7 @@ export function App() {
             onStep={nav.step}
             onAction={nav.runAction}
             hotkeysEnabled={!composing && !paletteOpen}
+            theme={theme}
           />
         )}
       </main>

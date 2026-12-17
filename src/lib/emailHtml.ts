@@ -18,6 +18,18 @@ const baseStyle = `
   table { max-width: 100%; }
 `;
 
+const darkStyle = `
+  html { color-scheme: dark; }
+  body { color: rgba(255, 255, 255, 0.81); background: transparent; }
+  a { color: #529cca; }
+`;
+
+const ownColorsPattern = /<style\b|<[^>]*\b(?:bgcolor|color|background(?:-color)?)\s*[:=]/i;
+
+export function hasOwnColors(html: string) {
+  return ownColorsPattern.test(html);
+}
+
 const remotePattern =
   /(?:\b(?:src|background|srcset)\s*=\s*["']?\s*|url\(\s*["']?\s*)(?:https?:)?\/\//i;
 
@@ -25,9 +37,10 @@ export function hasRemoteContent(html: string) {
   return remotePattern.test(html);
 }
 
-export function emailDocument(html: string, allowRemote: boolean) {
+export function emailDocument(html: string, allowRemote: boolean, dark = false) {
   const policy = allowRemote ? remotePolicy : blockedPolicy;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><base target="_blank"><style>${baseStyle}</style></head><body>${html}</body></html>`;
+  const style = dark ? baseStyle + darkStyle : baseStyle;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><base target="_blank"><style>${style}</style></head><body>${html}</body></html>`;
 }
 
 export function isExternalLink(href: string) {
