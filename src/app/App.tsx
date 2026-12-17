@@ -126,6 +126,7 @@ export function App() {
       />
       <main className="app__main">
         <ThreadList
+          key={view.id}
           view={view}
           threads={threads}
           selectedId={nav.selectedId}

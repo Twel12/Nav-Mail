@@ -51,6 +51,10 @@
   padding: 0 8px 24px;
 }
 
+.thread-list__more {
+  height: 1px;
+}
+
 .thread-list__group {
   position: sticky;
   top: 0;

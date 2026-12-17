@@ -8,7 +8,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { type MouseEvent, useCallback, useState } from "react";
+import { type MouseEvent, useCallback, useRef, useState } from "react";
 import type { Layout } from "@/app/useLayout";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
@@ -20,6 +20,7 @@ import type { Selection } from "@/features/mailbox/useSelection";
 import type { Thread, View } from "@/types/mail";
 import { ThreadContextMenu } from "./ThreadContextMenu";
 import { ThreadRow } from "./ThreadRow";
+import { useRenderLimit } from "./useRenderLimit";
 import "./ThreadList.css";
 
 interface Props {
@@ -59,6 +60,12 @@ export function ThreadList({
   const menuTargets =
     menuThread &&
     (selection.isChecked(menuThread.id) && checked.length > 1 ? checked : [menuThread]);
+
+  const scroll = useRef<HTMLDivElement>(null);
+  const keepIndex = Math.max(
+    ...[selectedId, openId].map((id) => threads.findIndex((thread) => thread.id === id)),
+  );
+  const { count, sentinel } = useRenderLimit(scroll, threads.length, keepIndex);
 
   const select = (event: MouseEvent, id: string) => {
     if (event.shiftKey) selection.extend(id);
@@ -116,14 +123,14 @@ export function ThreadList({
         )}
       </header>
 
-      <div className="thread-list__scroll">
+      <div ref={scroll} className="thread-list__scroll">
         {loaded && threads.length === 0 && (
           <div className="thread-list__empty">
             <MailCheck size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
             <div>You're all caught up</div>
           </div>
         )}
-        {groupByDate(threads).map(([group, items]) => (
+        {groupByDate(threads.slice(0, count)).map(([group, items]) => (
           <div key={group}>
             <div className="thread-list__group">{group}</div>
             {items.map((thread) => (
@@ -148,6 +155,7 @@ export function ThreadList({
             ))}
           </div>
         ))}
+        {count < threads.length && <div ref={sentinel} className="thread-list__more" />}
       </div>
 
       {menu && menuTargets && (
