@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Mutex};
+use std::{path::Path, sync::Mutex, time::Duration};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -32,13 +32,15 @@ CREATE TABLE IF NOT EXISTS backfill (
 );
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL,
     text TEXT,
     html TEXT,
-    attachments TEXT NOT NULL
+    attachments TEXT NOT NULL,
+    opened INTEGER NOT NULL
 );
 ";
 
-const CACHE_VERSION: i64 = 7;
+const CACHE_VERSION: i64 = 8;
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -213,7 +215,12 @@ impl Store {
             thread_rows.push((thread, serde_json::to_string(&stripped)?));
             for message in &thread.messages {
                 if let Some(body) = &message.body {
-                    body_rows.push((message, body, serde_json::to_string(&body.attachments)?));
+                    body_rows.push((
+                        thread,
+                        message,
+                        body,
+                        serde_json::to_string(&body.attachments)?,
+                    ));
                 }
             }
         }
@@ -225,10 +232,11 @@ impl Store {
                     params![thread.id, thread.last_date(), data],
                 )?;
             }
-            for (message, body, attachments) in &body_rows {
+            for (thread, message, body, attachments) in &body_rows {
                 tx.execute(
-                    "INSERT OR REPLACE INTO bodies (message_id, text, html, attachments) VALUES (?1, ?2, ?3, ?4)",
-                    params![message.id, body.text, body.html, attachments],
+                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, opened)
+                     VALUES (?1, ?2, ?3, ?4, ?5, unixepoch())",
+                    params![message.id, thread.id, body.text, body.html, attachments],
                 )?;
             }
             tx.commit()
@@ -240,8 +248,30 @@ impl Store {
             let tx = db.transaction()?;
             for id in ids {
                 tx.execute("DELETE FROM threads WHERE id = ?1", [id])?;
+                tx.execute("DELETE FROM bodies WHERE thread_id = ?1", [id])?;
             }
             tx.commit()
+        })
+    }
+
+    pub fn mark_opened(&self, thread_id: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "UPDATE bodies SET opened = unixepoch() WHERE thread_id = ?1",
+                [thread_id],
+            )
+            .map(drop)
+        })
+    }
+
+    pub fn prune_bodies(&self, unopened_for: Duration) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "DELETE FROM bodies WHERE opened < unixepoch() - ?1
+                 OR thread_id NOT IN (SELECT id FROM threads)",
+                [unopened_for.as_secs() as i64],
+            )
+            .map(drop)
         })
     }
 
@@ -350,6 +380,36 @@ mod tests {
             loaded.messages[0].body.as_ref().unwrap().text.as_deref(),
             Some("hello")
         );
+    }
+
+    fn age_bodies(store: &Store, seconds: i64) {
+        store
+            .with(|db| db.execute("UPDATE bodies SET opened = opened - ?1", [seconds]))
+            .unwrap();
+    }
+
+    #[test]
+    fn prunes_bodies_left_unopened() {
+        let store = Store::in_memory().unwrap();
+        store
+            .upsert_threads(&[thread("old", 1, Some("a")), thread("new", 2, Some("b"))])
+            .unwrap();
+        age_bodies(&store, 100);
+        store.mark_opened("new").unwrap();
+        store.prune_bodies(Duration::from_secs(50)).unwrap();
+        assert!(!store.thread("old").unwrap().unwrap().has_bodies());
+        assert!(store.thread("new").unwrap().unwrap().has_bodies());
+    }
+
+    #[test]
+    fn drops_bodies_with_their_thread() {
+        let store = Store::in_memory().unwrap();
+        store
+            .upsert_threads(&[thread("gone", 1, Some("a"))])
+            .unwrap();
+        store.delete_threads(&["gone".into()]).unwrap();
+        store.upsert_threads(&[thread("gone", 1, None)]).unwrap();
+        assert!(!store.thread("gone").unwrap().unwrap().has_bodies());
     }
 
     #[test]

@@ -1,26 +1,49 @@
 import type { Thread, ThreadChange } from "@/types/mail";
-import { applyChange, mergeBodies } from "./threads";
+import { applyChange, mergeBodies, withoutBodies } from "./threads";
+
+export const KEEP_BODIES = 5;
+
+export interface MailboxState {
+  threads: Thread[];
+  opened: string[];
+}
 
 export type MailboxAction =
   | { type: "load"; threads: Thread[] }
   | { type: "upsert"; thread: Thread }
   | { type: "patch"; id: string; change: ThreadChange };
 
-export function mailboxReducer(threads: Thread[], action: MailboxAction): Thread[] {
+export function mailboxReducer(state: MailboxState, action: MailboxAction): MailboxState {
+  const { threads, opened } = state;
   switch (action.type) {
     case "load": {
-      const previous = new Map(threads.map((thread) => [thread.id, thread]));
-      return action.threads.map((thread) => mergeBodies(previous.get(thread.id), thread));
+      const kept = new Map(
+        threads.filter((thread) => opened.includes(thread.id)).map((thread) => [thread.id, thread]),
+      );
+      return {
+        threads: action.threads.map((thread) => mergeBodies(kept.get(thread.id), thread)),
+        opened,
+      };
     }
     case "upsert": {
-      const exists = threads.some((thread) => thread.id === action.thread.id);
-      return exists
-        ? threads.map((thread) => (thread.id === action.thread.id ? action.thread : thread))
-        : [action.thread, ...threads];
+      const { thread } = action;
+      const recent = [thread.id, ...opened.filter((id) => id !== thread.id)];
+      const evicted = new Set(recent.slice(KEEP_BODIES));
+      const updated = threads.map((t) =>
+        t.id === thread.id ? thread : evicted.has(t.id) ? withoutBodies(t) : t,
+      );
+      const exists = threads.some((t) => t.id === thread.id);
+      return {
+        threads: exists ? updated : [thread, ...updated],
+        opened: recent.slice(0, KEEP_BODIES),
+      };
     }
     case "patch":
-      return threads.map((thread) =>
-        thread.id === action.id ? applyChange(thread, action.change) : thread,
-      );
+      return {
+        threads: threads.map((thread) =>
+          thread.id === action.id ? applyChange(thread, action.change) : thread,
+        ),
+        opened,
+      };
   }
 }

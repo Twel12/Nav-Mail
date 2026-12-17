@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function MailboxProvider({ backend, onSignedOut, children }: Props) {
-  const [threads, dispatch] = useReducer(mailboxReducer, []);
+  const [{ threads }, dispatch] = useReducer(mailboxReducer, { threads: [], opened: [] });
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });

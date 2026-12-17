@@ -32,6 +32,13 @@ export function mergeBodies(previous: Thread | undefined, next: Thread): Thread 
   };
 }
 
+export function withoutBodies(thread: Thread): Thread {
+  return {
+    ...thread,
+    messages: thread.messages.map((message) => ({ ...message, body: undefined })),
+  };
+}
+
 export function createMessage(from: Person, draft: Draft): Message {
   return {
     id: crypto.randomUUID(),

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use tokio::{sync::Semaphore, task::JoinSet};
 
@@ -16,6 +16,7 @@ const SPAM_LIMIT: u32 = 25;
 const BACKFILL_PAGE: u32 = 100;
 const BACKFILL_LIMIT: usize = 2000;
 const CONCURRENT_REQUESTS: usize = 4;
+const KEEP_UNOPENED: Duration = Duration::from_secs(90 * 24 * 60 * 60);
 
 pub struct NewMail {
     pub from: Person,
@@ -52,6 +53,7 @@ pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
         }
     };
     store.set_history_id(&profile.history_id)?;
+    store.prune_bodies(KEEP_UNOPENED)?;
     Ok(Synced { changed, new_mail })
 }
 

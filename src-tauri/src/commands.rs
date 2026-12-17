@@ -52,7 +52,10 @@ pub async fn sync_now(app: AppHandle) -> Result<()> {
 #[tauri::command]
 pub async fn load_thread(state: AppStateRef<'_>, id: String) -> Result<Thread> {
     match state.store.thread(&id)? {
-        Some(thread) if thread.has_bodies() => Ok(thread),
+        Some(thread) if thread.has_bodies() => {
+            state.store.mark_opened(&id)?;
+            Ok(thread)
+        }
         _ => sync::load_full_thread(&*state.gmail()?, &state.store, &id).await,
     }
 }
