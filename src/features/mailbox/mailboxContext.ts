@@ -8,6 +8,7 @@ export interface Mailbox {
   views: View[];
   folders: View[];
   threads: Thread[];
+  loaded: boolean;
   status: SyncStatus;
   archive: (id: string) => void;
   trash: (id: string) => void;

@@ -28,9 +28,11 @@ pub struct ApiLabelColor {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ThreadList {
     #[serde(default)]
     pub threads: Vec<ThreadRef>,
+    pub next_page_token: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

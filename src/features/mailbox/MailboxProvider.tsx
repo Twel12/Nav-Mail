@@ -14,6 +14,7 @@ interface Props {
 export function MailboxProvider({ backend, onSignedOut, children }: Props) {
   const [threads, dispatch] = useReducer(mailboxReducer, []);
   const [labels, setLabels] = useState<Label[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
 
   const refresh = useCallback(
@@ -22,6 +23,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
         ([nextThreads, nextLabels]) => {
           dispatch({ type: "load", threads: nextThreads });
           setLabels(nextLabels);
+          setLoaded(true);
         },
       ),
     [backend],
@@ -71,6 +73,7 @@ export function MailboxProvider({ backend, onSignedOut, children }: Props) {
     folders: backend.folders,
     labels,
     threads,
+    loaded,
     status,
     archive: (id) => modify(id, { folder: "archive" }),
     trash: (id) => modify(id, { folder: "trash" }),

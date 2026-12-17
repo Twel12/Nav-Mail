@@ -2,6 +2,7 @@ import { MailCheck, Menu, SquarePen } from "lucide-react";
 import { IconButton } from "@/components/IconButton";
 import { groupByDate } from "@/features/mailbox/selectors";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
+import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Thread, View } from "@/types/mail";
 import { ThreadRow } from "./ThreadRow";
 import "./ThreadList.css";
@@ -27,6 +28,8 @@ export function ThreadList({
   onMenu,
   onCompose,
 }: Props) {
+  const { loaded } = useMailbox();
+
   return (
     <section className="thread-list">
       <header className="thread-list__header" data-tauri-drag-region>
@@ -45,7 +48,7 @@ export function ThreadList({
       </header>
 
       <div className="thread-list__scroll">
-        {threads.length === 0 && (
+        {loaded && threads.length === 0 && (
           <div className="thread-list__empty">
             <MailCheck size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
             <div>You're all caught up</div>

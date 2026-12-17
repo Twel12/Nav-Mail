@@ -23,7 +23,7 @@ pub async fn sync_now(app: &AppHandle) -> Result<()> {
     let _running = state.sync_lock.lock().await;
     app.emit("sync-started", ())?;
     match sync::sync(&gmail, &state.store).await {
-        Ok(()) => Ok(app.emit("sync-finished", ())?),
+        Ok(changed) => Ok(app.emit("sync-finished", changed)?),
         Err(error) => {
             eprintln!("sync failed: {error:?}");
             app.emit("sync-failed", &error)?;

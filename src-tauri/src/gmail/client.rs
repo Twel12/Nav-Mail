@@ -28,6 +28,11 @@ const METADATA_HEADERS: [&str; 9] = [
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(32);
 
+pub struct ThreadPage {
+    pub ids: Vec<String>,
+    pub next_page_token: Option<String>,
+}
+
 pub enum Format {
     Metadata,
     Full,
@@ -58,13 +63,24 @@ impl Gmail {
         self.get("/labels", &()).await
     }
 
-    pub async fn thread_ids(&self, label: Option<&str>, limit: u32) -> Result<Vec<String>> {
+    pub async fn thread_page(
+        &self,
+        label: Option<&str>,
+        limit: u32,
+        page_token: Option<&str>,
+    ) -> Result<ThreadPage> {
         let mut query = vec![("maxResults", limit.to_string())];
         if let Some(label) = label {
             query.push(("labelIds", label.to_string()));
         }
+        if let Some(token) = page_token {
+            query.push(("pageToken", token.to_string()));
+        }
         let list: ThreadList = self.get("/threads", &query).await?;
-        Ok(list.threads.into_iter().map(|t| t.id).collect())
+        Ok(ThreadPage {
+            ids: list.threads.into_iter().map(|t| t.id).collect(),
+            next_page_token: list.next_page_token,
+        })
     }
 
     pub async fn thread(&self, id: &str, format: Format) -> Result<Option<ApiThread>> {

@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS threads (
     last_date INTEGER NOT NULL,
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS backfill (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    page_token TEXT
+);
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
     text TEXT,
@@ -32,7 +36,7 @@ CREATE TABLE IF NOT EXISTS bodies (
 );
 ";
 
-const CACHE_VERSION: i64 = 2;
+const CACHE_VERSION: i64 = 3;
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -53,8 +57,7 @@ impl Store {
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CACHE_VERSION {
             connection.execute_batch(&format!(
-                "DELETE FROM threads; DELETE FROM bodies; UPDATE account SET history_id = NULL;
-                 PRAGMA user_version = {CACHE_VERSION};"
+                "UPDATE account SET history_id = NULL; PRAGMA user_version = {CACHE_VERSION};"
             ))?;
         }
         Ok(Self {
@@ -102,6 +105,33 @@ impl Store {
         self.with(|db| {
             db.execute("UPDATE account SET history_id = ?1", [history_id])
                 .map(drop)
+        })
+    }
+
+    pub fn backfill_token(&self) -> Result<Option<String>> {
+        self.with(|db| {
+            db.query_row("SELECT page_token FROM backfill", [], |row| row.get(0))
+                .optional()
+                .map(Option::flatten)
+        })
+    }
+
+    pub fn set_backfill_token(&self, token: Option<&str>) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT INTO backfill (id, page_token) VALUES (1, ?1)
+                 ON CONFLICT (id) DO UPDATE SET page_token = ?1",
+                [token],
+            )
+            .map(drop)
+        })
+    }
+
+    pub fn thread_count(&self) -> Result<usize> {
+        self.with(|db| {
+            db.query_row("SELECT COUNT(*) FROM threads", [], |row| {
+                row.get::<_, i64>(0).map(|count| count as usize)
+            })
         })
     }
 
@@ -174,14 +204,6 @@ impl Store {
     }
 
     pub fn upsert_threads(&self, threads: &[Thread]) -> Result<()> {
-        self.write_threads(threads, false)
-    }
-
-    pub fn replace_threads(&self, threads: &[Thread]) -> Result<()> {
-        self.write_threads(threads, true)
-    }
-
-    fn write_threads(&self, threads: &[Thread], replace: bool) -> Result<()> {
         let rows = threads
             .iter()
             .map(|thread| {
@@ -192,9 +214,6 @@ impl Store {
             .collect::<Result<Vec<_>>>()?;
         self.with(|db| {
             let tx = db.transaction()?;
-            if replace {
-                tx.execute("DELETE FROM threads", [])?;
-            }
             for (thread, data) in &rows {
                 tx.execute(
                     "INSERT OR REPLACE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
@@ -234,7 +253,8 @@ impl Store {
     pub fn clear(&self) -> Result<()> {
         self.with(|db| {
             db.execute_batch(
-                "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;",
+                "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
+                 DELETE FROM backfill;",
             )
         })
     }
@@ -308,13 +328,17 @@ mod tests {
     }
 
     #[test]
-    fn replace_drops_threads_missing_from_a_full_sync() {
+    fn tracks_the_backfill_cursor_and_thread_count() {
         let store = Store::in_memory().unwrap();
+        assert!(store.backfill_token().unwrap().is_none());
+        store.set_backfill_token(Some("page-2")).unwrap();
+        assert_eq!(store.backfill_token().unwrap().as_deref(), Some("page-2"));
+        store.set_backfill_token(None).unwrap();
+        assert!(store.backfill_token().unwrap().is_none());
         store
             .upsert_threads(&[thread("a", 1, None), thread("b", 2, None)])
             .unwrap();
-        store.replace_threads(&[thread("b", 2, None)]).unwrap();
-        assert_eq!(store.threads().unwrap().len(), 1);
+        assert_eq!(store.thread_count().unwrap(), 2);
     }
 
     #[test]
@@ -352,7 +376,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_cached_mail_from_an_older_cache_version() {
+    fn keeps_cached_mail_but_resyncs_after_a_cache_upgrade() {
         let store = Store::in_memory().unwrap();
         store.set_account(&person("alex@example.com")).unwrap();
         store.set_history_id("42").unwrap();
@@ -363,7 +387,7 @@ mod tests {
         connection.execute_batch("PRAGMA user_version = 0").unwrap();
 
         let store = Store::init(connection).unwrap();
-        assert!(store.threads().unwrap().is_empty());
+        assert_eq!(store.threads().unwrap().len(), 1);
         assert!(store.history_id().unwrap().is_none());
         assert!(store.account().unwrap().is_some());
     }

@@ -20,9 +20,9 @@ export function createGmailBackend(account: Person): MailBackend {
     subscribe: (listener) => {
       const subscriptions = Promise.all([
         listen("sync-started", () => listener.onStatus({ state: "syncing" })),
-        listen("sync-finished", () => {
+        listen<boolean>("sync-finished", (event) => {
           listener.onStatus({ state: "idle" });
-          listener.onChanged();
+          if (event.payload) listener.onChanged();
         }),
         listen<CommandError>("sync-failed", (event) =>
           listener.onStatus({ state: "error", ...event.payload }),
