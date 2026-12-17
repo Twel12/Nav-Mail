@@ -1,9 +1,11 @@
 import { MailCheck, Menu, SquarePen } from "lucide-react";
+import { useCallback, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { groupByDate } from "@/features/mailbox/selectors";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Thread, View } from "@/types/mail";
+import { ThreadContextMenu } from "./ThreadContextMenu";
 import { ThreadRow } from "./ThreadRow";
 import "./ThreadList.css";
 
@@ -29,6 +31,9 @@ export function ThreadList({
   onCompose,
 }: Props) {
   const { loaded } = useMailbox();
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const menuThread = menu && threads.find((thread) => thread.id === menu.id);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   return (
     <section className="thread-list">
@@ -63,13 +68,29 @@ export function ThreadList({
                 thread={thread}
                 selected={thread.id === selectedId}
                 open={thread.id === openId}
+                menuOpen={thread.id === menuThread?.id}
                 onOpen={onOpen}
                 onAction={onAction}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenu({ id: thread.id, x: event.clientX, y: event.clientY });
+                }}
               />
             ))}
           </div>
         ))}
       </div>
+
+      {menu && menuThread && (
+        <ThreadContextMenu
+          thread={menuThread}
+          x={menu.x}
+          y={menu.y}
+          onOpen={onOpen}
+          onAction={onAction}
+          onClose={closeMenu}
+        />
+      )}
     </section>
   );
 }

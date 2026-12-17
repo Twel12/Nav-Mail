@@ -1,5 +1,5 @@
 import { Paperclip, Star } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
 import { formatListDate } from "@/lib/format";
@@ -13,11 +13,21 @@ interface Props {
   thread: Thread;
   selected: boolean;
   open: boolean;
+  menuOpen: boolean;
   onOpen: (id: string) => void;
   onAction: (thread: Thread, action: ThreadAction) => void;
+  onContextMenu: (event: MouseEvent) => void;
 }
 
-export function ThreadRow({ thread, selected, open, onOpen, onAction }: Props) {
+export function ThreadRow({
+  thread,
+  selected,
+  open,
+  menuOpen,
+  onOpen,
+  onAction,
+  onContextMenu,
+}: Props) {
   const { account, labels } = useMailbox();
   const ref = useRef<HTMLDivElement>(null);
   const last = lastMessage(thread);
@@ -34,8 +44,10 @@ export function ThreadRow({ thread, selected, open, onOpen, onAction }: Props) {
         thread.unread && "is-unread",
         selected && "is-selected",
         open && "is-open",
+        menuOpen && "is-menu-open",
       )}
       onClick={() => onOpen(thread.id)}
+      onContextMenu={onContextMenu}
     >
       <span className="thread-row__dot" />
       <span className="thread-row__sender">
