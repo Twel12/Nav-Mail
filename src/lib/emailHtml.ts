@@ -6,6 +6,7 @@ const remotePolicy =
 const baseStyle = `
   html { color-scheme: light; overflow: hidden; }
   body {
+    display: flow-root;
     transform-origin: 0 0;
     margin: 0;
     padding: 0;
