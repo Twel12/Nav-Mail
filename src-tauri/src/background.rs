@@ -8,6 +8,7 @@ use crate::{
     error::{Error, Result},
     notifications,
     remote::{self, NewMail},
+    settings::SettingsStore,
     state::{AppState, Mailbox},
 };
 
@@ -76,7 +77,10 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
         app.emit("sync-started", account)?;
         match remote::sync(mailbox).await {
             Ok(synced) => {
-                if !synced.new_mail.is_empty() && !window_focused(app) {
+                if !synced.new_mail.is_empty()
+                    && app.state::<SettingsStore>().get().notify
+                    && !window_focused(app)
+                {
                     notify(app, &synced.new_mail);
                 }
                 finished(app, mailbox, synced.changed)?;

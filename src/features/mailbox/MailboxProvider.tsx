@@ -69,6 +69,16 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     ]);
   };
 
+  const addBlock = (account: string, email: string) => {
+    setBlockedFlag(account, email, true);
+    const filter = enqueue("filters", () => backend.block(account, email));
+    filter.catch((error) => {
+      setBlockedFlag(account, email, false);
+      fail(error);
+    });
+    return filter;
+  };
+
   const upsert = useCallback(
     (request: Promise<Thread>) => {
       request.then((thread) => dispatch({ type: "upsert", thread })).catch(fail);
@@ -96,12 +106,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     blocked,
     block: (id, email) => {
       const thread = threads.find((t) => t.id === id)!;
-      setBlockedFlag(thread.account, email, true);
-      const filter = enqueue("filters", () => backend.block(thread.account, email));
-      filter.catch((error) => {
-        setBlockedFlag(thread.account, email, false);
-        fail(error);
-      });
+      const filter = addBlock(thread.account, email);
       if (!canReportSpam(thread)) return;
       const change: ThreadChange = { folder: "spam" };
       dispatch({ type: "patch", id, change });
@@ -111,6 +116,9 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
           () => {},
         ),
       ).catch(fail);
+    },
+    blockAddress: (account, email) => {
+      addBlock(account, email);
     },
     unblock: (account, email) => {
       setBlockedFlag(account, email, false);

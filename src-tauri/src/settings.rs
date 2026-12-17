@@ -5,15 +5,17 @@ use serde::{Deserialize, Serialize};
 use crate::error::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub close_to_tray: bool,
+    pub notify: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             close_to_tray: true,
+            notify: true,
         }
     }
 }
@@ -73,9 +75,21 @@ mod tests {
         SettingsStore::open(path.clone())
             .set(Settings {
                 close_to_tray: false,
+                notify: false,
             })
             .unwrap();
-        assert!(!SettingsStore::open(path).get().close_to_tray);
+        let saved = SettingsStore::open(path).get();
+        assert!(!saved.close_to_tray);
+        assert!(!saved.notify);
+    }
+
+    #[test]
+    fn notifies_when_an_older_file_does_not_say() {
+        let path = temp_path("older");
+        fs::write(&path, r#"{"closeToTray":false}"#).unwrap();
+        let saved = SettingsStore::open(path).get();
+        assert!(!saved.close_to_tray);
+        assert!(saved.notify);
     }
 
     #[test]

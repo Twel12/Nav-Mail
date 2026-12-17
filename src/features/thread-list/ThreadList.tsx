@@ -35,6 +35,8 @@ interface Props {
   onCompose: () => void;
   layout: Layout;
   onToggleLayout: () => void;
+  unreadOnly: boolean;
+  onToggleUnreadOnly: () => void;
 }
 
 export function ThreadList({
@@ -49,6 +51,8 @@ export function ThreadList({
   onCompose,
   layout,
   onToggleLayout,
+  unreadOnly,
+  onToggleUnreadOnly,
 }: Props) {
   const { loaded } = useMailbox();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -106,6 +110,15 @@ export function ThreadList({
             <h1 className="thread-list__title">{view.name}</h1>
             <span className="thread-list__count">{threads.length}</span>
             <div className="thread-list__spacer" data-tauri-drag-region />
+            <button
+              type="button"
+              className={cx("thread-list__filter", unreadOnly && "is-active")}
+              aria-pressed={unreadOnly}
+              title="Show unread only (⇧U)"
+              onClick={onToggleUnreadOnly}
+            >
+              Unread
+            </button>
             <IconButton
               icon={layout === "split" ? PanelRightClose : PanelRightOpen}
               iconSize={17}
@@ -127,7 +140,7 @@ export function ThreadList({
         {loaded && threads.length === 0 && (
           <div className="thread-list__empty">
             <MailCheck size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
-            <div>You're all caught up</div>
+            <div>{unreadOnly ? "No unread mail here" : "You're all caught up"}</div>
           </div>
         )}
         {groupByDate(threads.slice(0, count)).map(([group, items]) => (

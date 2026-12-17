@@ -10,10 +10,11 @@ import {
   type Look,
 } from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
+import { loadsRemoteImages } from "./remoteImages";
 
 export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [allowRemote, setAllowRemote] = useState(false);
+  const [allowRemote, setAllowRemote] = useState(loadsRemoteImages);
   const [height, setHeight] = useState(0);
   const blocked = !allowRemote && hasRemoteContent(html);
   const look: Look = theme === "light" ? "light" : hasOwnColors(html) ? "inverted" : "dark";

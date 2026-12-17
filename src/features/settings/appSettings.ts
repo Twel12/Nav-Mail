@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 export interface AppSettings {
   closeToTray: boolean;
+  notify: boolean;
 }
 
 export function useAppSettings() {

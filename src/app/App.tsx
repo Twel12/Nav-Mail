@@ -31,7 +31,7 @@ import "./App.css";
 
 export function App() {
   const mailbox = useMailbox();
-  const { theme, setTheme, toggleTheme } = useTheme();
+  const { theme, choice, setChoice, toggleTheme } = useTheme();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
   const [composing, setComposing] = useState<{ saved?: SavedDraft; from?: string } | null>(null);
@@ -39,13 +39,27 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [readHere, setReadHere] = useState<string[]>([]);
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  const threads = threadsInView(mailbox.threads, view);
-  const nav = useThreadNavigation(threads, (id) => mailbox.setUnread(id, false));
+  const threads = threadsInView(mailbox.threads, view).filter(
+    (thread) => !unreadOnly || thread.unread || readHere.includes(thread.id),
+  );
+  const nav = useThreadNavigation(threads, (id) => {
+    if (unreadOnly) setReadHere((ids) => [...ids, id]);
+    mailbox.setUnread(id, false);
+  });
   const selection = useSelection(threads);
 
+  const toggleUnreadOnly = () => {
+    setUnreadOnly(!unreadOnly);
+    setReadHere([]);
+    selection.clear();
+  };
+
   const selectView = (next: View) => {
+    setReadHere([]);
     setView(next);
     nav.close();
     selection.clear();
@@ -113,6 +127,7 @@ export function App() {
     "mod+z": undoLast,
     c: compose,
     "/": search,
+    U: toggleUnreadOnly,
   };
   const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
   if (targets.length) {
@@ -149,6 +164,8 @@ export function App() {
           onCompose={compose}
           layout={layout}
           onToggleLayout={toggleLayout}
+          unreadOnly={unreadOnly}
+          onToggleUnreadOnly={toggleUnreadOnly}
         />
         {!nav.openThread && layout === "split" && (
           <div className="app__empty-pane" data-tauri-drag-region />
@@ -185,9 +202,9 @@ export function App() {
       )}
       {settingsOpen && (
         <Settings
-          theme={theme}
+          themeChoice={choice}
           layout={layout}
-          onTheme={setTheme}
+          onThemeChoice={setChoice}
           onLayout={setLayout}
           onClose={() => setSettingsOpen(false)}
         />
@@ -198,6 +215,8 @@ export function App() {
           onCompose={compose}
           onToggleTheme={toggleTheme}
           onOpenSettings={openSettings}
+          unreadOnly={unreadOnly}
+          onToggleUnreadOnly={toggleUnreadOnly}
           onSelectView={selectView}
           onSelectPerson={(person) => selectView(personView(person))}
           onOpenThread={openFromPalette}

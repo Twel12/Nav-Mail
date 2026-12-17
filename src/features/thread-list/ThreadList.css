@@ -306,3 +306,25 @@
     font-size: 15px;
   }
 }
+
+.thread-list__filter {
+  height: 26px;
+  margin-right: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  font-size: 13px;
+  color: var(--text-2);
+  flex-shrink: 0;
+  transition: background 60ms ease-in;
+}
+
+.thread-list__filter:hover {
+  background: var(--hover);
+}
+
+.thread-list__filter.is-active {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}

@@ -1,66 +1,33 @@
-import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type LucideIcon, Shield, SlidersHorizontal, Users, X } from "lucide-react";
+import { useState } from "react";
 import type { Layout } from "@/app/useLayout";
-import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
-import { useMailbox } from "@/features/mailbox/useMailbox";
-import type { Theme } from "@/features/theme/useTheme";
+import type { ThemeChoice } from "@/features/theme/useTheme";
 import { AccountsSection } from "./AccountsSection";
-import { useAppSettings } from "./appSettings";
+import { GeneralSection } from "./GeneralSection";
+import { PrivacySection } from "./PrivacySection";
 import "./Settings.css";
 
+type Tab = "general" | "accounts" | "privacy";
+
+const tabs: [Tab, string, LucideIcon][] = [
+  ["general", "General", SlidersHorizontal],
+  ["accounts", "Accounts", Users],
+  ["privacy", "Privacy", Shield],
+];
+
 interface Props {
-  theme: Theme;
+  themeChoice: ThemeChoice;
   layout: Layout;
-  onTheme: (theme: Theme) => void;
+  onThemeChoice: (choice: ThemeChoice) => void;
   onLayout: (layout: Layout) => void;
   onClose: () => void;
 }
 
-interface ChoiceProps<T extends string> {
-  label: string;
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
-  return (
-    <div className="settings__choice" role="radiogroup" aria-label={label}>
-      {options.map(([option, name]) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          aria-checked={option === value}
-          className={cx(option === value && "is-active")}
-          onClick={() => onChange(option)}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Row({ title, detail, children }: { title: string; detail?: string; children: ReactNode }) {
-  return (
-    <div className="settings__row">
-      <div className="settings__text">
-        <div className="settings__title">{title}</div>
-        {detail && <div className="settings__detail">{detail}</div>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export function Settings({ theme, layout, onTheme, onLayout, onClose }: Props) {
-  const { accounts, blocked, unblock } = useMailbox();
-  const emailOf = (id: string) => accounts.find((account) => account.id === id)!.email;
-  const [app, updateApp] = useAppSettings();
+export function Settings({ themeChoice, layout, onThemeChoice, onLayout, onClose }: Props) {
+  const [tab, setTab] = useState<Tab>("general");
 
   return (
     <Modal label="Settings" className="settings" fullscreenOnMobile onClose={onClose}>
@@ -69,65 +36,33 @@ export function Settings({ theme, layout, onTheme, onLayout, onClose }: Props) {
         <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
       </header>
 
-      <div className="settings__body">
-        <section>
-          <h2 className="settings__section">General</h2>
-          <Row title="Appearance">
-            <Choice
-              label="Appearance"
-              value={theme}
-              options={[
-                ["light", "Light"],
-                ["dark", "Dark"],
-              ]}
-              onChange={onTheme}
-            />
-          </Row>
-          <Row title="Layout" detail="Show the open email beside the list, or on its own.">
-            <Choice
-              label="Layout"
-              value={layout}
-              options={[
-                ["split", "Split"],
-                ["full", "Full width"],
-              ]}
-              onChange={onLayout}
-            />
-          </Row>
-          {app && (
-            <Row
-              title="Keep running when closed"
-              detail="Mail stays in the menu bar and keeps checking for new mail."
+      <div className="settings__layout">
+        <nav className="settings__nav" aria-label="Settings sections">
+          {tabs.map(([id, name, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              className={cx("settings__tab", tab === id && "is-active")}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => setTab(id)}
             >
-              <input
-                type="checkbox"
-                role="switch"
-                className="settings__switch"
-                aria-label="Keep running when closed"
-                checked={app.closeToTray}
-                onChange={(e) => updateApp({ closeToTray: e.target.checked })}
-              />
-            </Row>
-          )}
-        </section>
-
-        <AccountsSection />
-
-        <section>
-          <h2 className="settings__section">Blocked senders</h2>
-          {blocked.length === 0 && (
-            <p className="settings__empty">Mail from people you block goes straight to spam.</p>
-          )}
-          {blocked.map(({ account, email }) => (
-            <Row
-              key={`${account}:${email}`}
-              title={email}
-              detail={accounts.length > 1 ? `Blocked in ${emailOf(account)}` : undefined}
-            >
-              <Button onClick={() => unblock(account, email)}>Unblock</Button>
-            </Row>
+              <Icon size={16} />
+              {name}
+            </button>
           ))}
-        </section>
+        </nav>
+        <div className="settings__body">
+          {tab === "general" && (
+            <GeneralSection
+              themeChoice={themeChoice}
+              layout={layout}
+              onThemeChoice={onThemeChoice}
+              onLayout={onLayout}
+            />
+          )}
+          {tab === "accounts" && <AccountsSection />}
+          {tab === "privacy" && <PrivacySection />}
+        </div>
       </div>
     </Modal>
   );

@@ -7,6 +7,8 @@ const handlers = {
   onCompose: vi.fn(),
   onToggleTheme: vi.fn(),
   onOpenSettings: vi.fn(),
+  unreadOnly: false,
+  onToggleUnreadOnly: vi.fn(),
   onSync: vi.fn(),
   onSelectView: vi.fn(),
   onSelectPerson: vi.fn(),
@@ -41,6 +43,15 @@ describe("paletteItems", () => {
       paletteItems("add", [], [], [], { ...handlers, onAddAccount }).map((item) => item.title);
     expect(titles()).toEqual([]);
     expect(titles(vi.fn())).toEqual(["Add account"]);
+  });
+
+  it("switches between unread and all mail", () => {
+    const title = (unreadOnly: boolean) =>
+      paletteItems("", [], [], [], { ...handlers, unreadOnly }).find(
+        (item) => item.key === "unread",
+      )!.title;
+    expect(title(false)).toBe("Show unread only");
+    expect(title(true)).toBe("Show all mail");
   });
 
   it("finds people by name or email", () => {

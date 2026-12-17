@@ -1,7 +1,7 @@
 .modal.settings {
-  width: min(560px, 100%);
-  max-height: min(640px, 80vh);
-  max-height: round(min(640px, 80vh), 1px);
+  width: min(720px, 100%);
+  height: min(600px, 80vh);
+  height: round(min(600px, 80vh), 1px);
 }
 
 .settings__header {
@@ -19,10 +19,83 @@
   font-weight: 600;
 }
 
+.settings__layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.settings__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 180px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  flex-shrink: 0;
+}
+
+.settings__tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-weight: 500;
+  color: var(--sidebar-text);
+  text-align: left;
+  transition: background 60ms ease-in;
+}
+
+.settings__tab svg {
+  color: var(--text-2);
+}
+
+.settings__tab:hover {
+  background: var(--hover);
+}
+
+.settings__tab.is-active {
+  background: var(--active);
+  color: var(--text);
+}
+
 .settings__body {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  padding: 4px 20px 20px;
+  padding: 4px 24px 24px;
+}
+
+.settings__note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.settings__add {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.settings__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-input);
+  font: inherit;
+  color: var(--text);
+  outline: none;
+}
+
+.settings__input:focus {
+  border-color: var(--accent);
 }
 
 .settings__section {
@@ -123,11 +196,35 @@
 
 @media (max-width: 760px) {
   .modal.settings {
-    max-height: none;
+    height: 100%;
+  }
+
+  .settings__layout {
+    flex-direction: column;
+  }
+
+  .settings__nav {
+    flex-direction: row;
+    width: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .settings__tab {
+    flex-shrink: 0;
+  }
+
+  .settings__body {
+    padding: 4px 16px 24px;
   }
 }
 
 .settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 12px 0 0;
 }
 

@@ -29,6 +29,7 @@ export interface Mailbox {
   setUnread: (id: string, unread: boolean) => void;
   setStarred: (id: string, starred: boolean) => void;
   block: (id: string, email: string) => void;
+  blockAddress: (account: string, email: string) => void;
   unblock: (account: string, email: string) => void;
   restore: (states: ThreadState[]) => void;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
