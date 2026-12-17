@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use reqwest::{Client, RequestBuilder, Response, StatusCode};
+use base64::Engine;
+use reqwest::{Client, RequestBuilder, Response, StatusCode, header::CONTENT_TYPE};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::json;
 use tokio::sync::Mutex;
@@ -20,6 +20,7 @@ use crate::{
 };
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
+const UPLOAD: &str = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
 const METADATA_HEADERS: [&str; 9] = [
     "Subject",
     "From",
@@ -175,11 +176,25 @@ impl Gmail {
     }
 
     pub async fn send(&self, raw: &str, thread_id: Option<&str>) -> Result<SentMessage> {
-        let mut body = json!({ "raw": URL_SAFE_NO_PAD.encode(raw) });
-        if let Some(thread_id) = thread_id {
-            body["threadId"] = json!(thread_id);
-        }
-        self.post("/messages/send", &body).await
+        let boundary = format!("mail-{:016x}", rand::random::<u64>());
+        let metadata = match thread_id {
+            Some(id) => json!({ "threadId": id }),
+            None => json!({}),
+        };
+        let body = format!(
+            "--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n\
+             --{boundary}\r\nContent-Type: message/rfc822\r\n\r\n{raw}\r\n--{boundary}--\r\n"
+        );
+        let request = self
+            .http
+            .post(format!("{UPLOAD}/messages/send"))
+            .query(&[("uploadType", "multipart")])
+            .header(
+                CONTENT_TYPE,
+                format!("multipart/related; boundary={boundary}"),
+            )
+            .body(body);
+        self.execute(request).await
     }
 
     pub async fn blocked_senders(&self) -> Result<Vec<String>> {

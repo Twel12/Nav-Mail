@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { account, makeMessage, makeThread } from "@/test/fixtures";
 import { changeBack, createSentThread, needsBodies, stateOf } from "./threads";
 
-const draft = { to: "sam@example.com", cc: "", bcc: "", subject: "Hi", body: "Hey\n\nthere" };
+const draft = {
+  to: "sam@example.com",
+  cc: "",
+  bcc: "",
+  subject: "Hi",
+  body: "Hey\n\nthere",
+  html: "",
+  attachments: [],
+};
 
 describe("createSentThread", () => {
   it("files the draft under sent with a snippet and body", () => {
@@ -37,6 +45,19 @@ describe("needsBodies", () => {
   it("is true when any message has not been loaded", () => {
     expect(needsBodies(makeThread())).toBe(false);
     expect(needsBodies(makeThread({ messages: [makeMessage({ body: undefined })] }))).toBe(true);
+  });
+});
+
+describe("createMessage with attachments", () => {
+  it("keeps the html and lists the attached files", () => {
+    const file = { filename: "plan.pdf", mimeType: "application/pdf", size: 1200, data: "JVBE" };
+    const thread = createSentThread({ ...draft, html: "<p>Hey</p>", attachments: [file] }, account);
+    const [message] = thread.messages;
+    expect(message.hasAttachments).toBe(true);
+    expect(message.body?.html).toBe("<p>Hey</p>");
+    expect(message.body?.attachments).toMatchObject([
+      { filename: "plan.pdf", mimeType: "application/pdf", size: 1200 },
+    ]);
   });
 });
 

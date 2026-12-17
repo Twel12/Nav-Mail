@@ -1,19 +1,12 @@
-import { File as FileIcon, FileArchive, FileImage, FileText, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
+import { FileIcon } from "@/components/FileIcon";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { formatSize } from "@/lib/format";
 import type { Attachment } from "@/types/mail";
+import "@/components/Attachment.css";
 
 type SaveState = { kind: "idle" } | { kind: "saving"; downloaded: number } | { kind: "failed" };
-
-function iconFor(mimeType: string) {
-  const props = { size: 16, className: "attachment__icon" };
-  if (mimeType.startsWith("image/")) return <FileImage {...props} />;
-  if (mimeType === "application/pdf" || mimeType.startsWith("text/"))
-    return <FileText {...props} />;
-  if (/zip|compressed|tar|rar|7z/.test(mimeType)) return <FileArchive {...props} />;
-  return <FileIcon {...props} />;
-}
 
 function AttachmentChip({ messageId, attachment }: { messageId: string; attachment: Attachment }) {
   const { saveAttachment } = useMailbox();
@@ -41,7 +34,7 @@ function AttachmentChip({ messageId, attachment }: { messageId: string; attachme
       {state.kind === "saving" ? (
         <LoaderCircle size={16} className="attachment__icon attachment__spinner" />
       ) : (
-        iconFor(attachment.mimeType)
+        <FileIcon mimeType={attachment.mimeType} />
       )}
       <span className="attachment__name">{attachment.filename}</span>
       <span className="attachment__meta">

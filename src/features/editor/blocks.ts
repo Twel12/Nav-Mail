@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/lib/emailHtml";
+
 export type BlockType =
   "text" | "h1" | "h2" | "bullet" | "numbered" | "todo" | "quote" | "code" | "divider";
 
@@ -146,4 +148,55 @@ export function blocksToText(blocks: Block[]) {
     })
     .join("\n")
     .trim();
+}
+
+const listTags: Partial<Record<BlockType, string>> = {
+  bullet: "<ul>",
+  numbered: "<ol>",
+  todo: '<ul style="list-style:none;padding-left:0">',
+};
+
+function blockHtml(block: Block) {
+  const text = escapeHtml(block.text).replace(/\n/g, "<br>");
+  switch (block.type) {
+    case "h1":
+      return `<h1>${text}</h1>`;
+    case "h2":
+      return `<h2>${text}</h2>`;
+    case "bullet":
+    case "numbered":
+      return `<li>${text}</li>`;
+    case "todo":
+      return `<li>${block.checked ? "☑" : "☐"} ${text}</li>`;
+    case "quote":
+      return `<blockquote style="margin:0 0 0 0.8ex;border-left:1px solid #ccc;padding-left:1ex">${text}</blockquote>`;
+    case "code":
+      return `<pre style="font-family:monospace;white-space:pre-wrap">${escapeHtml(block.text)}</pre>`;
+    case "divider":
+      return "<hr>";
+    default:
+      return `<div>${text || "<br>"}</div>`;
+  }
+}
+
+function isBlank(block: Block) {
+  return block.type === "text" && block.text.trim() === "";
+}
+
+export function blocksToHtml(blocks: Block[]) {
+  const first = blocks.findIndex((block) => !isBlank(block));
+  if (first === -1) return "";
+  let last = blocks.length - 1;
+  while (isBlank(blocks[last])) last--;
+  const content = blocks.slice(first, last + 1);
+  return content
+    .map((block, i) => {
+      const open = listTags[block.type];
+      if (!open) return blockHtml(block);
+      const close = `</${open.slice(1, 3)}>`;
+      const starts = content[i - 1]?.type !== block.type;
+      const ends = content[i + 1]?.type !== block.type;
+      return `${starts ? open : ""}${blockHtml(block)}${ends ? close : ""}`;
+    })
+    .join("");
 }

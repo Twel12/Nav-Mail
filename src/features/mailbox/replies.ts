@@ -1,11 +1,11 @@
 import { formatAddress, formatAddresses, sameAddress } from "@/lib/addresses";
-import { htmlToText } from "@/lib/emailHtml";
+import { escapeHtml, htmlToText } from "@/lib/emailHtml";
 import { formatLongDate } from "@/lib/format";
 import type { Draft, Message, Person, Thread } from "@/types/mail";
 import { lastMessage } from "./selectors";
 
 export type ReplyMode = "reply" | "replyAll" | "forward";
-export type ReplyFields = Omit<Draft, "body">;
+export type ReplyFields = Pick<Draft, "to" | "cc" | "bcc" | "subject">;
 
 function prefixed(subject: string, prefix: "Re" | "Fwd") {
   const existing = prefix === "Re" ? /^re:/i : /^fwd?:/i;
@@ -50,7 +50,7 @@ function messageText({ body, snippet }: Message) {
   return snippet;
 }
 
-export function forwardedText(message: Message, subject: string) {
+function forwardHeader(message: Message, subject: string) {
   const header = [
     "---------- Forwarded message ---------",
     `From: ${formatAddress(message.from)}`,
@@ -59,7 +59,19 @@ export function forwardedText(message: Message, subject: string) {
     `To: ${formatAddresses(message.to)}`,
   ];
   if (message.cc.length > 0) header.push(`Cc: ${formatAddresses(message.cc)}`);
-  return `${header.join("\n")}\n\n${messageText(message)}`;
+  return header;
+}
+
+export function forwardedText(message: Message, subject: string) {
+  return `${forwardHeader(message, subject).join("\n")}\n\n${messageText(message)}`;
+}
+
+export function forwardHtml(note: string, message: Message, subject: string) {
+  const header = forwardHeader(message, subject).map(escapeHtml).join("<br>");
+  const original =
+    message.body?.html ??
+    `<div style="white-space:pre-wrap">${escapeHtml(messageText(message))}</div>`;
+  return `${note ? `${note}<br>` : ""}<div>${header}</div><br>${original}`;
 }
 
 export function forwardBody(note: string, message: Message, subject: string) {

@@ -86,7 +86,7 @@ pub async fn send_message(
         })?;
         outgoing = outgoing.in_thread(&thread);
     }
-    let sent = gmail.send(&outgoing.build(), thread_id.as_deref()).await?;
+    let sent = gmail.send(&outgoing.build()?, thread_id.as_deref()).await?;
     sync::load_full_thread(&gmail, &state.store, &sent.thread_id).await
 }
 

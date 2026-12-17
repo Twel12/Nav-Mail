@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { account, leo, makeMessage, makeThread, maya } from "@/test/fixtures";
-import { canReplyAll, forwardBody, forwardedText, replyFields } from "./replies";
+import { canReplyAll, forwardBody, forwardedText, forwardHtml, replyFields } from "./replies";
 
 const sam = { name: "Sam", email: "sam@example.com" };
 
@@ -106,5 +106,27 @@ describe("forwardBody", () => {
     const message = makeMessage();
     expect(forwardBody("FYI", message, "Plans")).toBe(`FYI\n\n${forwardedText(message, "Plans")}`);
     expect(forwardBody("", message, "Plans")).toBe(forwardedText(message, "Plans"));
+  });
+});
+
+describe("forwardHtml", () => {
+  it("keeps the original HTML under an escaped header", () => {
+    const message = makeMessage({
+      from: { name: "Maya <Chen>", email: "maya@example.com" },
+      body: { text: "Hi", html: "<p>Hi</p>", attachments: [] },
+    });
+    const html = forwardHtml("<div>FYI</div>", message, "Plans");
+    expect(
+      html.startsWith("<div>FYI</div><br><div>---------- Forwarded message ---------<br>"),
+    ).toBe(true);
+    expect(html).toContain("&quot;Maya &lt;Chen&gt;&quot;");
+    expect(html.endsWith("<br><p>Hi</p>")).toBe(true);
+  });
+
+  it("escapes plain text originals", () => {
+    const message = makeMessage({ body: { text: "a < b", html: null, attachments: [] } });
+    expect(forwardHtml("", message, "Plans")).toContain(
+      '<div style="white-space:pre-wrap">a &lt; b</div>',
+    );
   });
 });

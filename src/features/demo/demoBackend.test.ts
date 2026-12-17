@@ -3,7 +3,15 @@ import { makeThread, maya } from "@/test/fixtures";
 import { createDemoBackend } from "./demoBackend";
 import { demoAccount } from "./demoData";
 
-const draft = { to: "", cc: "", bcc: "", subject: "Hi", body: "Thanks!" };
+const draft = {
+  to: "",
+  cc: "",
+  bcc: "",
+  subject: "Hi",
+  body: "Thanks!",
+  html: "",
+  attachments: [],
+};
 
 describe("createDemoBackend", () => {
   it("remembers changes between calls", async () => {

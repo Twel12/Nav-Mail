@@ -1,6 +1,9 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use crate::model::{Draft, Person, Thread};
+use crate::{
+    error::{Error, Result},
+    model::{Draft, OutgoingAttachment, Person, Thread},
+};
 
 pub struct Outgoing<'a> {
     pub from: &'a Person,
@@ -33,12 +36,23 @@ impl<'a> Outgoing<'a> {
         }
     }
 
-    pub fn build(&self) -> String {
+    pub fn build(&self) -> Result<String> {
         build(self)
     }
 }
 
-fn build(message: &Outgoing) -> String {
+struct Part {
+    headers: Vec<String>,
+    body: String,
+}
+
+impl Part {
+    fn render(&self) -> String {
+        format!("{}\r\n\r\n{}", self.headers.join("\r\n"), self.body)
+    }
+}
+
+fn build(message: &Outgoing) -> Result<String> {
     let draft = message.draft;
     let mut headers = vec![format!(
         "From: {} <{}>",
@@ -50,25 +64,88 @@ fn build(message: &Outgoing) -> String {
             headers.push(format!("{name}: {}", clean(value)));
         }
     }
-    headers.extend([
-        format!("Subject: {}", encode_word(&draft.subject)),
-        "MIME-Version: 1.0".to_string(),
-        "Content-Type: text/plain; charset=UTF-8".to_string(),
-        "Content-Transfer-Encoding: base64".to_string(),
-    ]);
+    headers.push(format!("Subject: {}", encode_word(&draft.subject)));
     if let Some(id) = &message.in_reply_to {
         headers.push(format!("In-Reply-To: {}", clean(id)));
     }
     if let Some(references) = &message.references {
         headers.push(format!("References: {}", clean(references)));
     }
-    let body = STANDARD.encode(draft.body.as_bytes());
-    let lines: Vec<&str> = body
+    headers.push("MIME-Version: 1.0".to_string());
+
+    let mut content = text_part("plain", &draft.body);
+    if !draft.html.is_empty() {
+        content = multipart("alternative", vec![content, text_part("html", &draft.html)]);
+    }
+    if !draft.attachments.is_empty() {
+        let mut parts = vec![content];
+        for attachment in &draft.attachments {
+            parts.push(attachment_part(attachment)?);
+        }
+        content = multipart("mixed", parts);
+    }
+    headers.extend(content.headers);
+    Ok(format!(
+        "{}\r\n\r\n{}\r\n",
+        headers.join("\r\n"),
+        content.body
+    ))
+}
+
+fn text_part(subtype: &str, text: &str) -> Part {
+    Part {
+        headers: vec![
+            format!("Content-Type: text/{subtype}; charset=UTF-8"),
+            "Content-Transfer-Encoding: base64".to_string(),
+        ],
+        body: base64_lines(text.as_bytes()),
+    }
+}
+
+fn attachment_part(attachment: &OutgoingAttachment) -> Result<Part> {
+    let bytes = STANDARD
+        .decode(&attachment.data)
+        .map_err(|_| Error::BadAttachment)?;
+    let name = quoted(&attachment.filename);
+    Ok(Part {
+        headers: vec![
+            format!(
+                "Content-Type: {}; name=\"{name}\"",
+                clean(&attachment.mime_type)
+            ),
+            format!("Content-Disposition: attachment; filename=\"{name}\""),
+            "Content-Transfer-Encoding: base64".to_string(),
+        ],
+        body: base64_lines(&bytes),
+    })
+}
+
+fn multipart(subtype: &str, parts: Vec<Part>) -> Part {
+    let boundary = format!("mail-{:016x}", rand::random::<u64>());
+    let body = parts
+        .iter()
+        .map(|part| format!("--{boundary}\r\n{}\r\n", part.render()))
+        .collect::<String>();
+    Part {
+        headers: vec![format!(
+            "Content-Type: multipart/{subtype}; boundary=\"{boundary}\""
+        )],
+        body: format!("{body}--{boundary}--"),
+    }
+}
+
+fn base64_lines(bytes: &[u8]) -> String {
+    STANDARD
+        .encode(bytes)
         .as_bytes()
         .chunks(76)
         .map(|chunk| std::str::from_utf8(chunk).expect("base64 is ascii"))
-        .collect();
-    format!("{}\r\n\r\n{}\r\n", headers.join("\r\n"), lines.join("\r\n"))
+        .collect::<Vec<_>>()
+        .join("\r\n")
+}
+
+fn quoted(value: &str) -> String {
+    encode_word(value).replace(['"', '\\'], "_")
 }
 
 fn clean(value: &str) -> String {
@@ -89,6 +166,17 @@ mod tests {
     use super::*;
     use crate::model::{Folder, Message};
 
+    fn boundary(raw: &str, subtype: &str) -> String {
+        let marker = format!("multipart/{subtype}; boundary=\"");
+        let start = raw.find(&marker).unwrap() + marker.len();
+        raw[start..].split('"').next().unwrap().to_string()
+    }
+
+    fn decoded(part: &str) -> Vec<u8> {
+        let body = part.split("\r\n\r\n").nth(1).unwrap();
+        STANDARD.decode(body.replace("\r\n", "")).unwrap()
+    }
+
     fn alex() -> Person {
         Person {
             name: "Alex Morgan".into(),
@@ -103,6 +191,8 @@ mod tests {
             bcc: String::new(),
             subject: subject.into(),
             body: "Hello ✓".into(),
+            html: String::new(),
+            attachments: vec![],
         }
     }
 
@@ -137,7 +227,7 @@ mod tests {
 
     #[test]
     fn builds_a_plain_text_message() {
-        let raw = Outgoing::new(&alex(), &draft("Hi")).build();
+        let raw = Outgoing::new(&alex(), &draft("Hi")).build().unwrap();
         assert!(raw.contains("From: Alex Morgan <alex@example.com>\r\n"));
         assert!(raw.contains("To: maya@example.com\r\n"));
         assert!(raw.contains("Subject: Hi\r\n"));
@@ -153,14 +243,14 @@ mod tests {
             bcc: "boss@example.com".into(),
             ..draft("Hi")
         };
-        let raw = Outgoing::new(&alex(), &draft).build();
+        let raw = Outgoing::new(&alex(), &draft).build().unwrap();
         assert!(raw.contains("Cc: Leo <leo@example.com>, sam@example.com\r\n"));
         assert!(raw.contains("Bcc: boss@example.com\r\n"));
     }
 
     #[test]
     fn encodes_non_ascii_subjects() {
-        let raw = Outgoing::new(&alex(), &draft("Café ☕")).build();
+        let raw = Outgoing::new(&alex(), &draft("Café ☕")).build().unwrap();
         assert!(raw.contains("Subject: =?UTF-8?B?Q2Fmw6kg4piV?=\r\n"));
     }
 
@@ -170,7 +260,7 @@ mod tests {
             cc: "leo@example.com\r\nX-Evil: 1".into(),
             ..draft("Hi\r\nBcc: evil@example.com")
         };
-        let raw = Outgoing::new(&alex(), &draft).build();
+        let raw = Outgoing::new(&alex(), &draft).build().unwrap();
         assert!(!raw.contains("\r\nBcc:"));
         assert!(!raw.contains("\r\nX-Evil:"));
     }
@@ -182,6 +272,61 @@ mod tests {
         let reply = Outgoing::new(&alex, &draft).in_thread(&thread);
         assert_eq!(reply.in_reply_to.as_deref(), Some("<m2@x>"));
         assert_eq!(reply.references.as_deref(), Some("<m1@x> <m2@x>"));
-        assert!(reply.build().contains("In-Reply-To: <m2@x>\r\n"));
+        assert!(reply.build().unwrap().contains("In-Reply-To: <m2@x>\r\n"));
+    }
+
+    #[test]
+    fn sends_html_alongside_plain_text() {
+        let draft = Draft {
+            html: "<h1>Hello</h1>".into(),
+            ..draft("Hi")
+        };
+        let raw = Outgoing::new(&alex(), &draft).build().unwrap();
+        let boundary = boundary(&raw, "alternative");
+        let parts: Vec<&str> = raw.split(&format!("--{boundary}")).collect();
+        assert_eq!(parts.len(), 4);
+        assert!(parts[1].contains("Content-Type: text/plain; charset=UTF-8"));
+        assert_eq!(decoded(parts[1].trim()), "Hello ✓".as_bytes());
+        assert!(parts[2].contains("Content-Type: text/html; charset=UTF-8"));
+        assert_eq!(decoded(parts[2].trim()), b"<h1>Hello</h1>");
+        assert!(parts[3].starts_with("--"));
+    }
+
+    #[test]
+    fn attaches_files() {
+        let draft = Draft {
+            html: "<p>See attached</p>".into(),
+            attachments: vec![OutgoingAttachment {
+                filename: "Résumé \"final\".pdf".into(),
+                mime_type: "application/pdf\r\nX-Evil: 1".into(),
+                data: STANDARD.encode(b"%PDF-1.7"),
+            }],
+            ..draft("Hi")
+        };
+        let raw = Outgoing::new(&alex(), &draft).build().unwrap();
+        let mixed = boundary(&raw, "mixed");
+        let parts: Vec<&str> = raw.split(&format!("--{mixed}")).collect();
+        assert_eq!(parts.len(), 4);
+        assert!(parts[1].contains("multipart/alternative"));
+        let file = parts[2].trim();
+        assert!(file.contains("Content-Disposition: attachment; filename=\"=?UTF-8?B?"));
+        assert!(!raw.contains("\r\nX-Evil:"));
+        assert_eq!(decoded(file), b"%PDF-1.7");
+    }
+
+    #[test]
+    fn rejects_attachments_that_are_not_base64() {
+        let draft = Draft {
+            attachments: vec![OutgoingAttachment {
+                filename: "a.txt".into(),
+                mime_type: "text/plain".into(),
+                data: "not base64!".into(),
+            }],
+            ..draft("Hi")
+        };
+        assert!(matches!(
+            Outgoing::new(&alex(), &draft).build(),
+            Err(Error::BadAttachment)
+        ));
     }
 }

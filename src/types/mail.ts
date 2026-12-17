@@ -71,7 +71,16 @@ export interface Recipients {
   bcc: string;
 }
 
+export interface OutgoingAttachment {
+  filename: string;
+  mimeType: string;
+  size: number;
+  data: string;
+}
+
 export interface Draft extends Recipients {
   subject: string;
   body: string;
+  html: string;
+  attachments: OutgoingAttachment[];
 }

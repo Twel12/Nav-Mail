@@ -42,8 +42,17 @@ export function createMessage(from: Person, draft: Draft): Message {
     replyTo: [],
     date: Date.now(),
     snippet: snippet(draft.body),
-    hasAttachments: false,
-    body: { text: draft.body, html: null, attachments: [] },
+    hasAttachments: draft.attachments.length > 0,
+    body: {
+      text: draft.body,
+      html: draft.html || null,
+      attachments: draft.attachments.map(({ filename, mimeType, size }) => ({
+        id: crypto.randomUUID(),
+        filename,
+        mimeType,
+        size,
+      })),
+    },
   };
 }
 

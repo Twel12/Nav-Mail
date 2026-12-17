@@ -1,12 +1,15 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/Button";
+import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
+import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
 import { BlockEditor } from "@/features/editor/BlockEditor";
-import { type Block, blocksToText, newBlock } from "@/features/editor/blocks";
+import { type Block, blocksToHtml, blocksToText, newBlock } from "@/features/editor/blocks";
 import {
   forwardBody,
   forwardedText,
+  forwardHtml,
   type ReplyMode,
   replyFields,
 } from "@/features/mailbox/replies";
@@ -29,14 +32,26 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
   const [editing, setEditing] = useState(() => mode === "forward" || !hasRecipients(fields));
   const [blocks, setBlocks] = useState<Block[]>(() => [newBlock()]);
   const forwarding = mode === "forward" ? lastMessage(thread) : null;
+  const files = useDraftAttachments();
   const note = blocksToText(blocks);
-  const canSend = hasRecipients(fields) && (forwarding ? !needsBodies(thread) : note !== "");
+  const hasContent = note !== "" || files.attachments.length > 0;
+  const canSend =
+    hasRecipients(fields) && files.ready && (forwarding ? !needsBodies(thread) : hasContent);
   const { label, icon: Icon } = replyModes[mode];
 
   const submit = () => {
     if (!canSend) return;
-    const body = forwarding ? forwardBody(note, forwarding, thread.subject) : note;
-    send({ ...fields, ...trimRecipients(fields), body }, thread.id);
+    const noteHtml = blocksToHtml(blocks);
+    send(
+      {
+        ...fields,
+        ...trimRecipients(fields),
+        body: forwarding ? forwardBody(note, forwarding, thread.subject) : note,
+        html: forwarding ? forwardHtml(noteHtml, forwarding, thread.subject) : noteHtml,
+        attachments: files.attachments,
+      },
+      thread.id,
+    );
     onClose();
   };
 
@@ -81,7 +96,10 @@ export function ReplyBox({ thread, mode, onClose }: Props) {
       {forwarding && (
         <pre className="reply-box__forwarded">{forwardedText(forwarding, thread.subject)}</pre>
       )}
+      <DraftAttachmentList {...files} />
       <div className="reply-box__footer">
+        <AttachButton onFiles={files.add} />
+        <div className="reply-box__spacer" />
         <Button onClick={onClose}>Discard</Button>
         <Button variant="primary" onClick={submit} disabled={!canSend}>
           Send <kbd>⌘↵</kbd>

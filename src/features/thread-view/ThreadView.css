@@ -189,9 +189,13 @@
 
 .reply-box__footer {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
   margin-top: 8px;
+}
+
+.reply-box__spacer {
+  flex: 1;
 }
 
 @media (max-width: 760px) {
@@ -222,7 +226,7 @@
   }
 
   .message__body,
-  .message__body + .attachments {
+  .message__body + .message__body + .attachments {
     padding-left: 0;
   }
 
@@ -249,62 +253,6 @@
 .message__body + .attachments {
   margin-top: -8px;
   padding-left: 40px;
-}
-
-.attachment {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 320px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--text);
-  text-align: left;
-  background: none;
-  cursor: pointer;
-}
-
-.attachment:hover {
-  background: var(--hover);
-}
-
-.attachment:disabled {
-  cursor: progress;
-}
-
-.attachment__icon {
-  flex: none;
-  color: var(--text-2);
-}
-
-.attachment__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attachment__meta {
-  flex: none;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.attachment__spinner {
-  animation: spin 1s linear infinite;
-}
-
-.attachment__progress {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--accent);
-  transition: width 0.15s linear;
 }
 
 :root[data-theme="dark"] .email-frame__page:not(.email-frame__page--dark) {

@@ -4,9 +4,11 @@ import {
   type BlockType,
   applyMarkdownShortcut,
   backspaceAtStart,
+  blocksToHtml,
   blocksToText,
   convertBlock,
   nearestEditable,
+  newBlock,
   splitBlock,
 } from "./blocks";
 
@@ -113,5 +115,38 @@ describe("blocksToText", () => {
       block("bullet", "dot"),
     ];
     expect(blocksToText(blocks)).toBe("1. one\n2. two\nbreak\n1. again\n☑ done\n• dot");
+  });
+});
+
+describe("blocksToHtml", () => {
+  it("groups lists and escapes text", () => {
+    const blocks = [
+      newBlock("text"),
+      newBlock("h1", "Plan <v2>"),
+      newBlock("bullet", "one"),
+      newBlock("bullet", "two & more"),
+      newBlock("numbered", "first"),
+      { ...newBlock("todo", "ship"), checked: true },
+      newBlock("divider"),
+      newBlock("text", "line\nbreak"),
+      newBlock("text"),
+    ];
+    expect(blocksToHtml(blocks)).toBe(
+      "<h1>Plan &lt;v2&gt;</h1>" +
+        "<ul><li>one</li><li>two &amp; more</li></ul>" +
+        "<ol><li>first</li></ol>" +
+        '<ul style="list-style:none;padding-left:0"><li>☑ ship</li></ul>' +
+        "<hr>" +
+        "<div>line<br>break</div>",
+    );
+  });
+
+  it("keeps empty lines between paragraphs", () => {
+    const blocks = [newBlock("text", "a"), newBlock("text"), newBlock("text", "b")];
+    expect(blocksToHtml(blocks)).toBe("<div>a</div><div><br></div><div>b</div>");
+  });
+
+  it("is empty for an empty editor", () => {
+    expect(blocksToHtml([newBlock(), newBlock()])).toBe("");
   });
 });

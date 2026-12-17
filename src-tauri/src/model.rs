@@ -82,6 +82,18 @@ pub struct Draft {
     pub bcc: String,
     pub subject: String,
     pub body: String,
+    #[serde(default)]
+    pub html: String,
+    #[serde(default)]
+    pub attachments: Vec<OutgoingAttachment>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutgoingAttachment {
+    pub filename: String,
+    pub mime_type: String,
+    pub data: String,
 }
 
 #[derive(Debug, Serialize)]
