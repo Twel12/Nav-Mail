@@ -14,11 +14,12 @@ jobs:
         include:
           - name: linux
             os: ubuntu-22.04
-            args: --bundles appimage,deb
+            args: --bundles appimage,deb,rpm
             targets: ""
             path: |
               src-tauri/target/release/bundle/appimage/*.AppImage
               src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
           - name: macos
             os: macos-latest
             args: --target universal-apple-darwin --bundles dmg
