@@ -45,6 +45,13 @@ describe("mailboxReducer", () => {
     expect(next.threads).toEqual([updated, other]);
   });
 
+  it("keeps changes made while a thread was loading", () => {
+    const read = mailboxReducer(state, { type: "patch", id: thread.id, change: { unread: false } });
+    const loaded = { ...thread, unread: true, subject: "Loaded" };
+    const next = mailboxReducer(read, { type: "upsert", thread: loaded });
+    expect(next.threads[0]).toMatchObject({ unread: false, subject: "Loaded" });
+  });
+
   it("keeps loaded bodies when the list is reloaded", () => {
     const message = makeMessage();
     const loaded = makeThread({ messages: [message] });

@@ -80,7 +80,7 @@ pub async fn load_full_thread(gmail: &Gmail, store: &Store, id: &str) -> Result<
     let images = inline_images(&api);
     let mut thread = to_thread(api, true);
     embed_inline_images(gmail, &mut thread, images).await?;
-    store.upsert_threads(std::slice::from_ref(&thread))?;
+    store.save_loaded(&mut thread)?;
     Ok(thread)
 }
 

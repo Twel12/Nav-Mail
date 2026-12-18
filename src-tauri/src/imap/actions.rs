@@ -23,7 +23,7 @@ pub async fn load_thread(imap: &Imap, store: &Store, id: &str) -> Result<Thread>
         }
     }
     session.logout().await.ok();
-    store.upsert_threads(std::slice::from_ref(&thread))?;
+    store.save_loaded(&mut thread)?;
     Ok(thread)
 }
 

@@ -1,5 +1,5 @@
 import type { Thread, ThreadChange } from "@/types/mail";
-import { applyChange, mergeBodies, withoutBodies } from "./threads";
+import { applyChange, mergeBodies, stateOf, withoutBodies } from "./threads";
 
 export const KEEP_BODIES = 5;
 
@@ -31,7 +31,11 @@ export function mailboxReducer(state: MailboxState, action: MailboxAction): Mail
       const recent = [thread.id, ...opened.filter((id) => id !== thread.id)];
       const evicted = new Set(recent.slice(KEEP_BODIES));
       const updated = threads.map((t) =>
-        t.id === thread.id ? thread : evicted.has(t.id) ? withoutBodies(t) : t,
+        t.id === thread.id
+          ? { ...thread, ...stateOf(t) }
+          : evicted.has(t.id)
+            ? withoutBodies(t)
+            : t,
       );
       const exists = threads.some((t) => t.id === thread.id);
       return {

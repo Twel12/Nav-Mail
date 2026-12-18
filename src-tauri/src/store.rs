@@ -317,6 +317,15 @@ impl Store {
         Ok(())
     }
 
+    pub fn save_loaded(&self, thread: &mut Thread) -> Result<()> {
+        if let Some(stored) = self.thread_without_bodies(&thread.id)? {
+            thread.folder = stored.folder;
+            thread.unread = stored.unread;
+            thread.starred = stored.starred;
+        }
+        self.upsert_threads(std::slice::from_ref(thread))
+    }
+
     pub fn snooze(&self, id: &str, until: i64) -> Result<()> {
         self.with(|db| {
             db.execute(
@@ -509,6 +518,24 @@ mod tests {
             ["new", "old"]
         );
         assert!(threads.iter().all(|t| !t.has_bodies()));
+    }
+
+    #[test]
+    fn keeps_changes_made_while_a_thread_was_loading() {
+        let store = Store::in_memory().unwrap();
+        store.upsert_threads(&[thread("t", 1, None)]).unwrap();
+        let mut loading = store.thread("t").unwrap().unwrap();
+        let read = ThreadChange {
+            unread: Some(false),
+            starred: Some(true),
+            ..Default::default()
+        };
+        store.update_thread("t", &read).unwrap();
+        loading.messages[0].body = thread("t", 1, Some("hello")).messages[0].body.clone();
+        store.save_loaded(&mut loading).unwrap();
+        let saved = store.thread("t").unwrap().unwrap();
+        assert_eq!((saved.unread, saved.starred), (false, true));
+        assert_eq!(loading, saved);
     }
 
     #[test]
