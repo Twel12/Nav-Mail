@@ -1,4 +1,13 @@
-import { Archive, File, type LucideIcon, OctagonAlert, Send, Star, Trash2 } from "lucide-react";
+import {
+  AlarmClock,
+  Archive,
+  File,
+  type LucideIcon,
+  OctagonAlert,
+  Send,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { LabelDot } from "@/components/LabelTag";
 import type { Account, Label, Person, Thread, View } from "@/types/mail";
@@ -9,10 +18,11 @@ export const inInbox =
   (thread) =>
     thread.folder === "inbox" && thread.labels.includes(labelId);
 
-type FolderId = "starred" | "drafts" | "sent" | "all" | "spam" | "trash";
+type FolderId = "starred" | "snoozed" | "drafts" | "sent" | "all" | "spam" | "trash";
 
 const folders: [FolderId, string, LucideIcon][] = [
   ["starred", "Starred", Star],
+  ["snoozed", "Snoozed", AlarmClock],
   ["drafts", "Drafts", File],
   ["sent", "Sent", Send],
   ["all", "All mail", Archive],
@@ -20,12 +30,17 @@ const folders: [FolderId, string, LucideIcon][] = [
   ["trash", "Trash", Trash2],
 ];
 
-export function folderViews(matches: Record<FolderId, View["matches"]>): View[] {
+const snoozed: View["matches"] = (thread) => thread.snoozedUntil !== undefined;
+
+export function folderViews(
+  matches: Record<Exclude<FolderId, "snoozed">, View["matches"]>,
+): View[] {
+  const all = { ...matches, snoozed };
   return folders.map(([id, name, Icon]) => ({
     id,
     name,
     icon: <Icon size={16} />,
-    matches: matches[id],
+    matches: all[id],
   }));
 }
 

@@ -1,4 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { toCommandError } from "@/lib/errors";
 import { keyedQueue } from "@/lib/keyedQueue";
 import type { BlockedSender, Label, Thread, ThreadChange } from "@/types/mail";
@@ -17,7 +25,11 @@ interface Props {
 }
 
 export function MailboxProvider({ backend, onAccountsChanged, children }: Props) {
-  const [{ threads }, dispatch] = useReducer(mailboxReducer, { threads: [], opened: [] });
+  const [{ threads: loadedThreads }, dispatch] = useReducer(mailboxReducer, {
+    threads: [],
+    opened: [],
+  });
+  const [snoozes, setSnoozes] = useState<Record<string, number>>({});
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
@@ -28,10 +40,11 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const refresh = useCallback(
     () =>
-      Promise.all([backend.listThreads(), backend.listLabels()]).then(
-        ([nextThreads, nextLabels]) => {
+      Promise.all([backend.listThreads(), backend.listLabels(), backend.listSnoozes()]).then(
+        ([nextThreads, nextLabels, nextSnoozes]) => {
           dispatch({ type: "load", threads: nextThreads });
           setLabels(nextLabels);
+          setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
           setLoaded(true);
         },
       ),
@@ -60,7 +73,24 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     });
   }, [backend, fail]);
 
+  const threads = useMemo(
+    () =>
+      loadedThreads.map((thread) =>
+        thread.id in snoozes ? { ...thread, snoozedUntil: snoozes[thread.id] } : thread,
+      ),
+    [loadedThreads, snoozes],
+  );
+
+  const setSnooze = (id: string, until?: number) =>
+    setSnoozes((current) => {
+      const next = { ...current };
+      if (until) next[id] = until;
+      else delete next[id];
+      return next;
+    });
+
   const modify = (id: string, change: ThreadChange) => {
+    if (change.folder) setSnooze(id);
     dispatch({ type: "patch", id, change });
     enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
   };
@@ -141,6 +171,11 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     moveToInbox: (id) => modify(id, { folder: "inbox" }),
     setUnread: (id, unread) => modify(id, { unread }),
     setStarred: (id, starred) => modify(id, { starred }),
+    snooze: (id, until) => {
+      setSnooze(id, until);
+      dispatch({ type: "patch", id, change: { folder: "archive" } });
+      enqueue(id, () => backend.snooze(id, until)).catch(fail);
+    },
     blocked,
     block: (id, email) => {
       const thread = threads.find((t) => t.id === id)!;

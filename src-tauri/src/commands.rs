@@ -5,10 +5,12 @@ use crate::{
     attachments, background,
     error::Result,
     model::{
-        Account, Attachment, Draft, Label, SavedDraft, Servers, Session, Thread, ThreadChange,
+        Account, Attachment, Draft, Label, SavedDraft, Servers, Session, Snooze, Thread,
+        ThreadChange,
     },
     remote, session,
     settings::{Settings, SettingsStore},
+    snooze,
     state::AppState,
 };
 
@@ -98,7 +100,26 @@ pub async fn modify_thread(
     change: ThreadChange,
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
+    if change.folder.is_some() {
+        mailbox.store.unsnooze(&id)?;
+    }
     remote::modify(&mailbox, &id, &change).await
+}
+
+#[tauri::command]
+pub async fn snooze_thread(
+    state: AppStateRef<'_>,
+    account: String,
+    id: String,
+    until: i64,
+) -> Result<()> {
+    let mailbox = state.mailbox(&account)?;
+    snooze::snooze(&mailbox, &id, until).await
+}
+
+#[tauri::command]
+pub fn list_snoozes(state: AppStateRef, account: String) -> Result<Vec<Snooze>> {
+    state.mailbox(&account)?.store.snoozes()
 }
 
 #[tauri::command]

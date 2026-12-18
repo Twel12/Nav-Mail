@@ -1,0 +1,65 @@
+.modal.snooze {
+  width: min(360px, 100%);
+  margin-top: 12vh;
+}
+
+.snooze__header {
+  padding: 14px 16px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.snooze__options {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 6px;
+}
+
+.snooze__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.snooze__option:hover,
+.snooze__option:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.snooze__time {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.snooze__custom {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.snooze__input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-input);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  color-scheme: light dark;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { BlockedSender, Folder } from "@/types/mail";
-import { blockAction, threadActions } from "./threadActions";
+import { blockAction, snoozeAction, threadActions } from "./threadActions";
 
 function ops() {
   return {
@@ -11,6 +11,7 @@ function ops() {
     moveToInbox: vi.fn(),
     setUnread: vi.fn(),
     setStarred: vi.fn(),
+    pickSnooze: vi.fn(),
   };
 }
 
@@ -18,11 +19,18 @@ const ids = (folder: Folder) => threadActions([makeThread({ folder })], ops()).m
 
 describe("threadActions", () => {
   it("offers archive and delete in the inbox", () => {
-    expect(ids("inbox")).toEqual(["archive", "spam", "trash", "toggleRead", "star"]);
+    expect(ids("inbox")).toEqual(["archive", "snooze", "spam", "trash", "toggleRead", "star"]);
   });
 
   it("offers move to inbox outside the inbox", () => {
-    expect(ids("archive")).toEqual(["moveToInbox", "spam", "trash", "toggleRead", "star"]);
+    expect(ids("archive")).toEqual([
+      "moveToInbox",
+      "snooze",
+      "spam",
+      "trash",
+      "toggleRead",
+      "star",
+    ]);
   });
 
   it("offers not spam and delete in spam", () => {
@@ -95,11 +103,35 @@ describe("threadActions on a selection", () => {
   });
 
   it("describes what can be undone", () => {
-    const [archive, spam, trash, read] = threadActions([makeThread()], ops());
+    const [archive, snooze, spam, trash, read] = threadActions([makeThread()], ops());
     expect(archive.done!(1)).toBe("Archived 1 conversation");
+    expect(snooze.done).toBeUndefined();
     expect(spam.done!(3)).toBe("Reported 3 conversations as spam");
     expect(trash.done!(2)).toBe("Deleted 2 conversations");
     expect(read.done).toBeUndefined();
+  });
+
+  it("asks when to snooze, then snoozes every selected thread", () => {
+    const threads = [makeThread(), makeThread()];
+    const mailbox = ops();
+    const ask = threadActions(threads, mailbox).find((action) => action.id === "snooze")!;
+    ask.run();
+    expect(mailbox.pickSnooze).toHaveBeenCalledWith(threads);
+    expect(ask.removes).toBe(false);
+
+    const snooze = vi.fn();
+    const until = new Date(2026, 11, 19, 8).getTime();
+    const snoozed = snoozeAction(threads, until, snooze);
+    snoozed.run();
+    expect(snooze.mock.calls).toEqual(threads.map((thread) => [thread.id, until]));
+    expect(snoozed.removes).toBe(true);
+    expect(snoozed.done!(2)).toMatch(/^Snoozed 2 conversations until /);
+  });
+
+  it("does not snooze sent mail, drafts, spam or trash", () => {
+    for (const folder of ["sent", "drafts", "spam", "trash"] as const) {
+      expect(ids(folder)).not.toContain("snooze");
+    }
   });
 
   it("archives every selected thread", () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dateGroup, formatSize, initials, snippet } from "./format";
+import { dateGroup, formatSize, formatSnoozeTime, initials, snippet } from "./format";
 
 describe("dateGroup", () => {
   beforeEach(() => {
@@ -45,5 +45,20 @@ describe("formatSize", () => {
     [1536 * 1024 * 1024, "1.5 GB"],
   ])("formats %i bytes as %s", (bytes, text) => {
     expect(formatSize(bytes)).toBe(text);
+  });
+});
+
+describe("formatSnoozeTime", () => {
+  const now = new Date(2026, 11, 16, 9, 40).getTime();
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+
+  it("says today or tomorrow when it is close", () => {
+    expect(formatSnoozeTime(at(16, 12), now)).toMatch(/^today, /);
+    expect(formatSnoozeTime(at(17, 8), now)).toMatch(/^tomorrow, /);
+  });
+
+  it("names the weekday within a week, then the date", () => {
+    expect(formatSnoozeTime(at(19, 8), now)).toMatch(/^Saturday, /);
+    expect(formatSnoozeTime(at(30, 8), now)).toMatch(/^Dec 30, /);
   });
 });

@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
     error::Result,
-    model::{Body, Label, Person, Thread, ThreadChange},
+    model::{Body, Label, Person, Snooze, Thread, ThreadChange},
 };
 
 const SCHEMA: &str = "
@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS imap_messages (
     seen INTEGER NOT NULL,
     flagged INTEGER NOT NULL,
     PRIMARY KEY (mailbox, uid)
+);
+CREATE TABLE IF NOT EXISTS snoozes (
+    thread_id TEXT PRIMARY KEY,
+    until INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
@@ -307,11 +311,40 @@ impl Store {
         Ok(())
     }
 
+    pub fn snooze(&self, id: &str, until: i64) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT OR REPLACE INTO snoozes (thread_id, until) VALUES (?1, ?2)",
+                params![id, until],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn unsnooze(&self, id: &str) -> Result<()> {
+        self.with(|db| db.execute("DELETE FROM snoozes WHERE thread_id = ?1", [id]))?;
+        Ok(())
+    }
+
+    pub fn snoozes(&self) -> Result<Vec<Snooze>> {
+        self.with(|db| {
+            db.prepare("SELECT thread_id, until FROM snoozes ORDER BY until")?
+                .query_map([], |row| {
+                    Ok(Snooze {
+                        thread_id: row.get(0)?,
+                        until: row.get(1)?,
+                    })
+                })?
+                .collect()
+        })
+    }
+
     pub fn clear(&self) -> Result<()> {
         self.with(|db| {
             db.execute_batch(
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
-                 DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;",
+                 DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
+                 DELETE FROM snoozes;",
             )
         })
     }
@@ -321,6 +354,27 @@ impl Store {
 mod tests {
     use super::*;
     use crate::model::{Attachment, Folder, Message};
+
+    #[test]
+    fn keeps_one_snooze_per_thread_until_cleared() {
+        let store = Store::in_memory().unwrap();
+        store.snooze("t1", 2_000).unwrap();
+        store.snooze("t2", 1_000).unwrap();
+        store.snooze("t1", 3_000).unwrap();
+        let until = |store: &Store| -> Vec<(String, i64)> {
+            store
+                .snoozes()
+                .unwrap()
+                .into_iter()
+                .map(|s| (s.thread_id, s.until))
+                .collect()
+        };
+        assert_eq!(until(&store), [("t2".into(), 1_000), ("t1".into(), 3_000)]);
+        store.unsnooze("t2").unwrap();
+        assert_eq!(until(&store), [("t1".into(), 3_000)]);
+        store.clear().unwrap();
+        assert!(store.snoozes().unwrap().is_empty());
+    }
 
     fn person(email: &str) -> Person {
         Person {

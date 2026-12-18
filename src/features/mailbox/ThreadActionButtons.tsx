@@ -1,4 +1,5 @@
 import { IconButton } from "@/components/IconButton";
+import { usePickSnooze } from "@/features/snooze/snoozeContext";
 import { cx } from "@/lib/cx";
 import type { Thread } from "@/types/mail";
 import { type ThreadAction, threadActions } from "./threadActions";
@@ -14,10 +15,11 @@ interface Props {
 
 export function ThreadActionButtons({ threads, iconSize, className, onAction }: Props) {
   const mailbox = useMailbox();
+  const pickSnooze = usePickSnooze();
 
   return (
     <div className={cx("thread-actions", className)}>
-      {threadActions(threads, mailbox).map((action) => (
+      {threadActions(threads, { ...mailbox, pickSnooze }).map((action) => (
         <IconButton
           key={action.id}
           icon={action.icon}

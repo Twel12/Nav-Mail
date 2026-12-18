@@ -7,6 +7,7 @@ import { demoFolders, demoViews } from "./demoViews";
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
   let threads = initialThreads;
   let blocked: BlockedSender[] = [];
+  const snoozes = new Map<string, number>();
   let listener: SyncListener | undefined;
   const drafts = new Map<string, Draft>();
   const find = (id: string) => threads.find((thread) => thread.id === id)!;
@@ -51,7 +52,13 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       );
     },
     modifyThread: async (id, change) => {
+      if (change.folder) snoozes.delete(id);
       save(applyChange(find(id), change));
+    },
+    listSnoozes: async () => [...snoozes].map(([threadId, until]) => ({ threadId, until })),
+    snooze: async (id, until) => {
+      snoozes.set(id, until);
+      save(applyChange(find(id), { folder: "archive" }));
     },
     send: async (_from, draft, threadId, draftId) => {
       const draftThread = draftId ? holding(draftId) : undefined;

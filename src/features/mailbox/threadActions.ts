@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   Archive,
   ArchiveRestore,
   type LucideIcon,
@@ -12,12 +13,22 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
+import { formatSnoozeTime } from "@/lib/format";
 import type { Thread } from "@/types/mail";
 import type { Mailbox } from "./mailboxContext";
 import { accountOf, canReportSpam, correspondent } from "./selectors";
 
 export interface ThreadAction {
-  id: "archive" | "moveToInbox" | "spam" | "trash" | "toggleRead" | "star" | "block" | "unblock";
+  id:
+    | "archive"
+    | "moveToInbox"
+    | "snooze"
+    | "spam"
+    | "trash"
+    | "toggleRead"
+    | "star"
+    | "block"
+    | "unblock";
   label: string;
   icon: LucideIcon;
   hotkey?: string;
@@ -34,7 +45,7 @@ const conversations = (count: number) =>
 type Operations = Pick<
   Mailbox,
   "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred"
->;
+> & { pickSnooze: (threads: Thread[]) => void };
 
 const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>> = {
   trash: ["Restore", Undo2],
@@ -70,6 +81,17 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       removes: true,
       run: forEach(ops.moveToInbox),
       done: (n) => `Moved ${conversations(n)} to the inbox`,
+    });
+  }
+
+  if (every((thread) => thread.folder === "inbox" || thread.folder === "archive")) {
+    actions.push({
+      id: "snooze",
+      label: "Snooze",
+      icon: AlarmClock,
+      hotkey: "h",
+      removes: false,
+      run: () => ops.pickSnooze(threads),
     });
   }
 
@@ -120,6 +142,21 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
   );
 
   return actions;
+}
+
+export function snoozeAction(
+  threads: Thread[],
+  until: number,
+  snooze: Mailbox["snooze"],
+): ThreadAction {
+  return {
+    id: "snooze",
+    label: "Snooze",
+    icon: AlarmClock,
+    removes: true,
+    run: () => threads.forEach((thread) => snooze(thread.id, until)),
+    done: (n) => `Snoozed ${conversations(n)} until ${formatSnoozeTime(until)}`,
+  };
 }
 
 export function blockAction(

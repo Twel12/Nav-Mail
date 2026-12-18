@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
-import type { Account, Label, SavedDraft } from "@/types/mail";
+import type { Account, Label, SavedDraft, Snooze } from "@/types/mail";
 import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import { splitId, type StoredThread, tagId, tagThread } from "./ids";
 import { addImapAccount, removeAccount, type Session, signIn } from "./session";
@@ -52,6 +52,13 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       );
     },
     modifyThread: (threadId, change) => invoke("modify_thread", { ...splitId(threadId), change }),
+    listSnoozes: () =>
+      perAccount(({ id }) =>
+        invoke<Snooze[]>("list_snoozes", { account: id }).then((snoozes) =>
+          snoozes.map((snooze) => ({ ...snooze, threadId: tagId(id, snooze.threadId) })),
+        ),
+      ),
+    snooze: (threadId, until) => invoke("snooze_thread", { ...splitId(threadId), until }),
     send: (from, draft, threadId, draftId) =>
       invoke<StoredThread>("send_message", {
         account: from,

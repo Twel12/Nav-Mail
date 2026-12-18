@@ -2,6 +2,7 @@ import type {
   Account,
   Attachment,
   BlockedSender,
+  Snooze,
   Draft,
   ImapLogin,
   Label,
@@ -29,6 +30,8 @@ export interface MailBackend {
   loadThread: (id: string) => Promise<Thread>;
   search: (query: string) => Promise<Thread[]>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
+  listSnoozes: () => Promise<Snooze[]>;
+  snooze: (id: string, until: number) => Promise<void>;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
   saveDraft: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
   deleteDraft: (id: string) => Promise<void>;

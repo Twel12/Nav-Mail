@@ -2,6 +2,7 @@ import { PanelRightOpen } from "lucide-react";
 import { ContextMenu, type MenuItem } from "@/components/ContextMenu";
 import { blockAction, type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { usePickSnooze } from "@/features/snooze/snoozeContext";
 import type { Thread } from "@/types/mail";
 
 interface Props {
@@ -15,10 +16,11 @@ interface Props {
 
 export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: Props) {
   const mailbox = useMailbox();
+  const pickSnooze = usePickSnooze();
   const [thread] = threads;
   const single = threads.length === 1;
   const block = single && blockAction(thread, mailbox);
-  const actions = threadActions(threads, mailbox).map(toItem);
+  const actions = threadActions(threads, { ...mailbox, pickSnooze }).map(toItem);
   const open: MenuItem = {
     id: "open",
     label: "Open",

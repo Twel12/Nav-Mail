@@ -2,7 +2,7 @@ import { Paperclip, Square, SquareCheck, Star } from "lucide-react";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
-import { formatListDate } from "@/lib/format";
+import { formatListDate, formatSnoozeTime } from "@/lib/format";
 import {
   accountOf,
   hasAttachments,
@@ -97,7 +97,7 @@ export function ThreadRow({
           <Paperclip size={13} className="thread-row__clip" aria-label="Has attachments" />
         )}
         {thread.starred && <Star size={13} className="thread-row__star" />}
-        {formatListDate(last.date)}
+        {thread.snoozedUntil ? formatSnoozeTime(thread.snoozedUntil) : formatListDate(last.date)}
       </span>
       <ThreadActionButtons
         threads={[thread]}

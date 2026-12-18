@@ -5,13 +5,15 @@ import { CommandPalette } from "@/features/command-palette/CommandPalette";
 import { Composer } from "@/features/composer/Composer";
 import { isDraftOnly, lastMessage, threadsInView } from "@/features/mailbox/selectors";
 import { stateOf, type ThreadState } from "@/features/mailbox/threads";
-import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
+import { snoozeAction, type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
 import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Settings } from "@/features/settings/Settings";
+import { SnoozeContext } from "@/features/snooze/snoozeContext";
+import { SnoozePicker } from "@/features/snooze/SnoozePicker";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
@@ -52,6 +54,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [snoozing, setSnoozing] = useState<Thread[] | null>(null);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [readHere, setReadHere] = useState<string[]>([]);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -146,7 +149,12 @@ export function App() {
   const compose = () => setComposing({});
   const search = () => setPaletteOpen(true);
   const openSettings = () => setSettingsOpen(true);
-  const shortcutsEnabled = !composing && !paletteOpen && !settingsOpen;
+  const shortcutsEnabled = !composing && !paletteOpen && !settingsOpen && !snoozing;
+
+  const snoozeUntil = (until: number) => {
+    runAction(snoozing!, snoozeAction(snoozing!, until, mailbox.snooze));
+    setSnoozing(null);
+  };
 
   useAppMenu({ settings: openSettings, compose, sync: mailbox.sync, search });
 
@@ -170,110 +178,113 @@ export function App() {
   };
   const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
   if (targets.length) {
-    for (const action of threadActions(targets, mailbox)) {
+    for (const action of threadActions(targets, { ...mailbox, pickSnooze: setSnoozing })) {
       if (action.hotkey) hotkeys[action.hotkey] = () => runAction(targets, action);
     }
   }
   useHotkeys(hotkeys, shortcutsEnabled);
 
   return (
-    <div className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}>
-      <Sidebar
-        activeView={view}
-        open={sidebarOpen}
-        theme={theme}
-        onSelectView={selectView}
-        onCompose={compose}
-        onSearch={search}
-        onToggleTheme={toggleTheme}
-        onOpenSettings={openSettings}
-        onClose={() => setSidebarOpen(false)}
-      />
-      <main className="app__main">
-        <ThreadList
-          key={view.id}
-          view={view}
-          threads={threads}
-          selectedId={nav.selectedId}
-          openId={nav.openId}
-          selection={selection}
-          onOpen={open}
-          onAction={runAction}
-          onMenu={() => setSidebarOpen(true)}
+    <SnoozeContext.Provider value={setSnoozing}>
+      <div className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}>
+        <Sidebar
+          activeView={view}
+          open={sidebarOpen}
+          theme={theme}
+          onSelectView={selectView}
           onCompose={compose}
-          layout={layout}
-          onToggleLayout={toggleLayout}
-          unreadOnly={unreadOnly}
-          onToggleUnreadOnly={toggleUnreadOnly}
-        />
-        {!nav.openThread && layout === "split" && (
-          <div className="app__empty-pane" data-tauri-drag-region />
-        )}
-        {nav.openThread && (
-          <ThreadView
-            key={`${nav.openThread.id}:${resumed?.key ?? ""}`}
-            resume={resumed?.threadId === nav.openThread.id ? resumed.draft : undefined}
-            thread={nav.openThread}
-            onClose={nav.close}
-            onStep={nav.step}
-            onAction={runAction}
-            hotkeysEnabled={shortcutsEnabled}
-            theme={theme}
-          />
-        )}
-      </main>
-
-      {mailbox.unsent ? (
-        <Toast
-          key={mailbox.unsent.key}
-          message="Sending…"
-          action="Undo"
-          hotkey="Z"
-          duration={undoSendSeconds() * 1000}
-          onAction={undoSend}
-          onDismiss={noop}
-        />
-      ) : (
-        undo && (
-          <Toast
-            key={undo.key}
-            message={undo.message}
-            action="Undo"
-            hotkey="Z"
-            onAction={undoLast}
-            onDismiss={dismissUndo}
-          />
-        )
-      )}
-      {composing && (
-        <Composer
-          saved={composing.saved}
-          from={composing.from}
-          onClose={() => setComposing(null)}
-        />
-      )}
-      {settingsOpen && (
-        <Settings
-          themeChoice={choice}
-          layout={layout}
-          onThemeChoice={setChoice}
-          onLayout={setLayout}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-      {paletteOpen && (
-        <CommandPalette
-          onClose={() => setPaletteOpen(false)}
-          onCompose={compose}
+          onSearch={search}
           onToggleTheme={toggleTheme}
           onOpenSettings={openSettings}
-          unreadOnly={unreadOnly}
-          onToggleUnreadOnly={toggleUnreadOnly}
-          onSelectView={selectView}
-          onSelectPerson={(person) => selectView(personView(person))}
-          onOpenThread={openFromPalette}
+          onClose={() => setSidebarOpen(false)}
         />
-      )}
-    </div>
+        <main className="app__main">
+          <ThreadList
+            key={view.id}
+            view={view}
+            threads={threads}
+            selectedId={nav.selectedId}
+            openId={nav.openId}
+            selection={selection}
+            onOpen={open}
+            onAction={runAction}
+            onMenu={() => setSidebarOpen(true)}
+            onCompose={compose}
+            layout={layout}
+            onToggleLayout={toggleLayout}
+            unreadOnly={unreadOnly}
+            onToggleUnreadOnly={toggleUnreadOnly}
+          />
+          {!nav.openThread && layout === "split" && (
+            <div className="app__empty-pane" data-tauri-drag-region />
+          )}
+          {nav.openThread && (
+            <ThreadView
+              key={`${nav.openThread.id}:${resumed?.key ?? ""}`}
+              resume={resumed?.threadId === nav.openThread.id ? resumed.draft : undefined}
+              thread={nav.openThread}
+              onClose={nav.close}
+              onStep={nav.step}
+              onAction={runAction}
+              hotkeysEnabled={shortcutsEnabled}
+              theme={theme}
+            />
+          )}
+        </main>
+
+        {mailbox.unsent ? (
+          <Toast
+            key={mailbox.unsent.key}
+            message="Sending…"
+            action="Undo"
+            hotkey="Z"
+            duration={undoSendSeconds() * 1000}
+            onAction={undoSend}
+            onDismiss={noop}
+          />
+        ) : (
+          undo && (
+            <Toast
+              key={undo.key}
+              message={undo.message}
+              action="Undo"
+              hotkey="Z"
+              onAction={undoLast}
+              onDismiss={dismissUndo}
+            />
+          )
+        )}
+        {composing && (
+          <Composer
+            saved={composing.saved}
+            from={composing.from}
+            onClose={() => setComposing(null)}
+          />
+        )}
+        {settingsOpen && (
+          <Settings
+            themeChoice={choice}
+            layout={layout}
+            onThemeChoice={setChoice}
+            onLayout={setLayout}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+        {paletteOpen && (
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            onCompose={compose}
+            onToggleTheme={toggleTheme}
+            onOpenSettings={openSettings}
+            unreadOnly={unreadOnly}
+            onToggleUnreadOnly={toggleUnreadOnly}
+            onSelectView={selectView}
+            onSelectPerson={(person) => selectView(personView(person))}
+            onOpenThread={openFromPalette}
+          />
+        )}
+        {snoozing && <SnoozePicker onPick={snoozeUntil} onClose={() => setSnoozing(null)} />}
+      </div>
+    </SnoozeContext.Provider>
   );
 }

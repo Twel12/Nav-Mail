@@ -78,6 +78,12 @@ export interface Thread {
   folder: Folder;
   unread: boolean;
   starred: boolean;
+  snoozedUntil?: number;
+}
+
+export interface Snooze {
+  threadId: string;
+  until: number;
 }
 
 export interface View {

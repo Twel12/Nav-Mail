@@ -16,6 +16,7 @@ mod remote;
 mod session;
 mod settings;
 mod smtp;
+mod snooze;
 mod state;
 mod store;
 mod tray;
@@ -87,6 +88,8 @@ pub fn run() {
             commands::open_draft,
             commands::save_attachment,
             commands::gmail_signature,
+            commands::snooze_thread,
+            commands::list_snoozes,
             commands::list_blocked,
             commands::block_sender,
             commands::unblock_sender,

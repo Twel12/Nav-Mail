@@ -36,6 +36,7 @@ export interface Mailbox {
   moveToInbox: (id: string) => void;
   setUnread: (id: string, unread: boolean) => void;
   setStarred: (id: string, starred: boolean) => void;
+  snooze: (id: string, until: number) => void;
   block: (id: string, email: string) => void;
   blockAddress: (account: string, email: string) => void;
   unblock: (account: string, email: string) => void;

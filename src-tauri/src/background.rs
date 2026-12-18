@@ -9,6 +9,7 @@ use crate::{
     notifications,
     remote::{self, NewMail},
     settings::SettingsStore,
+    snooze,
     state::{AppState, Mailbox},
 };
 
@@ -24,6 +25,7 @@ pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     let polled = Arc::clone(&mailbox);
     tauri::async_runtime::spawn(async move {
         while polled.is_open() {
+            wake_snoozed(&poller, &polled).await;
             sync_now(&poller, &polled).await.ok();
             tokio::time::sleep(INTERVAL).await;
         }
@@ -101,6 +103,24 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
         Err(error) => eprintln!("backfill failed for {account}: {error:?}"),
     }
     Ok(())
+}
+
+async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox) {
+    match snooze::wake(mailbox).await {
+        Ok(woken) if woken.is_empty() => {}
+        Ok(woken) => {
+            if app.state::<SettingsStore>().get().notify {
+                notifications::show(app, "Back from snooze", &woken.join("\n"));
+            }
+            if let Err(error) = finished(app, mailbox, true) {
+                eprintln!("could not report snoozed mail: {error}");
+            }
+        }
+        Err(error) => eprintln!(
+            "could not wake snoozed mail for {}: {error:?}",
+            mailbox.account.id
+        ),
+    }
 }
 
 fn finished(app: &AppHandle, mailbox: &Mailbox, changed: bool) -> tauri::Result<()> {

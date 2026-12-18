@@ -70,6 +70,13 @@ pub struct Thread {
     pub starred: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snooze {
+    pub thread_id: String,
+    pub until: i64,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ThreadChange {
     pub folder: Option<Folder>,

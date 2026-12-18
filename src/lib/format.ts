@@ -31,6 +31,16 @@ export function formatLongDate(ts: number) {
   return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+export function formatSnoozeTime(ts: number, now = Date.now()) {
+  const date = new Date(ts);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const days = Math.round((startOfDay(ts) - startOfDay(now)) / DAY);
+  if (days === 0) return `today, ${time}`;
+  if (days === 1) return `tomorrow, ${time}`;
+  if (days < 7) return `${date.toLocaleDateString(undefined, { weekday: "long" })}, ${time}`;
+  return `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+}
+
 export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   const units = ["KB", "MB", "GB"];
