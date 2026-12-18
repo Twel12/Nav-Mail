@@ -62,4 +62,5 @@ fn icon(app: &App) -> Image<'static> {
     app.default_window_icon()
         .expect("the bundle sets an app icon")
         .clone()
+        .to_owned()
 }
