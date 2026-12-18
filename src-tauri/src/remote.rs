@@ -181,14 +181,20 @@ pub async fn signature(mailbox: &Mailbox) -> Result<String> {
 pub async fn blocked(mailbox: &Mailbox) -> Result<Vec<String>> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail.blocked_senders().await,
-        Remote::Imap(_) => Ok(Vec::new()),
+        Remote::Imap(_) => mailbox.store.blocked_senders(),
     }
 }
 
 pub async fn block(mailbox: &Mailbox, email: &str) -> Result<()> {
-    gmail_only(mailbox)?.block_sender(email).await
+    match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail.block_sender(email).await,
+        Remote::Imap(_) => mailbox.store.block_sender(email),
+    }
 }
 
 pub async fn unblock(mailbox: &Mailbox, email: &str) -> Result<()> {
-    gmail_only(mailbox)?.unblock_sender(email).await
+    match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail.unblock_sender(email).await,
+        Remote::Imap(_) => mailbox.store.unblock_sender(email),
+    }
 }

@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS scheduled (
     draft TEXT NOT NULL,
     send_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS blocked (
+    email TEXT PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL,
@@ -354,6 +357,34 @@ impl Store {
         })
     }
 
+    pub fn block_sender(&self, email: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT OR IGNORE INTO blocked (email) VALUES (?1)",
+                [email.to_lowercase()],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn unblock_sender(&self, email: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "DELETE FROM blocked WHERE email = ?1",
+                [email.to_lowercase()],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn blocked_senders(&self) -> Result<Vec<String>> {
+        self.with(|db| {
+            db.prepare("SELECT email FROM blocked ORDER BY email")?
+                .query_map([], |row| row.get(0))?
+                .collect()
+        })
+    }
+
     pub fn schedule(&self, scheduled: &Scheduled) -> Result<()> {
         let draft = serde_json::to_string(&scheduled.draft)?;
         self.with(|db| {
@@ -396,7 +427,7 @@ impl Store {
             db.execute_batch(
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
                  DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
-                 DELETE FROM snoozes; DELETE FROM scheduled;",
+                 DELETE FROM snoozes; DELETE FROM scheduled; DELETE FROM blocked;",
             )
         })
     }
@@ -446,6 +477,22 @@ mod tests {
         assert!(store.unschedule("s1").unwrap().is_none());
         store.clear().unwrap();
         assert!(store.scheduled().unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_blocked_senders_once_each_until_cleared() {
+        let store = Store::in_memory().unwrap();
+        store.block_sender("Spam@Example.com").unwrap();
+        store.block_sender("spam@example.com").unwrap();
+        store.block_sender("ads@example.com").unwrap();
+        assert_eq!(
+            store.blocked_senders().unwrap(),
+            ["ads@example.com", "spam@example.com"]
+        );
+        store.unblock_sender("SPAM@example.com").unwrap();
+        assert_eq!(store.blocked_senders().unwrap(), ["ads@example.com"]);
+        store.clear().unwrap();
+        assert!(store.blocked_senders().unwrap().is_empty());
     }
 
     #[test]

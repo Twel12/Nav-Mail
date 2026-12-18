@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{
-    Imap,
+    Imap, actions,
     connection::Connection,
     folders::{Role, SYNCED},
     ops::{self, Fetched},
@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     error::Result,
-    model::{Message, Thread},
+    model::{Folder, Message, Thread, ThreadChange},
     remote::{KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
@@ -57,7 +57,19 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
     session.logout().await.ok();
     let changed = !pass.touched.is_empty();
     let threads = rebuild(store, &pass)?;
-    let new_mail = notable(&pass.new_inbox, &threads, me);
+    let junk = from_blocked(&pass.new_inbox, &threads, &store.blocked_senders()?);
+    let to_spam = ThreadChange {
+        folder: Some(Folder::Spam),
+        ..Default::default()
+    };
+    for id in &junk {
+        actions::modify(imap, store, me, id, &to_spam).await?;
+    }
+    let wanted: Vec<Thread> = threads
+        .into_iter()
+        .filter(|thread| !junk.contains(&thread.id))
+        .collect();
+    let new_mail = notable(&pass.new_inbox, &wanted, me);
     store.prune_bodies(KEEP_UNOPENED)?;
     Ok(Synced { changed, new_mail })
 }
@@ -280,6 +292,22 @@ pub fn build(
     Ok(assemble(id, &subject, messages, &copies))
 }
 
+fn from_blocked(fresh: &[String], threads: &[Thread], blocked: &[String]) -> Vec<String> {
+    threads
+        .iter()
+        .filter(|thread| thread.folder == Folder::Inbox)
+        .filter(|thread| {
+            thread.messages.iter().any(|message| {
+                fresh.contains(&message.id)
+                    && blocked
+                        .iter()
+                        .any(|email| message.from.email.eq_ignore_ascii_case(email))
+            })
+        })
+        .map(|thread| thread.id.clone())
+        .collect()
+}
+
 fn notable(fresh: &[String], threads: &[Thread], me: &str) -> Vec<NewMail> {
     threads
         .iter()
@@ -413,11 +441,54 @@ pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Threa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Person;
 
     #[test]
     fn sends_non_ascii_search_as_a_literal_when_the_server_allows() {
         assert_eq!(text_search("say \"hi\"", true), "TEXT \"say \\\"hi\\\"\"");
         assert_eq!(text_search("café", true), "CHARSET UTF-8 TEXT {5+}\r\ncafé");
         assert_eq!(text_search("café", false), "CHARSET UTF-8 TEXT \"café\"");
+    }
+
+    fn arrived(id: &str, folder: Folder, from: &str) -> Thread {
+        Thread {
+            id: id.into(),
+            subject: format!("Subject {id}"),
+            messages: vec![Message {
+                id: format!("{id}-m"),
+                from: Person {
+                    name: String::new(),
+                    email: from.into(),
+                },
+                to: vec![],
+                cc: vec![],
+                bcc: vec![],
+                reply_to: vec![],
+                date: 1,
+                snippet: String::new(),
+                has_attachments: false,
+                draft: false,
+                body: None,
+                rfc_message_id: None,
+                references: None,
+            }],
+            labels: vec![],
+            folder,
+            unread: true,
+            starred: false,
+        }
+    }
+
+    #[test]
+    fn picks_new_inbox_mail_from_blocked_senders() {
+        let threads = [
+            arrived("spam", Folder::Inbox, "Ads@Example.com"),
+            arrived("friend", Folder::Inbox, "maya@example.com"),
+            arrived("old", Folder::Inbox, "ads@example.com"),
+            arrived("archived", Folder::Archive, "ads@example.com"),
+        ];
+        let fresh = ["spam-m", "friend-m", "archived-m"].map(String::from);
+        let blocked = ["ads@example.com".to_string()];
+        assert_eq!(from_blocked(&fresh, &threads, &blocked), ["spam"]);
     }
 }

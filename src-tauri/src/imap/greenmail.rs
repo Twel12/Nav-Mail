@@ -9,7 +9,7 @@ use crate::{
     model::{
         Account, AccountKind, Draft, Folder, Person, Scheduled, Servers, Thread, ThreadChange,
     },
-    remote::{Remote, Synced},
+    remote::{self, Remote, Synced},
     scheduled, snooze,
     state::Mailbox,
     store::Store,
@@ -228,6 +228,7 @@ async fn works_against_a_real_imap_server() {
     notices_new_mail(&mut server).await;
     snoozes_threads(&mut server).await;
     sends_scheduled_mail(&mut server).await;
+    blocks_senders(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -548,4 +549,41 @@ async fn sends_scheduled_mail(server: &mut Server) {
 
     server.sync().await;
     assert_eq!(server.thread("Project kickoff").messages.len(), 4);
+}
+
+async fn blocks_senders(server: &mut Server) {
+    remote::block(&server.mailbox, "Ads@Example.com")
+        .await
+        .unwrap();
+    server
+        .append(message(
+            "Ads <ads@example.com>",
+            "Huge sale",
+            "ad1@example.com",
+            "",
+            241,
+            "buy now",
+        ))
+        .await;
+    server
+        .append(from_bob("Lunch?", "lunch@example.com", 242, "noon?"))
+        .await;
+    let synced = server.sync().await;
+    let notified: Vec<&str> = synced.new_mail.iter().map(|m| m.subject.as_str()).collect();
+    assert_eq!(notified, ["Lunch?"]);
+    let ad = "HEADER Message-ID \"ad1@example.com\"";
+    assert!(server.uids("INBOX", ad).await.is_empty());
+    assert_eq!(server.uids("Junk", ad).await.len(), 1);
+    let spam = server.thread("Huge sale");
+    assert_eq!(spam.folder, Folder::Spam);
+
+    server.modify(&spam.id, moved(Folder::Inbox)).await;
+    server.sync().await;
+    assert_eq!(server.thread("Huge sale").folder, Folder::Inbox);
+    assert_eq!(server.uids("INBOX", ad).await.len(), 1);
+
+    remote::unblock(&server.mailbox, "ads@example.com")
+        .await
+        .unwrap();
+    assert!(remote::blocked(&server.mailbox).await.unwrap().is_empty());
 }

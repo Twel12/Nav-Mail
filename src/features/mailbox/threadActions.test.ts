@@ -195,7 +195,7 @@ describe("blockAction", () => {
     expect(blockAction(thread, blocking())).toBeUndefined();
   });
 
-  it("leaves blocking out of IMAP accounts", () => {
+  it("blocks senders in IMAP accounts too", () => {
     const servers = {
       imapHost: "imap.example.com",
       imapPort: 993,
@@ -207,6 +207,6 @@ describe("blockAction", () => {
       ...blocking(),
       accounts: [{ ...account, kind: { type: "imap" as const, ...servers } }],
     };
-    expect(blockAction(makeThread(), ops)).toBeUndefined();
+    expect(blockAction(makeThread(), ops)!.id).toBe("block");
   });
 });
