@@ -13,7 +13,7 @@ const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 pub const MAIL_SCOPE: &str = "https://mail.google.com/";
-const SCOPES: &str = "openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.settings.basic";
+const SCOPES: &str = "openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic";
 const EXPIRY_MARGIN_SECS: i64 = 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -181,8 +181,10 @@ mod tests {
         assert_eq!(get("redirect_uri"), Some("http://127.0.0.1:5000"));
         assert_eq!(get("code_challenge_method"), Some("S256"));
         assert_eq!(get("access_type"), Some("offline"));
-        assert!(get("scope").unwrap().contains("gmail.modify"));
-        assert!(get("scope").unwrap().contains(MAIL_SCOPE));
+        let scope = get("scope").unwrap();
+        assert!(scope.contains(MAIL_SCOPE));
+        assert!(scope.contains("gmail.settings.basic"));
+        assert!(!scope.contains("gmail.modify"));
         assert!(!url.as_str().contains("secret"));
     }
 
