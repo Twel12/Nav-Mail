@@ -1,6 +1,7 @@
-import { AtSign, Copy, Link, Scissors, TextSelect } from "lucide-react";
+import { AtSign, Copy, ExternalLink, Link, Scissors, TextSelect } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { isExternalLink } from "@/lib/emailHtml";
+import { openExternal } from "@/lib/openExternal";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -50,14 +51,15 @@ function linkItems(source: Element | null): MenuItem[] {
   const mail = link.protocol === "mailto:";
   const text = mail ? decodeURIComponent(link.pathname) : link.href;
   const copy = () => navigator.clipboard.writeText(text);
-  return [
-    {
-      id: "copyLink",
-      label: mail ? "Copy email address" : "Copy link",
-      icon: mail ? AtSign : Link,
-      run: copy,
-    },
-  ];
+  const copyItem: MenuItem = {
+    id: "copyLink",
+    label: mail ? "Copy email address" : "Copy link",
+    icon: mail ? AtSign : Link,
+    run: copy,
+  };
+  if (mail) return [copyItem];
+  const open = () => openExternal(link.href);
+  return [{ id: "openLink", label: "Open link", icon: ExternalLink, run: open }, copyItem];
 }
 
 function pageSections(event: MouseEvent): MenuItem[][] {
