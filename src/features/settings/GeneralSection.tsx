@@ -7,8 +7,13 @@ import {
   type UndoSendSeconds,
 } from "@/features/mailbox/undoSend";
 import type { ThemeChoice } from "@/features/theme/useTheme";
-import { useAppSettings } from "./appSettings";
+import chime from "@/assets/sounds/chime.wav";
+import mail from "@/assets/sounds/mail.wav";
+import subtle from "@/assets/sounds/subtle.wav";
+import { type NotificationSound, useAppSettings } from "./appSettings";
 import { Choice, Row, Switch } from "./controls";
+
+const sounds: Partial<Record<NotificationSound, string>> = { subtle, chime, mail };
 
 interface Props {
   themeChoice: ThemeChoice;
@@ -20,6 +25,11 @@ interface Props {
 export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }: Props) {
   const [app, updateApp] = useAppSettings();
   const [undoSeconds, setUndoSeconds] = useState(undoSendSeconds);
+
+  const changeSound = (sound: NotificationSound) => {
+    updateApp({ sound });
+    if (sounds[sound]) new Audio(sounds[sound]).play();
+  };
 
   const changeUndo = (value: string) => {
     const seconds = Number(value) as UndoSendSeconds;
@@ -84,6 +94,22 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
               onChange={(notify) => updateApp({ notify })}
             />
           </Row>
+          {app.notify && (
+            <Row title="Sound" detail="Pick one to hear it.">
+              <Choice
+                label="Notification sound"
+                value={app.sound}
+                options={[
+                  ["subtle", "Subtle"],
+                  ["chime", "Chime"],
+                  ["mail", "Mail"],
+                  ["system", "System"],
+                  ["off", "Off"],
+                ]}
+                onChange={changeSound}
+              />
+            </Row>
+          )}
           <Row
             title="Keep running when closed"
             detail="Mail stays in the menu bar and keeps checking for new mail."

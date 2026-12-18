@@ -36,6 +36,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "../src/assets/sounds/subtle.wav": "subtle.wav",
+      "../src/assets/sounds/chime.wav": "chime.wav",
+      "../src/assets/sounds/mail.wav": "mail.wav"
+    },
     "macOS": {
       "signingIdentity": "-"
     }

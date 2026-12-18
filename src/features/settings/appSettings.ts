@@ -1,9 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 
+export type NotificationSound = "subtle" | "chime" | "mail" | "system" | "off";
+
 export interface AppSettings {
   closeToTray: boolean;
   notify: boolean;
+  sound: NotificationSound;
 }
 
 export function useAppSettings() {
