@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "mail"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-imap",
  "base64 0.23.1",
