@@ -20,6 +20,12 @@ export interface Unsent {
   draftId?: string;
 }
 
+export interface ScheduledNotice {
+  key: number;
+  id: string;
+  sendAt: number;
+}
+
 export interface Mailbox {
   accounts: Account[];
   signedOut: Account[];
@@ -44,6 +50,17 @@ export interface Mailbox {
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
   unsent: Unsent | null;
   undoSend: () => Unsent | undefined;
+  sendLater: (
+    from: string,
+    draft: Draft,
+    threadId: string | undefined,
+    draftId: string | undefined,
+    sendAt: number,
+  ) => void;
+  scheduledNotice: ScheduledNotice | null;
+  dismissScheduled: () => void;
+  editScheduled: (id: string) => Promise<Unsent | undefined>;
+  unschedule: (id: string) => void;
   saveDraft: (
     from: string,
     draft: Draft,

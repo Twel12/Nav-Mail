@@ -1,6 +1,6 @@
 import type { MailBackend, SyncListener } from "@/features/mailbox/backend";
 import { applyChange, createMessage, createSentThread } from "@/features/mailbox/threads";
-import type { BlockedSender, Draft, Message, Thread } from "@/types/mail";
+import type { BlockedSender, Draft, Message, ScheduledMessage, Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFolders, demoViews } from "./demoViews";
 
@@ -8,6 +8,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
   let threads = initialThreads;
   let blocked: BlockedSender[] = [];
   const snoozes = new Map<string, number>();
+  let scheduled: ScheduledMessage[] = [];
   let listener: SyncListener | undefined;
   const drafts = new Map<string, Draft>();
   const find = (id: string) => threads.find((thread) => thread.id === id)!;
@@ -56,6 +57,17 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       save(applyChange(find(id), change));
     },
     listSnoozes: async () => [...snoozes].map(([threadId, until]) => ({ threadId, until })),
+    listScheduled: async () => scheduled,
+    schedule: async (_from, draft, threadId, sendAt) => {
+      const item = { id: crypto.randomUUID(), account: demoAccount.id, threadId, draft, sendAt };
+      scheduled = [...scheduled, item];
+      return item;
+    },
+    cancelScheduled: async (id) => {
+      const item = scheduled.find((s) => s.id === id)!;
+      scheduled = scheduled.filter((s) => s !== item);
+      return item;
+    },
     snooze: async (id, until) => {
       snoozes.set(id, until);
       save(applyChange(find(id), { folder: "archive" }));

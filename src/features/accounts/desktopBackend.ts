@@ -4,7 +4,14 @@ import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
 import type { Account, Label, SavedDraft, Snooze } from "@/types/mail";
 import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
-import { splitId, type StoredThread, tagId, tagThread } from "./ids";
+import {
+  type StoredScheduled,
+  splitId,
+  type StoredThread,
+  tagId,
+  tagScheduled,
+  tagThread,
+} from "./ids";
 import { addImapAccount, removeAccount, type Session, signIn } from "./session";
 
 interface SyncFinished {
@@ -59,6 +66,25 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         ),
       ),
     snooze: (threadId, until) => invoke("snooze_thread", { ...splitId(threadId), until }),
+    listScheduled: () =>
+      perAccount(({ id }) =>
+        invoke<StoredScheduled[]>("list_scheduled", { account: id }).then((items) =>
+          items.map((item) => tagScheduled(id, item)),
+        ),
+      ),
+    schedule: (from, draft, threadId, sendAt) =>
+      invoke<StoredScheduled>("schedule_send", {
+        account: from,
+        draft,
+        threadId: threadId && splitId(threadId).id,
+        sendAt,
+      }).then((item) => tagScheduled(from, item)),
+    cancelScheduled: (scheduledId) => {
+      const { account, id } = splitId(scheduledId);
+      return invoke<StoredScheduled>("cancel_scheduled", { account, id }).then((item) =>
+        tagScheduled(account, item),
+      );
+    },
     send: (from, draft, threadId, draftId) =>
       invoke<StoredThread>("send_message", {
         account: from,

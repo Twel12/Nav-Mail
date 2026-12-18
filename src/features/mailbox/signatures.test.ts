@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMessage } from "@/test/fixtures";
 import type { Draft } from "@/types/mail";
 import { forwardBody, forwardHtml } from "./replies";
-import { setSignature, signatureFor, signed } from "./signatures";
+import { setSignature, signatureFor, signed, unsigned } from "./signatures";
 
 const draft: Draft = {
   to: "maya@example.com",
@@ -66,5 +66,18 @@ describe("signatures", () => {
     const original = makeMessage();
     const body = forwardBody("", original, "Plans");
     expect(signed({ ...draft, body }, "Alex").body).toBe(`Alex\n\n${body}`);
+  });
+
+  it("takes the signature back out for editing", () => {
+    const original = makeMessage();
+    const forward = {
+      ...draft,
+      body: forwardBody("FYI", original, "Plans"),
+      html: forwardHtml("<p>FYI</p>", original, "Plans"),
+    };
+    for (const message of [draft, forward, { ...draft, body: "", html: "" }]) {
+      expect(unsigned(signed(message, "Alex\nDesigner"), "Alex\nDesigner")).toEqual(message);
+    }
+    expect(unsigned(draft, "Alex")).toEqual(draft);
   });
 });

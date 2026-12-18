@@ -1,4 +1,4 @@
-export interface SnoozeOption {
+export interface LaterOption {
   label: string;
   until: number;
 }
@@ -12,8 +12,8 @@ function daysFrom(now: Date, days: number, hour: number) {
   return date.getTime();
 }
 
-export function snoozeOptions(now: Date): SnoozeOption[] {
-  const options: SnoozeOption[] = [];
+export function laterOptions(now: Date): LaterOption[] {
+  const options: LaterOption[] = [];
   const later = new Date(now);
   later.setHours(later.getHours() + 3, 0, 0, 0);
   if (later.getDate() === now.getDate()) {

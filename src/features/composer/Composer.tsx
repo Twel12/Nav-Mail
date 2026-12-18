@@ -1,4 +1,4 @@
-import { Trash2, X } from "lucide-react";
+import { CalendarClock, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
@@ -6,6 +6,7 @@ import { Modal } from "@/components/Modal";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
+import { LaterPicker } from "@/features/later/LaterPicker";
 import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
@@ -26,7 +27,8 @@ interface Props {
 }
 
 export function Composer({ saved, from: savedFrom, onClose }: Props) {
-  const { accounts, send } = useMailbox();
+  const { accounts, send, sendLater } = useMailbox();
+  const [picking, setPicking] = useState(false);
   const [from, setFrom] = useState(savedFrom ?? accounts[0].id);
   const [{ subject: savedSubject, ...savedRecipients }] = useState(() =>
     saved ? savedFields(saved) : emptyFields,
@@ -55,6 +57,12 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
   const submit = () => {
     if (!canSend || !content) return;
     draft.take().then((draftId) => send(from, content, undefined, draftId));
+    onClose();
+  };
+
+  const schedule = (sendAt: number) => {
+    if (!canSend || !content) return;
+    draft.take().then((draftId) => sendLater(from, content, undefined, draftId, sendAt));
     onClose();
   };
 
@@ -118,10 +126,26 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
             <ListButtons editor={editor} />
             <AttachButton onFiles={files.add} />
           </div>
-          <Button variant="primary" onClick={submit} disabled={!canSend}>
-            Send <kbd>⌘↵</kbd>
-          </Button>
+          <div className="composer__send">
+            <IconButton
+              icon={CalendarClock}
+              label="Send later"
+              onClick={() => setPicking(true)}
+              disabled={!canSend}
+            />
+            <Button variant="primary" onClick={submit} disabled={!canSend}>
+              Send <kbd>⌘↵</kbd>
+            </Button>
+          </div>
         </footer>
+        {picking && (
+          <LaterPicker
+            title="Send later…"
+            action="Schedule"
+            onPick={schedule}
+            onClose={() => setPicking(false)}
+          />
+        )}
       </div>
     </Modal>
   );

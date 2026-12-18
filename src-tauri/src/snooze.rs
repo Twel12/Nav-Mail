@@ -1,5 +1,3 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use crate::{
     error::Result,
     model::{Folder, ThreadChange},
@@ -16,8 +14,7 @@ pub async fn snooze(mailbox: &Mailbox, id: &str, until: i64) -> Result<()> {
     mailbox.store.snooze(id, until)
 }
 
-pub async fn wake(mailbox: &Mailbox) -> Result<Vec<String>> {
-    let now = now();
+pub async fn wake(mailbox: &Mailbox, now: i64) -> Result<Vec<String>> {
     let mut woken = Vec::new();
     for snooze in mailbox.store.snoozes()? {
         let Some(thread) = mailbox.store.thread_without_bodies(&snooze.thread_id)? else {
@@ -41,11 +38,4 @@ pub async fn wake(mailbox: &Mailbox) -> Result<Vec<String>> {
         woken.push(thread.subject);
     }
     Ok(woken)
-}
-
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock is after 1970")
-        .as_millis() as i64
 }

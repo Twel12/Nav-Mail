@@ -23,7 +23,9 @@ export function Modal({ label, className, fullscreenOnMobile, onClose, children 
         className={cx("modal", className)}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
+          onClose();
         }}
       >
         {children}

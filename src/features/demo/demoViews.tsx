@@ -25,7 +25,7 @@ export const demoFolders: View[] = folderViews({
   starred: (t) => t.starred && t.folder !== "trash" && t.folder !== "spam",
   drafts: (t) => t.folder === "drafts",
   sent: (t) => t.folder === "sent",
-  all: (t) => !["trash", "spam", "drafts"].includes(t.folder),
+  all: (t) => !["trash", "spam", "drafts", "scheduled"].includes(t.folder),
   spam: (t) => t.folder === "spam",
   trash: (t) => t.folder === "trash",
 });

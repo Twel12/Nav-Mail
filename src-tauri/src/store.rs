@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
     error::Result,
-    model::{Body, Label, Person, Snooze, Thread, ThreadChange},
+    model::{Body, Label, Person, Scheduled, Snooze, Thread, ThreadChange},
 };
 
 const SCHEMA: &str = "
@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS imap_messages (
 CREATE TABLE IF NOT EXISTS snoozes (
     thread_id TEXT PRIMARY KEY,
     until INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS scheduled (
+    id TEXT PRIMARY KEY,
+    thread_id TEXT,
+    draft TEXT NOT NULL,
+    send_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
@@ -339,12 +345,49 @@ impl Store {
         })
     }
 
+    pub fn schedule(&self, scheduled: &Scheduled) -> Result<()> {
+        let draft = serde_json::to_string(&scheduled.draft)?;
+        self.with(|db| {
+            db.execute(
+                "INSERT INTO scheduled (id, thread_id, draft, send_at) VALUES (?1, ?2, ?3, ?4)",
+                params![scheduled.id, scheduled.thread_id, draft, scheduled.send_at],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn scheduled(&self) -> Result<Vec<Scheduled>> {
+        let rows: Vec<(String, Option<String>, String, i64)> = self.with(|db| {
+            db.prepare("SELECT id, thread_id, draft, send_at FROM scheduled ORDER BY send_at")?
+                .query_map([], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+                })?
+                .collect()
+        })?;
+        rows.into_iter()
+            .map(|(id, thread_id, draft, send_at)| {
+                Ok(Scheduled {
+                    id,
+                    thread_id,
+                    draft: serde_json::from_str(&draft)?,
+                    send_at,
+                })
+            })
+            .collect()
+    }
+
+    pub fn unschedule(&self, id: &str) -> Result<Option<Scheduled>> {
+        let found = self.scheduled()?.into_iter().find(|s| s.id == id);
+        self.with(|db| db.execute("DELETE FROM scheduled WHERE id = ?1", [id]))?;
+        Ok(found)
+    }
+
     pub fn clear(&self) -> Result<()> {
         self.with(|db| {
             db.execute_batch(
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
                  DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
-                 DELETE FROM snoozes;",
+                 DELETE FROM snoozes; DELETE FROM scheduled;",
             )
         })
     }
@@ -353,7 +396,48 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Attachment, Folder, Message};
+    use crate::model::{Attachment, Draft, Folder, Message};
+
+    #[test]
+    fn keeps_scheduled_mail_in_send_order_until_taken() {
+        let store = Store::in_memory().unwrap();
+        let draft = |subject: &str| Draft {
+            to: "maya@example.com".into(),
+            cc: String::new(),
+            bcc: String::new(),
+            subject: subject.into(),
+            body: "See you".into(),
+            html: "<p>See you</p>".into(),
+            attachments: Vec::new(),
+        };
+        let later = Scheduled {
+            id: "s1".into(),
+            thread_id: Some("t1".into()),
+            draft: draft("Later"),
+            send_at: 2_000,
+        };
+        let sooner = Scheduled {
+            id: "s2".into(),
+            thread_id: None,
+            draft: draft("Sooner"),
+            send_at: 1_000,
+        };
+        store.schedule(&later).unwrap();
+        store.schedule(&sooner).unwrap();
+        let order: Vec<String> = store
+            .scheduled()
+            .unwrap()
+            .into_iter()
+            .map(|s| s.draft.subject)
+            .collect();
+        assert_eq!(order, ["Sooner", "Later"]);
+        let taken = store.unschedule("s1").unwrap().unwrap();
+        assert_eq!(taken.thread_id.as_deref(), Some("t1"));
+        assert_eq!(taken.draft.html, "<p>See you</p>");
+        assert!(store.unschedule("s1").unwrap().is_none());
+        store.clear().unwrap();
+        assert!(store.scheduled().unwrap().is_empty());
+    }
 
     #[test]
     fn keeps_one_snooze_per_thread_until_cleared() {

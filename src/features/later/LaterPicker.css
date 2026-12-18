@@ -1,22 +1,22 @@
-.modal.snooze {
+.modal.later {
   width: min(360px, 100%);
   margin-top: 12vh;
 }
 
-.snooze__header {
+.later__header {
   padding: 14px 16px 8px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);
 }
 
-.snooze__options {
+.later__options {
   display: flex;
   flex-direction: column;
   padding: 0 6px 6px;
 }
 
-.snooze__option {
+.later__option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -32,25 +32,25 @@
   cursor: pointer;
 }
 
-.snooze__option:hover,
-.snooze__option:focus-visible {
+.later__option:hover,
+.later__option:focus-visible {
   background: var(--hover);
   outline: none;
 }
 
-.snooze__time {
+.later__time {
   font-size: 13px;
   color: var(--text-3);
 }
 
-.snooze__custom {
+.later__custom {
   display: flex;
   gap: 8px;
   padding: 10px 16px 14px;
   border-top: 1px solid var(--border);
 }
 
-.snooze__input {
+.later__input {
   flex: 1;
   min-width: 0;
   height: 30px;

@@ -13,6 +13,7 @@ mod mime;
 mod model;
 mod notifications;
 mod remote;
+mod scheduled;
 mod session;
 mod settings;
 mod smtp;
@@ -91,6 +92,9 @@ pub fn run() {
             commands::gmail_signature,
             commands::snooze_thread,
             commands::list_snoozes,
+            commands::schedule_send,
+            commands::list_scheduled,
+            commands::cancel_scheduled,
             commands::list_blocked,
             commands::block_sender,
             commands::unblock_sender,

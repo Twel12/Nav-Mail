@@ -23,10 +23,19 @@ function insert(content: string, marker: string, before: string, after: string) 
   return at === -1 ? after : content.slice(0, at) + before + content.slice(at);
 }
 
-export function signed(draft: Draft, signature: string): Draft {
+function parts(signature: string) {
   const text = signature.trim();
+  return { text, html: `<div>${escapeHtml(text).replaceAll("\n", "<br>")}</div>` };
+}
+
+function strip(content: string, before: string, marker: string, after: string) {
+  if (content.includes(before + marker)) return content.replace(before + marker, marker);
+  return content.endsWith(after) ? content.slice(0, -after.length) : content;
+}
+
+export function signed(draft: Draft, signature: string): Draft {
+  const { text, html } = parts(signature);
   if (!text) return draft;
-  const html = `<div>${escapeHtml(text).replaceAll("\n", "<br>")}</div>`;
   return {
     ...draft,
     body: insert(
@@ -38,5 +47,15 @@ export function signed(draft: Draft, signature: string): Draft {
     html:
       draft.html &&
       insert(draft.html, `<div>${forwardMarker}`, `${html}<br>`, `${draft.html}<br>${html}`),
+  };
+}
+
+export function unsigned(draft: Draft, signature: string): Draft {
+  const { text, html } = parts(signature);
+  if (!text) return draft;
+  return {
+    ...draft,
+    body: draft.body === text ? "" : strip(draft.body, `${text}\n\n`, forwardMarker, `\n\n${text}`),
+    html: draft.html && strip(draft.html, `${html}<br>`, `<div>${forwardMarker}`, `<br>${html}`),
   };
 }

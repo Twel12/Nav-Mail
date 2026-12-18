@@ -1,6 +1,7 @@
-import { Pencil } from "lucide-react";
+import { CalendarClock, Pencil } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
 import { SignaturePreview } from "@/features/composer/SignaturePreview";
@@ -9,6 +10,7 @@ import { useDraftAutosave } from "@/features/composer/useDraftAutosave";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
+import { LaterPicker } from "@/features/later/LaterPicker";
 import {
   forwardBody,
   forwardedText,
@@ -32,7 +34,8 @@ interface Props {
 }
 
 export function ReplyBox({ thread, mode, saved, onClose }: Props) {
-  const { accounts, send } = useMailbox();
+  const { accounts, send, sendLater } = useMailbox();
+  const [picking, setPicking] = useState(false);
   const [fields, setFields] = useState(() =>
     saved ? savedFields(saved) : replyFields(thread, accountOf(accounts, thread), mode),
   );
@@ -65,6 +68,12 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
   const submit = () => {
     if (!canSend || !message) return;
     draft.take().then((draftId) => send(thread.account, message, thread.id, draftId));
+    onClose();
+  };
+
+  const schedule = (sendAt: number) => {
+    if (!canSend || !message) return;
+    draft.take().then((draftId) => sendLater(thread.account, message, thread.id, draftId, sendAt));
     onClose();
   };
 
@@ -128,10 +137,24 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
         <AttachButton onFiles={files.add} />
         <div className="reply-box__spacer" />
         <Button onClick={discard}>Discard</Button>
+        <IconButton
+          icon={CalendarClock}
+          label="Send later"
+          onClick={() => setPicking(true)}
+          disabled={!canSend}
+        />
         <Button variant="primary" onClick={submit} disabled={!canSend}>
           Send <kbd>⌘↵</kbd>
         </Button>
       </div>
+      {picking && (
+        <LaterPicker
+          title="Send later…"
+          action="Schedule"
+          onPick={schedule}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   );
 }

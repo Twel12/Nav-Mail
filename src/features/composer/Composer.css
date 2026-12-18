@@ -82,3 +82,9 @@
   color: var(--text);
   font: inherit;
 }
+
+.composer__send {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

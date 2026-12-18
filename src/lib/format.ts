@@ -31,7 +31,7 @@ export function formatLongDate(ts: number) {
   return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function formatSnoozeTime(ts: number, now = Date.now()) {
+export function formatLaterTime(ts: number, now = Date.now()) {
   const date = new Date(ts);
   const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const days = Math.round((startOfDay(ts) - startOfDay(now)) / DAY);
@@ -55,6 +55,7 @@ export function formatSize(bytes: number) {
 
 export function dateGroup(ts: number) {
   const today = startOfDay(Date.now());
+  if (ts >= today + DAY) return "Upcoming";
   if (ts >= today) return "Today";
   if (ts >= today - DAY) return "Yesterday";
   if (ts >= today - 7 * DAY) return "Last 7 days";

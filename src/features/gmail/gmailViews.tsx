@@ -31,7 +31,7 @@ export const gmailViews: View[] = [
   },
 ];
 
-const notJunk: View["matches"] = (t) => t.folder !== "trash" && t.folder !== "spam";
+const notJunk: View["matches"] = (t) => !["trash", "spam", "scheduled"].includes(t.folder);
 
 export const gmailFolders: View[] = folderViews({
   starred: (t) => t.starred && notJunk(t),

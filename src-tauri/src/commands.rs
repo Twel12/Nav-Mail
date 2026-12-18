@@ -3,9 +3,9 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     attachments, background,
-    error::Result,
+    error::{Error, Result},
     model::{
-        Account, Attachment, Draft, Label, SavedDraft, Servers, Session, Snooze, Thread,
+        Account, Attachment, Draft, Label, SavedDraft, Scheduled, Servers, Session, Snooze, Thread,
         ThreadChange,
     },
     remote, session,
@@ -115,6 +115,38 @@ pub async fn snooze_thread(
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
     snooze::snooze(&mailbox, &id, until).await
+}
+
+#[tauri::command]
+pub fn schedule_send(
+    state: AppStateRef,
+    account: String,
+    draft: Draft,
+    thread_id: Option<String>,
+    send_at: i64,
+) -> Result<Scheduled> {
+    let scheduled = Scheduled {
+        id: format!("{:016x}", rand::random::<u64>()),
+        thread_id,
+        draft,
+        send_at,
+    };
+    state.mailbox(&account)?.store.schedule(&scheduled)?;
+    Ok(scheduled)
+}
+
+#[tauri::command]
+pub fn list_scheduled(state: AppStateRef, account: String) -> Result<Vec<Scheduled>> {
+    state.mailbox(&account)?.store.scheduled()
+}
+
+#[tauri::command]
+pub fn cancel_scheduled(state: AppStateRef, account: String, id: String) -> Result<Scheduled> {
+    state
+        .mailbox(&account)?
+        .store
+        .unschedule(&id)?
+        .ok_or(Error::NotFound("Scheduled message"))
 }
 
 #[tauri::command]

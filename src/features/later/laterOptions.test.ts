@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { snoozeOptions } from "./snoozeOptions";
+import { laterOptions } from "./laterOptions";
 
 const at = (text: string) => new Date(text);
 const options = (now: string) =>
-  snoozeOptions(at(now)).map(({ label, until }) => [label, new Date(until).toString()]);
+  laterOptions(at(now)).map(({ label, until }) => [label, new Date(until).toString()]);
 
-describe("snoozeOptions", () => {
+describe("laterOptions", () => {
   it("offers later today, tomorrow, the weekend and next week on a weekday morning", () => {
     expect(options("2026-12-16T09:40:00")).toEqual([
       ["Later today", at("2026-12-16T12:00:00").toString()],

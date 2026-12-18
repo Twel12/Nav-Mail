@@ -1,7 +1,7 @@
 use std::{
     pin::pin,
     sync::Arc,
-    time::{Duration, SystemTime},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use futures_util::future::{Either, select};
@@ -13,6 +13,7 @@ use crate::{
     error::{Error, Result},
     notifications,
     remote::{self, NewMail},
+    scheduled,
     settings::SettingsStore,
     snooze,
     state::{AppState, Mailbox},
@@ -32,7 +33,9 @@ pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     let polled = Arc::clone(&mailbox);
     tauri::async_runtime::spawn(async move {
         while polled.is_open() {
-            wake_snoozed(&poller, &polled).await;
+            let now = now();
+            send_scheduled(&poller, &polled, now).await;
+            wake_snoozed(&poller, &polled, now).await;
             sync_now(&poller, &polled).await.ok();
             unless_woken(&polled, tokio::time::sleep(INTERVAL)).await;
         }
@@ -148,8 +151,30 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
     Ok(())
 }
 
-async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox) {
-    match snooze::wake(mailbox).await {
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock is after 1970")
+        .as_millis() as i64
+}
+
+async fn send_scheduled(app: &AppHandle, mailbox: &Mailbox, now: i64) {
+    match scheduled::send_due(mailbox, now).await {
+        Ok(0) => {}
+        Ok(_) => {
+            if let Err(error) = finished(app, mailbox, true) {
+                eprintln!("could not report scheduled mail: {error}");
+            }
+        }
+        Err(error) => eprintln!(
+            "could not read scheduled mail for {}: {error:?}",
+            mailbox.account.id
+        ),
+    }
+}
+
+async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
+    match snooze::wake(mailbox, now).await {
         Ok(woken) if woken.is_empty() => {}
         Ok(woken) => {
             if app.state::<SettingsStore>().get().notify {

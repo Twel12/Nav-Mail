@@ -9,12 +9,13 @@ import {
 } from "react";
 import { toCommandError } from "@/lib/errors";
 import { keyedQueue } from "@/lib/keyedQueue";
-import type { BlockedSender, Label, Thread, ThreadChange } from "@/types/mail";
+import type { BlockedSender, Label, ScheduledMessage, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
-import { type Mailbox, MailboxContext, type Unsent } from "./mailboxContext";
+import { type Mailbox, MailboxContext, type ScheduledNotice, type Unsent } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam } from "./selectors";
-import { signatureFor, signed } from "./signatures";
+import { scheduledThread } from "./scheduled";
+import { signatureFor, signed, unsigned } from "./signatures";
 import { changeBack } from "./threads";
 import { undoSendSeconds } from "./undoSend";
 
@@ -30,6 +31,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     opened: [],
   });
   const [snoozes, setSnoozes] = useState<Record<string, number>>({});
+  const [scheduled, setScheduled] = useState<ScheduledMessage[]>([]);
+  const [scheduledNotice, setScheduledNotice] = useState<ScheduledNotice | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
@@ -40,14 +43,18 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const refresh = useCallback(
     () =>
-      Promise.all([backend.listThreads(), backend.listLabels(), backend.listSnoozes()]).then(
-        ([nextThreads, nextLabels, nextSnoozes]) => {
-          dispatch({ type: "load", threads: nextThreads });
-          setLabels(nextLabels);
-          setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
-          setLoaded(true);
-        },
-      ),
+      Promise.all([
+        backend.listThreads(),
+        backend.listLabels(),
+        backend.listSnoozes(),
+        backend.listScheduled(),
+      ]).then(([nextThreads, nextLabels, nextSnoozes, nextScheduled]) => {
+        dispatch({ type: "load", threads: nextThreads });
+        setLabels(nextLabels);
+        setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
+        setScheduled(nextScheduled);
+        setLoaded(true);
+      }),
     [backend],
   );
 
@@ -74,11 +81,16 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   }, [backend, fail]);
 
   const threads = useMemo(
-    () =>
-      loadedThreads.map((thread) =>
+    () => [
+      ...loadedThreads.map((thread) =>
         thread.id in snoozes ? { ...thread, snoozedUntil: snoozes[thread.id] } : thread,
       ),
-    [loadedThreads, snoozes],
+      ...scheduled.map((item) => {
+        const { name, email } = backend.accounts.find((a) => a.id === item.account)!;
+        return scheduledThread(item, { name, email });
+      }),
+    ],
+    [loadedThreads, snoozes, scheduled, backend.accounts],
   );
 
   const setSnooze = (id: string, until?: number) =>
@@ -145,6 +157,25 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         message.threadId,
         message.draftId,
       ),
+    );
+
+  const dismissScheduled = useCallback(() => setScheduledNotice(null), []);
+
+  const editScheduled = (id: string) =>
+    backend.cancelScheduled(id).then(
+      (item): Unsent => {
+        setScheduled((list) => list.filter((s) => s.id !== id));
+        return {
+          key: Date.now(),
+          from: item.account,
+          draft: unsigned(item.draft, signatureFor(item.account)),
+          threadId: item.threadId,
+        };
+      },
+      (error) => {
+        fail(error);
+        return undefined;
+      },
     );
 
   const sendPending = () => {
@@ -216,6 +247,31 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       if (!seconds) return sendNow(message);
       pending.current = { message, timer: setTimeout(sendPending, seconds * 1000) };
       setUnsent(message);
+    },
+    sendLater: (from, draft, threadId, draftId, sendAt) => {
+      const scheduling = backend.schedule(
+        from,
+        signed(draft, signatureFor(from)),
+        threadId,
+        sendAt,
+      );
+      Promise.all([scheduling, draftId && backend.deleteDraft(draftId)])
+        .then(([item]) => {
+          setScheduledNotice({ key: Date.now(), id: item.id, sendAt });
+          return refresh();
+        })
+        .catch(fail);
+    },
+    scheduledNotice,
+    dismissScheduled,
+    editScheduled,
+    unschedule: (id) => {
+      editScheduled(id)
+        .then(
+          (message) => message && backend.saveDraft(message.from, message.draft, message.threadId),
+        )
+        .then(refresh)
+        .catch(fail);
     },
     unsent,
     undoSend: () => {

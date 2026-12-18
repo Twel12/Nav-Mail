@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Archive,
+  CalendarX2,
   ArchiveRestore,
   type LucideIcon,
   Mail,
@@ -13,7 +14,7 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
-import { formatSnoozeTime } from "@/lib/format";
+import { formatLaterTime } from "@/lib/format";
 import type { Thread } from "@/types/mail";
 import type { Mailbox } from "./mailboxContext";
 import { accountOf, canReportSpam, correspondent } from "./selectors";
@@ -23,6 +24,7 @@ export interface ThreadAction {
     | "archive"
     | "moveToInbox"
     | "snooze"
+    | "unschedule"
     | "spam"
     | "trash"
     | "toggleRead"
@@ -44,7 +46,7 @@ const conversations = (count: number) =>
 
 type Operations = Pick<
   Mailbox,
-  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred"
+  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred" | "unschedule"
 > & { pickSnooze: (threads: Thread[]) => void };
 
 const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>> = {
@@ -57,6 +59,19 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
   const forEach = (run: (id: string) => void) => () => threads.forEach((thread) => run(thread.id));
   const folders = new Set(threads.map((thread) => thread.folder));
   const actions: ThreadAction[] = [];
+
+  if (folders.has("scheduled")) {
+    if (folders.size > 1) return [];
+    return [
+      {
+        id: "unschedule",
+        label: "Cancel send",
+        icon: CalendarX2,
+        removes: true,
+        run: forEach(ops.unschedule),
+      },
+    ];
+  }
 
   if (every((thread) => thread.folder === "inbox")) {
     actions.push({
@@ -155,7 +170,7 @@ export function snoozeAction(
     icon: AlarmClock,
     removes: true,
     run: () => threads.forEach((thread) => snooze(thread.id, until)),
-    done: (n) => `Snoozed ${conversations(n)} until ${formatSnoozeTime(until)}`,
+    done: (n) => `Snoozed ${conversations(n)} until ${formatLaterTime(until)}`,
   };
 }
 
@@ -169,7 +184,7 @@ export function blockAction(
   }: Pick<Mailbox, "accounts" | "blocked" | "block" | "unblock">,
 ): ThreadAction | undefined {
   const account = accountOf(accounts, thread);
-  if (account.kind.type !== "gmail") return undefined;
+  if (account.kind.type !== "gmail" || thread.folder === "scheduled") return undefined;
   const sender = correspondent(thread, account.email);
   if (!sender) return undefined;
   const name = sender.name || sender.email;

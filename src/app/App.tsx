@@ -6,6 +6,7 @@ import { Composer } from "@/features/composer/Composer";
 import { isDraftOnly, lastMessage, threadsInView } from "@/features/mailbox/selectors";
 import { stateOf, type ThreadState } from "@/features/mailbox/threads";
 import { snoozeAction, type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
+import type { Unsent } from "@/features/mailbox/mailboxContext";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
 import { undoSendSeconds } from "@/features/mailbox/undoSend";
@@ -13,13 +14,14 @@ import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Settings } from "@/features/settings/Settings";
 import { SnoozeContext } from "@/features/snooze/snoozeContext";
-import { SnoozePicker } from "@/features/snooze/SnoozePicker";
+import { LaterPicker } from "@/features/later/LaterPicker";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import { parseAddresses } from "@/lib/addresses";
+import { formatLaterTime } from "@/lib/format";
 import type { ResumableDraft, Thread, View } from "@/types/mail";
 
 import { useAppMenu } from "./useAppMenu";
@@ -98,17 +100,22 @@ export function App() {
   };
 
   const undoLast = () => {
-    if (mailbox.unsent) return void undoSend();
+    if (mailbox.unsent) return undoSend();
+    if (mailbox.scheduledNotice) return undoSchedule();
     if (!undo) return;
     undo.revert?.();
     mailbox.restore(undo.states);
     setUndo(null);
   };
 
-  const resumeDraft = (thread: Thread) =>
-    mailbox
+  const resumeDraft = (thread: Thread) => {
+    if (thread.folder === "scheduled") {
+      return mailbox.editScheduled(thread.id).then((message) => message && resume(message));
+    }
+    return mailbox
       .openDraft(lastMessage(thread).id)
       .then((saved) => saved && setComposing({ saved, from: thread.account }));
+  };
 
   const open = (id: string) => {
     const thread = threads.find((t) => t.id === id)!;
@@ -126,9 +133,7 @@ export function App() {
     show(thread);
   };
 
-  const undoSend = async () => {
-    const message = mailbox.undoSend();
-    if (!message) return;
+  const resume = async (message: Unsent) => {
     const { from, draft, threadId } = message;
     const id = message.draftId ?? (await mailbox.saveDraft(from, draft, threadId));
     const saved: ResumableDraft = {
@@ -144,6 +149,18 @@ export function App() {
     if (!thread) return setComposing({ saved, from });
     setResumed({ key: message.key, threadId: thread.id, draft: saved });
     show(thread);
+  };
+
+  const undoSend = () => {
+    const message = mailbox.undoSend();
+    if (message) resume(message);
+  };
+
+  const undoSchedule = () => {
+    const notice = mailbox.scheduledNotice;
+    if (!notice) return;
+    mailbox.dismissScheduled();
+    mailbox.editScheduled(notice.id).then((message) => message && resume(message));
   };
 
   const compose = () => setComposing({});
@@ -242,6 +259,15 @@ export function App() {
             onAction={undoSend}
             onDismiss={noop}
           />
+        ) : mailbox.scheduledNotice ? (
+          <Toast
+            key={mailbox.scheduledNotice.key}
+            message={`Scheduled for ${formatLaterTime(mailbox.scheduledNotice.sendAt)}`}
+            action="Undo"
+            hotkey="Z"
+            onAction={undoSchedule}
+            onDismiss={mailbox.dismissScheduled}
+          />
         ) : (
           undo && (
             <Toast
@@ -283,7 +309,14 @@ export function App() {
             onOpenThread={openFromPalette}
           />
         )}
-        {snoozing && <SnoozePicker onPick={snoozeUntil} onClose={() => setSnoozing(null)} />}
+        {snoozing && (
+          <LaterPicker
+            title="Snooze until…"
+            action="Snooze"
+            onPick={snoozeUntil}
+            onClose={() => setSnoozing(null)}
+          />
+        )}
       </div>
     </SnoozeContext.Provider>
   );

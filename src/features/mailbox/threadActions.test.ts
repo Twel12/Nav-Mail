@@ -12,6 +12,7 @@ function ops() {
     setUnread: vi.fn(),
     setStarred: vi.fn(),
     pickSnooze: vi.fn(),
+    unschedule: vi.fn(),
   };
 }
 
@@ -126,6 +127,16 @@ describe("threadActions on a selection", () => {
     expect(snooze.mock.calls).toEqual(threads.map((thread) => [thread.id, until]));
     expect(snoozed.removes).toBe(true);
     expect(snoozed.done!(2)).toMatch(/^Snoozed 2 conversations until /);
+  });
+
+  it("only offers to cancel a scheduled message", () => {
+    const threads = [makeThread({ folder: "scheduled" }), makeThread({ folder: "scheduled" })];
+    const mailbox = ops();
+    const actions = threadActions(threads, mailbox);
+    expect(actions.map((action) => action.id)).toEqual(["unschedule"]);
+    actions[0].run();
+    expect(mailbox.unschedule.mock.calls).toEqual(threads.map((thread) => [thread.id]));
+    expect(threadActions([threads[0], makeThread()], mailbox)).toEqual([]);
   });
 
   it("does not snooze sent mail, drafts, spam or trash", () => {

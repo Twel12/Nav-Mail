@@ -67,7 +67,7 @@ export interface Message {
   body?: MessageBody;
 }
 
-export type Folder = "inbox" | "archive" | "spam" | "trash" | "sent" | "drafts";
+export type Folder = "inbox" | "archive" | "spam" | "trash" | "sent" | "drafts" | "scheduled";
 
 export interface Thread {
   id: string;
@@ -79,6 +79,15 @@ export interface Thread {
   unread: boolean;
   starred: boolean;
   snoozedUntil?: number;
+  scheduledAt?: number;
+}
+
+export interface ScheduledMessage {
+  id: string;
+  account: string;
+  threadId?: string;
+  draft: Draft;
+  sendAt: number;
 }
 
 export interface Snooze {

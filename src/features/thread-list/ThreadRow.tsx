@@ -2,7 +2,7 @@ import { Paperclip, Square, SquareCheck, Star } from "lucide-react";
 import { type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
-import { formatListDate, formatSnoozeTime } from "@/lib/format";
+import { formatListDate, formatLaterTime } from "@/lib/format";
 import {
   accountOf,
   hasAttachments,
@@ -48,6 +48,8 @@ export function ThreadRow({
     if (selected) ref.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  const later = thread.snoozedUntil ?? thread.scheduledAt;
+
   return (
     <div
       ref={ref}
@@ -79,8 +81,14 @@ export function ThreadRow({
         </button>
       </span>
       <span className="thread-row__sender">
-        {senders(thread, accountOf(accounts, thread).email)}
-        {latestDraft(thread) && <span className="thread-row__draft">Draft</span>}
+        {thread.folder === "scheduled" ? (
+          `To: ${last.to.map((person) => person.name || person.email).join(", ")}`
+        ) : (
+          <>
+            {senders(thread, accountOf(accounts, thread).email)}
+            {latestDraft(thread) && <span className="thread-row__draft">Draft</span>}
+          </>
+        )}
         {sentCount > 1 && <span className="thread-row__n">{sentCount}</span>}
       </span>
       <span className="thread-row__text">
@@ -97,7 +105,7 @@ export function ThreadRow({
           <Paperclip size={13} className="thread-row__clip" aria-label="Has attachments" />
         )}
         {thread.starred && <Star size={13} className="thread-row__star" />}
-        {thread.snoozedUntil ? formatSnoozeTime(thread.snoozedUntil) : formatListDate(last.date)}
+        {later ? formatLaterTime(later) : formatListDate(last.date)}
       </span>
       <ThreadActionButtons
         threads={[thread]}

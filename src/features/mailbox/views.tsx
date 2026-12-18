@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Archive,
+  CalendarClock,
   File,
   type LucideIcon,
   OctagonAlert,
@@ -18,11 +19,12 @@ export const inInbox =
   (thread) =>
     thread.folder === "inbox" && thread.labels.includes(labelId);
 
-type FolderId = "starred" | "snoozed" | "drafts" | "sent" | "all" | "spam" | "trash";
+type FolderId = "starred" | "snoozed" | "scheduled" | "drafts" | "sent" | "all" | "spam" | "trash";
 
 const folders: [FolderId, string, LucideIcon][] = [
   ["starred", "Starred", Star],
   ["snoozed", "Snoozed", AlarmClock],
+  ["scheduled", "Scheduled", CalendarClock],
   ["drafts", "Drafts", File],
   ["sent", "Sent", Send],
   ["all", "All mail", Archive],
@@ -31,11 +33,12 @@ const folders: [FolderId, string, LucideIcon][] = [
 ];
 
 const snoozed: View["matches"] = (thread) => thread.snoozedUntil !== undefined;
+const scheduled: View["matches"] = (thread) => thread.folder === "scheduled";
 
 export function folderViews(
-  matches: Record<Exclude<FolderId, "snoozed">, View["matches"]>,
+  matches: Record<Exclude<FolderId, "snoozed" | "scheduled">, View["matches"]>,
 ): View[] {
-  const all = { ...matches, snoozed };
+  const all = { ...matches, snoozed, scheduled };
   return folders.map(([id, name, Icon]) => ({
     id,
     name,
@@ -71,7 +74,7 @@ export function personView(person: Person): View {
     id: `person:${person.email.toLowerCase()}`,
     name: person.name || person.email,
     icon: <Avatar person={person} size={18} />,
-    matches: (t) => involves(t, person.email) && t.folder !== "trash" && t.folder !== "spam",
+    matches: (t) => involves(t, person.email) && !["trash", "spam", "scheduled"].includes(t.folder),
   };
 }
 

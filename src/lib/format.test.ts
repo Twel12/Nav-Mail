@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dateGroup, formatSize, formatSnoozeTime, initials, snippet } from "./format";
+import { dateGroup, formatLaterTime, formatSize, initials, snippet } from "./format";
 
 describe("dateGroup", () => {
   beforeEach(() => {
@@ -10,6 +10,8 @@ describe("dateGroup", () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
+    [new Date(2026, 11, 18, 8), "Upcoming"],
+    [new Date(2026, 11, 17, 23), "Today"],
     [new Date(2026, 11, 17, 1), "Today"],
     [new Date(2026, 11, 16, 23), "Yesterday"],
     [new Date(2026, 11, 12), "Last 7 days"],
@@ -48,17 +50,17 @@ describe("formatSize", () => {
   });
 });
 
-describe("formatSnoozeTime", () => {
+describe("formatLaterTime", () => {
   const now = new Date(2026, 11, 16, 9, 40).getTime();
   const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
 
   it("says today or tomorrow when it is close", () => {
-    expect(formatSnoozeTime(at(16, 12), now)).toMatch(/^today, /);
-    expect(formatSnoozeTime(at(17, 8), now)).toMatch(/^tomorrow, /);
+    expect(formatLaterTime(at(16, 12), now)).toMatch(/^today, /);
+    expect(formatLaterTime(at(17, 8), now)).toMatch(/^tomorrow, /);
   });
 
   it("names the weekday within a week, then the date", () => {
-    expect(formatSnoozeTime(at(19, 8), now)).toMatch(/^Saturday, /);
-    expect(formatSnoozeTime(at(30, 8), now)).toMatch(/^Dec 30, /);
+    expect(formatLaterTime(at(19, 8), now)).toMatch(/^Saturday, /);
+    expect(formatLaterTime(at(30, 8), now)).toMatch(/^Dec 30, /);
   });
 });
