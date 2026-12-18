@@ -10,6 +10,7 @@ import { LaterPicker } from "@/features/later/LaterPicker";
 import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
+import { cx } from "@/lib/cx";
 import type { Draft, Recipients, ResumableDraft } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
@@ -17,6 +18,7 @@ import { RecipientFields } from "./RecipientFields";
 import { SignaturePreview } from "./SignaturePreview";
 import { useDraftAttachments } from "./useDraftAttachments";
 import { useDraftAutosave } from "./useDraftAutosave";
+import { useFileDrop } from "./useFileDrop";
 
 const emptyFields = { to: "", cc: "", bcc: "", subject: "" };
 
@@ -37,6 +39,7 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
   const [subject, setSubject] = useState(savedSubject);
   const [blocks, setBlocks] = useState<Block[]>(() => textToBlocks(saved?.text ?? ""));
   const files = useDraftAttachments(saved?.attachments);
+  const drop = useFileDrop(files.add);
   const editor = useRef<BlockEditorHandle>(null);
   const canSend = hasRecipients(recipients) && files.ready;
 
@@ -79,7 +82,8 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
   return (
     <Modal label="New message" className="composer" fullscreenOnMobile onClose={onClose}>
       <div
-        className="composer__inner"
+        className={cx("composer__inner", drop.over && "dropping-files")}
+        {...drop.props}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}

@@ -87,3 +87,8 @@
   font-size: 13px;
   color: var(--c-red);
 }
+
+.dropping-files {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}

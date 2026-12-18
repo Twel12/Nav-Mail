@@ -7,6 +7,7 @@ import { RecipientFields } from "@/features/composer/RecipientFields";
 import { SignaturePreview } from "@/features/composer/SignaturePreview";
 import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
 import { useDraftAutosave } from "@/features/composer/useDraftAutosave";
+import { useFileDrop } from "@/features/composer/useFileDrop";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
@@ -23,6 +24,7 @@ import { accountOf, lastMessage } from "@/features/mailbox/selectors";
 import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
+import { cx } from "@/lib/cx";
 import type { Draft, ResumableDraft, Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
@@ -45,6 +47,7 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
   const [blocks, setBlocks] = useState<Block[]>(() => textToBlocks(saved?.text ?? ""));
   const forwarding = mode === "forward" && !saved ? lastMessage(thread) : null;
   const files = useDraftAttachments(saved?.attachments);
+  const drop = useFileDrop(files.add);
   const editor = useRef<BlockEditorHandle>(null);
   const note = blocksToText(blocks);
   const hasContent = note !== "" || files.attachments.length > 0;
@@ -84,7 +87,8 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
 
   return (
     <div
-      className="reply-box"
+      className={cx("reply-box", drop.over && "dropping-files")}
+      {...drop.props}
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         if (e.key === "Escape") onClose();

@@ -12,6 +12,12 @@ if (isTauri() && /Macintosh/.test(navigator.userAgent)) {
   document.documentElement.classList.add("mac-titlebar");
 }
 
+for (const type of ["dragover", "drop"]) {
+  window.addEventListener(type, (e) => {
+    if ((e as DragEvent).dataTransfer?.types.includes("Files")) e.preventDefault();
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LucideProvider strokeWidth={1.5} absoluteStrokeWidth>
