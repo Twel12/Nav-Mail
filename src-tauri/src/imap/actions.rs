@@ -70,7 +70,7 @@ pub async fn modify(
     id: &str,
     change: &ThreadChange,
 ) -> Result<()> {
-    let thread = store
+    let mut thread = store
         .thread_without_bodies(id)?
         .ok_or(Error::NotFound("Thread"))?;
     let roles = store.imap_roles()?;
@@ -112,6 +112,7 @@ pub async fn modify(
         marked.into_iter().for_each(|row| row.flagged = starred);
     }
     store.imap_save_rows(&rows)?;
+    let mut left = Vec::new();
     if let Some(folder) = change.folder {
         let mine: Vec<&str> = thread
             .messages
@@ -121,8 +122,11 @@ pub async fn modify(
             .collect();
         let mut moves: HashMap<(String, Role), Vec<&Row>> = HashMap::new();
         for row in &rows {
-            let Some(from) = role_of(row) else { continue };
-            if !sources(folder).contains(&from) {
+            let moves_out = match role_of(row) {
+                Some(from) => sources(folder).contains(&from),
+                None => folder != Folder::Archive,
+            };
+            if !moves_out {
                 continue;
             }
             let to = match folder {
@@ -147,11 +151,18 @@ pub async fn modify(
             arrived.extend(relocate(&mut session, &thread, &target, moved).await?);
         }
         let moved: Vec<Row> = moves.into_values().flatten().cloned().collect();
+        left = moved
+            .iter()
+            .filter(|row| role_of(row).is_none())
+            .map(|row| row.mailbox.clone())
+            .collect();
         store.imap_remove_rows(&moved)?;
         store.imap_save_rows(&arrived)?;
     }
     session.logout().await.ok();
-    store.update_thread(id, change)
+    thread.apply(change);
+    thread.labels.retain(|label| !left.contains(label));
+    store.upsert_threads(std::slice::from_ref(&thread))
 }
 
 async fn relocate(
@@ -217,7 +228,7 @@ async fn ensure(
     if let Some(name) = named(roles, role) {
         return Ok(name);
     }
-    if let Some(name) = ops::list(session).await?.remove(&role) {
+    if let Some(name) = ops::roles(session).await?.remove(&role) {
         return Ok(name);
     }
     session.create(role.default_name()).await?;
@@ -297,6 +308,7 @@ pub async fn send(
         .ok_or(Error::NotFound("Message"))?;
     let copy = Copy {
         message_id: incoming.message.id.clone(),
+        mailbox: sent,
         role: Some(Role::Sent),
         seen: true,
         flagged: false,

@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use crate::model::Label;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Role {
     Inbox,
@@ -64,6 +66,28 @@ pub struct Listed {
     pub delimiter: Option<String>,
     pub special_use: Option<Role>,
     pub selectable: bool,
+    pub aggregate: bool,
+}
+
+impl Listed {
+    fn leaf(&self) -> &str {
+        match &self.delimiter {
+            Some(delimiter) => self.name.rsplit(delimiter.as_str()).next().unwrap_or(""),
+            None => &self.name,
+        }
+    }
+
+    fn display_name(&self) -> String {
+        let Some(delimiter) = &self.delimiter else {
+            return self.name.clone();
+        };
+        let path: Vec<&str> = self.name.split(delimiter.as_str()).collect();
+        let path = match path.split_first() {
+            Some((first, rest)) if first.eq_ignore_ascii_case("INBOX") && !rest.is_empty() => rest,
+            _ => &path,
+        };
+        path.join(" / ")
+    }
 }
 
 pub fn detect(listed: &[Listed]) -> HashMap<Role, String> {
@@ -74,15 +98,26 @@ pub fn detect(listed: &[Listed]) -> HashMap<Role, String> {
         }
     }
     for entry in listed.iter().filter(|entry| entry.selectable) {
-        let leaf = match &entry.delimiter {
-            Some(delimiter) => entry.name.rsplit(delimiter.as_str()).next().unwrap_or(""),
-            None => &entry.name,
-        };
-        if let Some(role) = Role::from_name(leaf) {
+        if let Some(role) = Role::from_name(entry.leaf()) {
             found.entry(role).or_insert_with(|| entry.name.clone());
         }
     }
     found
+}
+
+pub fn custom(listed: &[Listed], roles: &HashMap<Role, String>) -> Vec<Label> {
+    let mut labels: Vec<Label> = listed
+        .iter()
+        .filter(|entry| entry.selectable && !entry.aggregate && entry.special_use.is_none())
+        .filter(|entry| !roles.values().any(|name| *name == entry.name))
+        .map(|entry| Label {
+            id: entry.name.clone(),
+            name: entry.display_name(),
+            color: Label::color_for(&entry.name).to_string(),
+        })
+        .collect();
+    labels.sort_by_key(|label| label.name.to_lowercase());
+    labels
 }
 
 #[cfg(test)]
@@ -95,6 +130,7 @@ mod tests {
             delimiter: Some("/".into()),
             special_use,
             selectable: true,
+            aggregate: false,
         }
     }
 
@@ -125,6 +161,39 @@ mod tests {
             },
         ]);
         assert_eq!(found[&Role::Junk], "INBOX.Junk");
+    }
+
+    #[test]
+    fn lists_the_users_own_folders_as_labels() {
+        let mut all = listed("All Mail", None);
+        all.aggregate = true;
+        let mut parent = listed("Projects", None);
+        parent.selectable = false;
+        let dotted = |name: &str| Listed {
+            delimiter: Some(".".into()),
+            ..listed(name, None)
+        };
+        let listed = [
+            dotted("INBOX"),
+            dotted("INBOX.Sent"),
+            dotted("INBOX.Receipts"),
+            listed("Projects/Garden", None),
+            parent,
+            all,
+            listed("Saved", Some(Role::Archive)),
+        ];
+        let labels = custom(&listed, &detect(&listed));
+        let names: Vec<(&str, &str)> = labels
+            .iter()
+            .map(|label| (label.id.as_str(), label.name.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("Projects/Garden", "Projects / Garden"),
+                ("INBOX.Receipts", "Receipts")
+            ]
+        );
     }
 
     #[test]

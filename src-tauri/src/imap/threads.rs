@@ -3,6 +3,7 @@ use crate::model::{Folder, Message, Thread};
 
 pub struct Copy {
     pub message_id: String,
+    pub mailbox: String,
     pub role: Option<Role>,
     pub seen: bool,
     pub flagged: bool,
@@ -43,11 +44,16 @@ pub fn assemble(
     } else {
         Folder::Trash
     };
-    let labels = [(Role::Sent, "SENT"), (Role::Drafts, "DRAFT")]
+    let mut labels: Vec<String> = [(Role::Sent, "SENT"), (Role::Drafts, "DRAFT")]
         .into_iter()
         .filter(|(role, _)| has(*role))
         .map(|(_, label)| label.to_string())
         .collect();
+    for copy in copies.iter().filter(|copy| copy.role.is_none()) {
+        if !labels.contains(&copy.mailbox) {
+            labels.push(copy.mailbox.clone());
+        }
+    }
     Some(Thread {
         id: id.to_string(),
         subject: subject.to_string(),
@@ -91,6 +97,7 @@ mod tests {
     fn copy(message_id: &str, role: Role, seen: bool) -> Copy {
         Copy {
             message_id: message_id.into(),
+            mailbox: role.default_name().into(),
             role: Some(role),
             seen,
             flagged: false,
@@ -153,6 +160,26 @@ mod tests {
         assert!(thread.messages[1].draft);
         assert!(!thread.messages[0].draft);
         assert_eq!(thread.labels, ["SENT", "DRAFT"]);
+    }
+
+    #[test]
+    fn labels_threads_with_the_custom_folders_they_sit_in() {
+        let filed = Copy {
+            message_id: "a".into(),
+            mailbox: "Receipts".into(),
+            role: None,
+            seen: true,
+            flagged: false,
+        };
+        let thread = assemble(
+            "t",
+            "s",
+            vec![message("a", 1), message("b", 2)],
+            &[filed, copy("b", Role::Inbox, true)],
+        )
+        .unwrap();
+        assert_eq!(thread.folder, Folder::Inbox);
+        assert_eq!(thread.labels, ["Receipts"]);
     }
 
     #[test]

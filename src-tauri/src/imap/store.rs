@@ -55,14 +55,19 @@ impl Store {
         })
     }
 
-    pub fn imap_save_mailbox(&self, name: &str, role: Role, state: MailboxState) -> Result<()> {
+    pub fn imap_save_mailbox(
+        &self,
+        name: &str,
+        role: Option<Role>,
+        state: MailboxState,
+    ) -> Result<()> {
         self.with(|db| {
             db.execute(
                 "INSERT OR REPLACE INTO imap_mailboxes (name, role, uid_validity, uid_next, oldest_uid, walked)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![
                     name,
-                    role.as_str(),
+                    role.map(Role::as_str),
                     state.uid_validity,
                     state.uid_next,
                     state.oldest_uid,
@@ -83,6 +88,14 @@ impl Store {
             .into_iter()
             .filter_map(|(name, role)| Some((name, Role::parse(&role)?)))
             .collect())
+    }
+
+    pub fn imap_mailbox_names(&self) -> Result<Vec<String>> {
+        self.with(|db| {
+            db.prepare("SELECT name FROM imap_mailboxes")?
+                .query_map([], |row| row.get(0))?
+                .collect()
+        })
     }
 
     pub fn imap_forget_mailbox(&self, name: &str) -> Result<Vec<String>> {
@@ -186,7 +199,7 @@ mod tests {
             walked: 80,
         };
         store
-            .imap_save_mailbox("Sent Messages", Role::Sent, state)
+            .imap_save_mailbox("Sent Messages", Some(Role::Sent), state)
             .unwrap();
         assert_eq!(store.imap_mailbox("Sent Messages").unwrap(), Some(state));
         assert_eq!(store.imap_roles().unwrap()["Sent Messages"], Role::Sent);

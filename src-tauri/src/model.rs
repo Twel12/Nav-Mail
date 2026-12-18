@@ -13,6 +13,19 @@ pub struct Label {
     pub color: String,
 }
 
+const LABEL_COLORS: [&str; 8] = [
+    "blue", "green", "orange", "purple", "pink", "yellow", "red", "brown",
+];
+
+impl Label {
+    pub fn color_for(id: &str) -> &'static str {
+        let hash = id.bytes().fold(0usize, |hash, byte| {
+            hash.wrapping_mul(31).wrapping_add(byte as usize)
+        });
+        LABEL_COLORS[hash % LABEL_COLORS.len()]
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Folder {

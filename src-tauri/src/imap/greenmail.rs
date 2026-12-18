@@ -231,6 +231,7 @@ async fn works_against_a_real_imap_server() {
     sends_scheduled_mail(&mut server).await;
     blocks_senders(&mut server).await;
     files_senders_into_categories(&mut server).await;
+    syncs_custom_folders(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -621,4 +622,41 @@ async fn files_senders_into_categories(server: &mut Server) {
             .labels
             .contains(&"CATEGORY_UPDATES".to_string())
     );
+}
+
+async fn syncs_custom_folders(server: &mut Server) {
+    server.admin.create("Receipts").await.unwrap();
+    server
+        .admin
+        .append(
+            "Receipts",
+            None,
+            None,
+            from_bob("Invoice 12", "invoice@example.com", 244, "paid"),
+        )
+        .await
+        .unwrap();
+    server.sync().await;
+    let labels = server.store().labels().unwrap();
+    assert!(labels.iter().any(|label| label.id == "Receipts"));
+    let invoice = server.thread("Invoice 12");
+    assert_eq!(invoice.folder, Folder::Archive);
+    assert!(invoice.labels.contains(&"Receipts".to_string()));
+
+    server.modify(&invoice.id, moved(Folder::Inbox)).await;
+    let found = "HEADER Message-ID \"invoice@example.com\"";
+    assert!(server.uids("Receipts", found).await.is_empty());
+    assert_eq!(server.uids("INBOX", found).await.len(), 1);
+    assert!(
+        !server
+            .thread("Invoice 12")
+            .labels
+            .contains(&"Receipts".to_string())
+    );
+    server.sync().await;
+    assert_eq!(server.thread("Invoice 12").folder, Folder::Inbox);
+
+    server.admin.delete("Receipts").await.unwrap();
+    server.sync().await;
+    assert!(server.store().labels().unwrap().is_empty());
 }

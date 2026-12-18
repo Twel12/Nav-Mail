@@ -42,22 +42,29 @@ pub fn uid_set(uids: &[u32]) -> String {
         .join(",")
 }
 
-pub async fn list(session: &mut Connection) -> Result<HashMap<Role, String>> {
+pub async fn list(session: &mut Connection) -> Result<Vec<Listed>> {
     let names: Vec<Name> = session
         .list(Some(""), Some("*"))
         .await?
         .try_collect()
         .await?;
-    let listed: Vec<Listed> = names
+    Ok(names
         .iter()
         .map(|name| Listed {
             name: name.name().to_string(),
             delimiter: name.delimiter().map(str::to_string),
             special_use: name.attributes().iter().find_map(special_use),
             selectable: !name.attributes().contains(&NameAttribute::NoSelect),
+            aggregate: name
+                .attributes()
+                .iter()
+                .any(|attribute| matches!(attribute, NameAttribute::All | NameAttribute::Flagged)),
         })
-        .collect();
-    Ok(detect(&listed))
+        .collect())
+}
+
+pub async fn roles(session: &mut Connection) -> Result<HashMap<Role, String>> {
+    Ok(detect(&list(session).await?))
 }
 
 fn special_use(attribute: &NameAttribute) -> Option<Role> {

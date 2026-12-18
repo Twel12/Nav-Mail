@@ -10,10 +10,6 @@ pub const SENT: &str = "SENT";
 pub const DRAFT: &str = "DRAFT";
 pub const PERSONAL: &str = "CATEGORY_PERSONAL";
 
-const COLORS: [&str; 8] = [
-    "blue", "green", "orange", "purple", "pink", "yellow", "red", "brown",
-];
-
 pub fn user_labels(labels: Vec<ApiLabel>) -> Vec<Label> {
     let mut labels: Vec<Label> = labels
         .into_iter()
@@ -23,7 +19,7 @@ pub fn user_labels(labels: Vec<ApiLabel>) -> Vec<Label> {
                 .color
                 .and_then(|c| c.background_color)
                 .and_then(|hex| color_for_hex(&hex))
-                .unwrap_or_else(|| hashed_color(&label.id))
+                .unwrap_or_else(|| Label::color_for(&label.id))
                 .to_string(),
             id: label.id,
             name: label.name,
@@ -31,13 +27,6 @@ pub fn user_labels(labels: Vec<ApiLabel>) -> Vec<Label> {
         .collect();
     labels.sort_by_key(|label| label.name.to_lowercase());
     labels
-}
-
-fn hashed_color(id: &str) -> &'static str {
-    let hash = id.bytes().fold(0usize, |hash, byte| {
-        hash.wrapping_mul(31).wrapping_add(byte as usize)
-    });
-    COLORS[hash % COLORS.len()]
 }
 
 fn color_for_hex(hex: &str) -> Option<&'static str> {

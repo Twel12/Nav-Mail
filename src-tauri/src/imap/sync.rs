@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use super::{
     Imap, actions,
     connection::Connection,
-    folders::{Role, SYNCED},
+    folders::{self, Role, SYNCED},
     ops::{self, Fetched},
     parse::{self, Incoming},
     store::{MailboxState, Row},
@@ -24,12 +24,12 @@ const BACKFILL_LIMIT: u32 = 1000;
 const BACKFILLED: [Role; 3] = [Role::Inbox, Role::Sent, Role::Archive];
 const SEARCH_LIMIT: usize = 25;
 
-fn first_take(role: Role) -> usize {
+fn first_take(role: Option<Role>) -> usize {
     match role {
-        Role::Inbox => 200,
-        Role::Sent | Role::Archive => 100,
-        Role::Drafts => 50,
-        Role::Junk | Role::Trash => 25,
+        Some(Role::Inbox) => 200,
+        Some(Role::Sent | Role::Archive) => 100,
+        Some(Role::Drafts) | None => 50,
+        Some(Role::Junk | Role::Trash) => 25,
     }
 }
 
@@ -42,18 +42,25 @@ struct Pass {
 
 pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
     let mut session = imap.connect().await?;
-    let roles = ops::list(&mut session).await?;
+    let listed = ops::list(&mut session).await?;
+    let roles = folders::detect(&listed);
+    let custom = folders::custom(&listed, &roles);
     let mut pass = Pass::default();
-    for (name, _) in store.imap_roles()? {
-        if !roles.values().any(|listed| *listed == name) {
+    let kept = roles.values().chain(custom.iter().map(|label| &label.id));
+    for name in store.imap_mailbox_names()? {
+        if !kept.clone().any(|listed| *listed == name) {
             pass.touched.extend(store.imap_forget_mailbox(&name)?);
         }
     }
     for role in SYNCED {
         if let Some(name) = roles.get(&role) {
-            sync_mailbox(&mut session, store, role, name, &mut pass).await?;
+            sync_mailbox(&mut session, store, Some(role), name, &mut pass).await?;
         }
     }
+    for label in &custom {
+        sync_mailbox(&mut session, store, None, &label.id, &mut pass).await?;
+    }
+    store.replace_labels(&custom)?;
     session.logout().await.ok();
     let changed = !pass.touched.is_empty();
     let threads = rebuild(store, &pass)?;
@@ -77,7 +84,7 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
 async fn sync_mailbox(
     session: &mut Connection,
     store: &Store,
-    role: Role,
+    role: Option<Role>,
     name: &str,
     pass: &mut Pass,
 ) -> Result<()> {
@@ -100,7 +107,7 @@ async fn sync_mailbox(
                 .filter(|uid| *uid >= state.uid_next)
                 .collect();
             let fresh = ingest(session, store, name, validity, &uids, pass).await?;
-            if role == Role::Inbox {
+            if role == Some(Role::Inbox) {
                 pass.new_inbox.extend(fresh);
             }
             state
@@ -301,6 +308,7 @@ pub fn build(
 ) -> Result<Option<Thread>> {
     copies.extend(store.imap_thread_rows(id)?.into_iter().map(|row| Copy {
         role: roles.get(&row.mailbox).copied(),
+        mailbox: row.mailbox,
         message_id: row.message_id,
         seen: row.seen,
         flagged: row.flagged,
@@ -399,7 +407,7 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
             walked: state.walked + uids.len() as u32,
             ..state
         };
-        store.imap_save_mailbox(&name, role, state)?;
+        store.imap_save_mailbox(&name, Some(role), state)?;
     }
     session.logout().await.ok();
     rebuild(store, &pass)?;
