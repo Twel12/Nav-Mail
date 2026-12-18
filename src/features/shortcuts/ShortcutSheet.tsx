@@ -44,6 +44,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
   {
     title: "App",
     keys: [
+      [["⌘P"], "Print or save as PDF"],
       [["⌘,"], "Settings"],
       [["?"], "Keyboard shortcuts"],
     ],

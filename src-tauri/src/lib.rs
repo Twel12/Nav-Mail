@@ -95,6 +95,7 @@ pub fn run() {
             commands::list_snoozes,
             commands::mute_thread,
             commands::list_muted,
+            commands::print_page,
             commands::schedule_send,
             commands::list_scheduled,
             commands::cancel_scheduled,

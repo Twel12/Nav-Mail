@@ -29,6 +29,7 @@ import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import { parseAddresses } from "@/lib/addresses";
+import { printPage } from "@/lib/printPage";
 import { formatLaterTime } from "@/lib/format";
 import type { ResumableDraft, Thread, View } from "@/types/mail";
 
@@ -207,6 +208,7 @@ export function App() {
     U: toggleUnreadOnly,
     "?": () => setShortcutsOpen(true),
   };
+  if (nav.openThread) hotkeys["mod+p"] = printPage;
   const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
   if (targets.length) {
     const mute = muteAction(targets, mailbox.mute);

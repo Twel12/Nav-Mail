@@ -1,0 +1,40 @@
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    --bg: #ffffff;
+    --text: #37352f;
+    --text-2: #7d7c78;
+    --text-3: #a5a4a1;
+    --border: rgba(55, 53, 47, 0.09);
+    --border-strong: rgba(55, 53, 47, 0.16);
+    color-scheme: light;
+  }
+
+  .sidebar,
+  .sidebar-scrim,
+  .thread-list,
+  .app__empty-pane,
+  .thread-view__toolbar,
+  .thread-view__reply,
+  .toast {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .app,
+  .app__main,
+  .thread-view,
+  .thread-view__scroll {
+    display: block;
+    height: auto;
+    overflow: visible;
+    border: 0;
+  }
+
+  .thread-view__page {
+    max-width: none;
+    padding: 0;
+  }
+}

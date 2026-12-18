@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Manager, State, ipc::Channel};
+use tauri::{AppHandle, Manager, State, WebviewWindow, ipc::Channel};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
@@ -253,6 +253,11 @@ pub async fn categorize_sender(
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
     remote::categorize(&mailbox, &email, category).await
+}
+
+#[tauri::command]
+pub async fn print_page(window: WebviewWindow) -> Result<()> {
+    Ok(window.print()?)
 }
 
 #[tauri::command]

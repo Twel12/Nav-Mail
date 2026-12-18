@@ -20,16 +20,20 @@ const baseStyle = `
 `;
 
 const darkStyle = `
-  html { color-scheme: dark; }
-  body { color: rgba(255, 255, 255, 0.81); background: transparent; }
-  a { color: #529cca; }
+  @media screen {
+    html { color-scheme: dark; }
+    body { color: rgba(255, 255, 255, 0.81); background: transparent; }
+    a { color: #529cca; }
+  }
 `;
 
 const invertedStyle = `
-  html { color-scheme: dark; background: #1a1a1a; }
-  body { filter: invert(1) hue-rotate(180deg) contrast(0.8); }
-  img, video, picture, [background], [style*="background-image"], [style*="url("] {
-    filter: contrast(1.25) hue-rotate(180deg) invert(1);
+  @media screen {
+    html { color-scheme: dark; background: #1a1a1a; }
+    body { filter: invert(1) hue-rotate(180deg) contrast(0.8); }
+    img, video, picture, [background], [style*="background-image"], [style*="url("] {
+      filter: contrast(1.25) hue-rotate(180deg) invert(1);
+    }
   }
 `;
 

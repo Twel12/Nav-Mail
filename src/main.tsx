@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "@/styles/tokens.css";
 import "@/styles/colors.css";
 import "@/styles/base.css";
+import "@/styles/print.css";
 import { Root } from "@/app/Root";
 import { TextMenu } from "@/components/TextMenu";
 

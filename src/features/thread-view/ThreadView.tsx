@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
@@ -17,6 +17,7 @@ import {
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
+import { printPage } from "@/lib/printPage";
 import type { ResumableDraft, Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
 import { ReplyActions } from "./ReplyActions";
@@ -115,6 +116,7 @@ export function ThreadView({
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
         <ThreadActionButtons threads={[thread]} iconSize={17} onAction={onAction} />
+        <IconButton icon={Printer} iconSize={17} label="Print (⌘P)" onClick={printPage} />
         {mute && (
           <IconButton
             icon={mute.icon}
