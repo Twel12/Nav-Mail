@@ -1,5 +1,6 @@
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { CircleAlert, RefreshCw, WifiOff } from "lucide-react";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { useOnline } from "@/hooks/useOnline";
 import { cx } from "@/lib/cx";
 import { SidebarItem } from "./SidebarItem";
 
@@ -7,18 +8,24 @@ const labels = {
   idle: "Up to date",
   syncing: "Syncing…",
   error: "Sync failed, retry",
+  offline: "Offline",
 };
+
+const icons = { idle: RefreshCw, syncing: RefreshCw, error: CircleAlert, offline: WifiOff };
 
 export function SyncStatusItem() {
   const { status, sync } = useMailbox();
-  const Icon = status.state === "error" ? CircleAlert : RefreshCw;
+  const online = useOnline();
+  const unreachable = status.state === "error" && status.kind === "network";
+  const state = !online || unreachable ? "offline" : status.state;
+  const Icon = icons[state];
 
   return (
     <div
-      className={cx("sync-status", `sync-status--${status.state}`)}
+      className={cx("sync-status", `sync-status--${state}`)}
       title={status.state === "error" ? status.message : undefined}
     >
-      <SidebarItem icon={<Icon size={16} />} name={labels[status.state]} onClick={sync} />
+      <SidebarItem icon={<Icon size={16} />} name={labels[state]} onClick={sync} />
     </div>
   );
 }

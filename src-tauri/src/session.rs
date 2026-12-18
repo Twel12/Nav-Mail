@@ -22,28 +22,43 @@ pub fn current(state: &AppState) -> Session {
         .iter()
         .map(|mailbox| mailbox.account.clone())
         .collect();
+    let waiting = state.waiting();
     let signed_out = state
         .accounts
         .all()
         .into_iter()
-        .filter(|account| !accounts.contains(account))
+        .filter(|account| !accounts.contains(account) && !waiting.contains(account))
         .collect();
     Session {
         configured: config::google().is_some(),
         accounts,
         signed_out,
+        waiting,
     }
 }
 
 pub fn restore(state: &AppState) -> Result<Vec<Arc<Mailbox>>> {
     adopt_single_account_cache(state)?;
     let mut opened = Vec::new();
+    let mut waiting = Vec::new();
     for account in state.accounts.all() {
-        if let Some(remote) = saved_remote(state, &account)? {
-            opened.push(open(state, account, remote)?);
+        match reopen(state, &account) {
+            Ok(mailbox) => opened.extend(mailbox),
+            Err(Error::Keychain(error)) => {
+                eprintln!("keychain unavailable for {}: {error}", account.id);
+                waiting.push(account);
+            }
+            Err(error) => return Err(error),
         }
     }
+    state.set_waiting(waiting);
     Ok(opened)
+}
+
+pub fn reopen(state: &AppState, account: &Account) -> Result<Option<Arc<Mailbox>>> {
+    saved_remote(state, account)?
+        .map(|remote| open(state, account.clone(), remote))
+        .transpose()
 }
 
 fn saved_remote(state: &AppState, account: &Account) -> Result<Option<Remote>> {

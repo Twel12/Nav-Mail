@@ -53,6 +53,7 @@ pub struct AppState {
     pub accounts: Accounts,
     dir: PathBuf,
     mailboxes: Mutex<Vec<Arc<Mailbox>>>,
+    waiting: Mutex<Vec<Account>>,
 }
 
 impl AppState {
@@ -62,6 +63,7 @@ impl AppState {
             accounts: Accounts::open(dir.join("accounts.json"))?,
             dir,
             mailboxes: Mutex::new(Vec::new()),
+            waiting: Mutex::new(Vec::new()),
         })
     }
 
@@ -97,6 +99,14 @@ impl AppState {
             !replaced
         });
         mailboxes.push(mailbox);
+    }
+
+    pub fn waiting(&self) -> Vec<Account> {
+        self.waiting.lock().expect("waiting lock poisoned").clone()
+    }
+
+    pub fn set_waiting(&self, accounts: Vec<Account>) {
+        *self.waiting.lock().expect("waiting lock poisoned") = accounts;
     }
 
     pub fn remove(&self, account: &str) -> Option<Arc<Mailbox>> {

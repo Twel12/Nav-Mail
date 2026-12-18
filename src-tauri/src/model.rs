@@ -228,6 +228,7 @@ pub struct Session {
     pub configured: bool,
     pub accounts: Vec<Account>,
     pub signed_out: Vec<Account>,
+    pub waiting: Vec<Account>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

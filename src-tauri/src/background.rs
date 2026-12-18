@@ -13,7 +13,7 @@ use crate::{
     error::{Error, Result},
     notifications,
     remote::{self, NewMail},
-    scheduled,
+    scheduled, session,
     settings::SettingsStore,
     snooze,
     state::{AppState, Mailbox},
@@ -26,6 +26,30 @@ const MAX_RETRY: Duration = Duration::from_secs(5 * 60);
 const SEPARATE_NOTIFICATIONS: usize = 3;
 const WAKE_CHECK: Duration = Duration::from_secs(15);
 const SLEEP_GAP: Duration = Duration::from_secs(30);
+const UNLOCK_RETRY: Duration = Duration::from_secs(5);
+
+pub fn reopen_waiting(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        while !state.waiting().is_empty() {
+            tokio::time::sleep(UNLOCK_RETRY).await;
+            let before = state.waiting();
+            let mut still = Vec::new();
+            for account in &before {
+                match session::reopen(&state, account) {
+                    Ok(Some(mailbox)) => start(&app, mailbox),
+                    Ok(None) => {}
+                    Err(_) => still.push(account.clone()),
+                }
+            }
+            if still.len() != before.len() {
+                state.set_waiting(still);
+                app.emit("accounts-changed", ()).ok();
+            }
+        }
+    });
+}
 
 pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     notifications::request_permission();

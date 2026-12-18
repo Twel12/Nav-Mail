@@ -70,6 +70,7 @@ pub fn run() {
                     for mailbox in mailboxes {
                         background::start(app.handle(), mailbox);
                     }
+                    background::reopen_waiting(app.handle());
                 }
                 Err(error) => eprintln!("Could not restore the saved accounts: {error}"),
             }

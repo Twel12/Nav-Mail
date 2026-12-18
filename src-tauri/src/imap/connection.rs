@@ -39,11 +39,13 @@ fn xoauth2(user: &str, token: &str) -> String {
 pub async fn connect(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
     timeout(CONNECT_TIMEOUT, open(host, port, login))
         .await
-        .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?
+        .map_err(|_| Error::Unreachable(io::ErrorKind::TimedOut.into()))?
 }
 
 async fn open(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
-    let tcp = TcpStream::connect((host, port)).await?;
+    let tcp = TcpStream::connect((host, port))
+        .await
+        .map_err(Error::Unreachable)?;
     let config = tls_config()?;
     let name = ServerName::try_from(host.to_string()).map_err(io::Error::other)?;
     let tls = TlsConnector::from(Arc::new(config))

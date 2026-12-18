@@ -5,6 +5,7 @@ export interface Session {
   configured: boolean;
   accounts: Account[];
   signedOut: Account[];
+  waiting: Account[];
 }
 
 export const getSession = () => invoke<Session>("get_session");
