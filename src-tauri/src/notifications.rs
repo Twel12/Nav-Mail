@@ -10,7 +10,7 @@ mod macos {
     use objc2_foundation::{NSBundle, NSError, NSString, NSUUID};
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest,
-        UNUserNotificationCenter,
+        UNNotificationSound, UNUserNotificationCenter,
     };
     use tauri::AppHandle;
 
@@ -28,6 +28,7 @@ mod macos {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
+        content.setSound(Some(&UNNotificationSound::defaultSound()));
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSUUID::UUID().UUIDString(),
             &content,
@@ -57,10 +58,16 @@ mod plugin {
     use tauri::AppHandle;
     use tauri_plugin_notification::NotificationExt;
 
+    #[cfg(windows)]
+    const SOUND: &str = "Mail";
+    #[cfg(not(windows))]
+    const SOUND: &str = "message-new-email";
+
     pub fn request_permission() {}
 
     pub fn show(app: &AppHandle, title: &str, body: &str) {
-        if let Err(error) = app.notification().builder().title(title).body(body).show() {
+        let notification = app.notification().builder().title(title).body(body);
+        if let Err(error) = notification.sound(SOUND).show() {
             eprintln!("notification failed: {error:?}");
         }
     }
