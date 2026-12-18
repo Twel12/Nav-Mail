@@ -1,3 +1,4 @@
+use mail_parser::decoders::html::html_to_text;
 use serde::Deserialize;
 
 use super::labels::{SPAM, TRASH};
@@ -163,6 +164,32 @@ pub struct ApiDraft {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendAsList {
+    #[serde(default)]
+    pub send_as: Vec<SendAs>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendAs {
+    #[serde(default)]
+    pub signature: String,
+    #[serde(default)]
+    pub is_primary: bool,
+}
+
+impl SendAsList {
+    pub fn signature(&self) -> String {
+        self.send_as
+            .iter()
+            .find(|send_as| send_as.is_primary)
+            .map(|send_as| html_to_text(&send_as.signature).trim().to_string())
+            .unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Deserialize)]
 pub struct FilterList {
     #[serde(default)]
     pub filter: Vec<Filter>,
@@ -219,6 +246,24 @@ pub struct ErrorReason {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_primary_signature_as_text() {
+        let list: SendAsList = serde_json::from_str(
+            r#"{"sendAs":[
+                {"sendAsEmail":"alias@example.com","signature":"<b>Alias</b>"},
+                {"sendAsEmail":"alex@example.com","isPrimary":true,"signature":"<div dir=\"ltr\">Alex Morgan<div>Designer, <b>Example</b></div></div>"}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(list.signature(), "Alex Morgan\nDesigner, Example");
+    }
+
+    #[test]
+    fn has_no_signature_when_gmail_has_none() {
+        let list: SendAsList = serde_json::from_str(r#"{"sendAs":[{"isPrimary":true}]}"#).unwrap();
+        assert_eq!(list.signature(), "");
+    }
 
     fn filter(json: &str) -> Filter {
         serde_json::from_str(json).unwrap()

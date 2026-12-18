@@ -166,6 +166,12 @@ pub async fn save_attachment(
 }
 
 #[tauri::command]
+pub async fn gmail_signature(state: AppStateRef<'_>, account: String) -> Result<String> {
+    let mailbox = state.mailbox(&account)?;
+    remote::signature(&mailbox).await
+}
+
+#[tauri::command]
 pub async fn list_blocked(state: AppStateRef<'_>, account: String) -> Result<Vec<String>> {
     let mailbox = state.mailbox(&account)?;
     remote::blocked(&mailbox).await

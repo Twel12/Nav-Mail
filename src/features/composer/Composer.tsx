@@ -13,6 +13,7 @@ import type { Draft, Recipients, ResumableDraft } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
 import { RecipientFields } from "./RecipientFields";
+import { SignaturePreview } from "./SignaturePreview";
 import { useDraftAttachments } from "./useDraftAttachments";
 import { useDraftAutosave } from "./useDraftAutosave";
 
@@ -107,6 +108,7 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
             onChange={setBlocks}
             placeholder="Write, or press '/' for commands…"
           />
+          <SignaturePreview account={from} />
           <DraftAttachmentList {...files} />
         </div>
 

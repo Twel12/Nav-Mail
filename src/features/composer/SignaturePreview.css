@@ -1,0 +1,8 @@
+.signature-preview {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-3);
+  white-space: pre-wrap;
+  user-select: none;
+}

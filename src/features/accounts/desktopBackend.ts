@@ -85,6 +85,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         onProgress: channel,
       });
     },
+    gmailSignature: (account) => invoke<string>("gmail_signature", { account }),
     listBlocked: () =>
       perAccount(({ id }) =>
         invoke<string[]>("list_blocked", { account: id }).then((emails) =>

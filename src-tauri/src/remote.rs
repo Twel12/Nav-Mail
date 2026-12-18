@@ -174,6 +174,10 @@ fn gmail_only(mailbox: &Mailbox) -> Result<&Gmail> {
     }
 }
 
+pub async fn signature(mailbox: &Mailbox) -> Result<String> {
+    gmail_only(mailbox)?.signature().await
+}
+
 pub async fn blocked(mailbox: &Mailbox) -> Result<Vec<String>> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail.blocked_senders().await,

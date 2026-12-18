@@ -4,6 +4,8 @@ import { formatLongDate } from "@/lib/format";
 import type { Draft, Message, Person, ResumableDraft, Thread } from "@/types/mail";
 import { lastMessage } from "./selectors";
 
+export const forwardMarker = "---------- Forwarded message ---------";
+
 export type ReplyMode = "reply" | "replyAll" | "forward";
 export type ReplyFields = Pick<Draft, "to" | "cc" | "bcc" | "subject">;
 
@@ -61,7 +63,7 @@ function messageText({ body, snippet }: Message) {
 
 function forwardHeader(message: Message, subject: string) {
   const header = [
-    "---------- Forwarded message ---------",
+    forwardMarker,
     `From: ${formatAddress(message.from)}`,
     `Date: ${formatLongDate(message.date)}`,
     `Subject: ${subject}`,

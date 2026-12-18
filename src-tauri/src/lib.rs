@@ -86,6 +86,7 @@ pub fn run() {
             commands::delete_draft,
             commands::open_draft,
             commands::save_attachment,
+            commands::gmail_signature,
             commands::list_blocked,
             commands::block_sender,
             commands::unblock_sender,

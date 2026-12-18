@@ -8,7 +8,7 @@ use tokio::sync::Mutex;
 
 use super::api::{
     AddedMessage, ApiDraft, ApiMessage, ApiThread, AttachmentData, DraftList, DraftRef, ErrorBody,
-    FilterList, HistoryList, LabelList, Profile, SentMessage, ThreadList,
+    FilterList, HistoryList, LabelList, Profile, SendAsList, SentMessage, ThreadList,
 };
 use super::convert::BASE64_URL;
 use super::labels::{INBOX, SPAM, TRASH};
@@ -270,6 +270,11 @@ impl Gmail {
             .get(&format!("/drafts/{id}"), &[("format", "full")])
             .await?;
         Ok(draft.message)
+    }
+
+    pub async fn signature(&self) -> Result<String> {
+        let list: SendAsList = self.get("/settings/sendAs", &()).await?;
+        Ok(list.signature())
     }
 
     pub async fn blocked_senders(&self) -> Result<Vec<String>> {

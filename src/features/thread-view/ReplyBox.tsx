@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
+import { SignaturePreview } from "@/features/composer/SignaturePreview";
 import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
 import { useDraftAutosave } from "@/features/composer/useDraftAutosave";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
@@ -117,6 +118,7 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
         }
         autoFocus={!editing}
       />
+      <SignaturePreview account={thread.account} />
       {forwarding && (
         <pre className="reply-box__forwarded">{forwardedText(forwarding, thread.subject)}</pre>
       )}

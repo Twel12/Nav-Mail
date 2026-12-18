@@ -6,6 +6,7 @@ import type { MailBackend, SyncStatus } from "./backend";
 import { type Mailbox, MailboxContext, type Unsent } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam } from "./selectors";
+import { signatureFor, signed } from "./signatures";
 import { changeBack } from "./threads";
 import { undoSendSeconds } from "./undoSend";
 
@@ -107,7 +108,14 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   );
 
   const sendNow = (message: Unsent) =>
-    upsert(backend.send(message.from, message.draft, message.threadId, message.draftId));
+    upsert(
+      backend.send(
+        message.from,
+        signed(message.draft, signatureFor(message.from)),
+        message.threadId,
+        message.draftId,
+      ),
+    );
 
   const sendPending = () => {
     const held = pending.current;
@@ -197,6 +205,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     loadThread,
     search,
     saveAttachment: backend.saveAttachment,
+    gmailSignature: backend.gmailSignature,
     sync: () => backend.sync().catch(fail),
     addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),
     addImapAccount:
