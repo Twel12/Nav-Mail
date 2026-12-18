@@ -39,6 +39,12 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
           threads.map((thread) => tagThread(id, thread)),
         ),
       ),
+    search: (query) =>
+      perAccount(({ id }) =>
+        invoke<StoredThread[]>("search", { account: id, query }).then((threads) =>
+          threads.map((thread) => tagThread(id, thread)),
+        ),
+      ),
     loadThread: (threadId) => {
       const { account, id } = splitId(threadId);
       return invoke<StoredThread>("load_thread", { account, id }).then((thread) =>

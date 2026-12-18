@@ -93,6 +93,10 @@ pub async fn fetch(session: &mut Connection, set: &str, items: &str) -> Result<V
         .collect())
 }
 
+pub fn quoted(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 pub async fn search(session: &mut Connection, query: &str) -> Result<Vec<u32>> {
     let mut uids: Vec<u32> = session.uid_search(query).await?.into_iter().collect();
     uids.sort_unstable();

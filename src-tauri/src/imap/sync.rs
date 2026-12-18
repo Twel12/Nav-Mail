@@ -17,10 +17,12 @@ use crate::{
 };
 
 const BATCH: usize = 50;
+const FLAG_BATCH: usize = 500;
 const BODY_LIMIT: u32 = 1_000_000;
 const BACKFILL_PAGE: usize = 100;
 const BACKFILL_LIMIT: u32 = 1000;
 const BACKFILLED: [Role; 3] = [Role::Inbox, Role::Sent, Role::Archive];
+const SEARCH_LIMIT: usize = 25;
 
 fn first_take(role: Role) -> usize {
     match role {
@@ -124,18 +126,12 @@ async fn refresh_flags(
     pass: &mut Pass,
 ) -> Result<()> {
     let rows = store.imap_rows(name)?;
-    let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
-        return Ok(());
-    };
-    let current: HashMap<u32, Fetched> = ops::fetch(
-        session,
-        &format!("{}:{}", first.uid, last.uid),
-        "(UID FLAGS)",
-    )
-    .await?
-    .into_iter()
-    .map(|fetched| (fetched.uid, fetched))
-    .collect();
+    let uids: Vec<u32> = rows.iter().map(|row| row.uid).collect();
+    let mut current: HashMap<u32, Fetched> = HashMap::new();
+    for chunk in uids.chunks(FLAG_BATCH) {
+        let fetched = ops::fetch(session, &ops::uid_set(chunk), "(UID FLAGS)").await?;
+        current.extend(fetched.into_iter().map(|fetched| (fetched.uid, fetched)));
+    }
     let mut gone = Vec::new();
     let mut changed = Vec::new();
     for row in rows {
@@ -349,4 +345,59 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
     session.logout().await.ok();
     rebuild(store, &pass)?;
     Ok(!pass.touched.is_empty())
+}
+
+pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Thread>> {
+    let criteria = if query.is_ascii() {
+        format!("TEXT {}", ops::quoted(query))
+    } else {
+        format!("CHARSET UTF-8 TEXT {}", ops::quoted(query))
+    };
+    let mut session = imap.connect().await?;
+    let mut pass = Pass::default();
+    let mut found = HashSet::new();
+    for (name, role) in store.imap_roles()? {
+        let Some(state) = store.imap_mailbox(&name)? else {
+            continue;
+        };
+        if !BACKFILLED.contains(&role) {
+            continue;
+        }
+        let selected = session.select(&name).await?;
+        if selected.uid_validity != Some(state.uid_validity) {
+            continue;
+        }
+        let matches = ops::search(&mut session, &criteria).await?;
+        let newest = &matches[matches.len().saturating_sub(SEARCH_LIMIT)..];
+        let known: HashSet<u32> = store.imap_rows(&name)?.iter().map(|row| row.uid).collect();
+        let missing: Vec<u32> = newest
+            .iter()
+            .copied()
+            .filter(|uid| !known.contains(uid))
+            .collect();
+        ingest(
+            &mut session,
+            store,
+            &name,
+            state.uid_validity,
+            &missing,
+            &mut pass,
+        )
+        .await?;
+        found.extend(
+            store
+                .imap_rows(&name)?
+                .into_iter()
+                .filter(|row| newest.contains(&row.uid))
+                .map(|row| row.thread_id),
+        );
+    }
+    session.logout().await.ok();
+    rebuild(store, &pass)?;
+    let mut threads = Vec::new();
+    for id in found {
+        threads.extend(store.thread_without_bodies(&id)?);
+    }
+    threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
+    Ok(threads)
 }

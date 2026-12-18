@@ -61,6 +61,13 @@ pub async fn wait_for_change(
     }
 }
 
+pub async fn search(mailbox: &Mailbox, query: &str) -> Result<Vec<Thread>> {
+    match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail::search(gmail, &mailbox.store, query).await,
+        Remote::Imap(imap) => imap::search(imap, &mailbox.store, query).await,
+    }
+}
+
 pub async fn load_thread(mailbox: &Mailbox, id: &str) -> Result<Thread> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail::load_full_thread(gmail, &mailbox.store, id).await,

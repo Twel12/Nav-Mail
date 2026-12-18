@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
 import { contacts } from "@/features/mailbox/selectors";
@@ -7,6 +7,14 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import { allViews } from "@/features/mailbox/views";
 import { type PaletteHandlers, type PaletteItem, paletteItems } from "./paletteItems";
 import "./CommandPalette.css";
+
+const SEARCH_DELAY = 400;
+const SEARCH_MIN = 3;
+
+interface Found {
+  query: string;
+  ids: string[];
+}
 
 interface Props extends Omit<PaletteHandlers, "onSync" | "onAddAccount"> {
   onClose: () => void;
@@ -16,6 +24,27 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
   const mailbox = useMailbox();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [found, setFound] = useState<Found>({ query: "", ids: [] });
+  const q = query.trim();
+  const searchable = q.length >= SEARCH_MIN;
+  const { search } = mailbox;
+
+  useEffect(() => {
+    if (!searchable) return;
+    let current = true;
+    const timer = setTimeout(
+      () =>
+        search(q).then((ids) => {
+          if (current) setFound({ query: q, ids });
+        }),
+      SEARCH_DELAY,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [q, searchable, search]);
+
   const people = useMemo(
     () =>
       contacts(
@@ -24,7 +53,9 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
       ),
     [mailbox.threads, mailbox.accounts],
   );
-  const items = paletteItems(query, mailbox.threads, allViews(mailbox), people, {
+  const ids = found.query === q ? found.ids : [];
+  const searching = searchable && found.query !== q;
+  const items = paletteItems(query, mailbox.threads, ids, allViews(mailbox), people, {
     ...handlers,
     onSync: mailbox.sync,
     onAddAccount: mailbox.addAccount,
@@ -62,7 +93,9 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
       </div>
 
       <div className="palette__list" role="listbox">
-        {items.length === 0 && <div className="palette__empty">No results</div>}
+        {items.length === 0 && (
+          <div className="palette__empty">{searching ? "Searching…" : "No results"}</div>
+        )}
         {items.map((item, i) => (
           <div key={`${item.section}:${item.key}`}>
             {item.section !== items[i - 1]?.section && (

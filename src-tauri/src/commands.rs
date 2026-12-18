@@ -73,6 +73,12 @@ pub async fn sync_now(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
+pub async fn search(state: AppStateRef<'_>, account: String, query: String) -> Result<Vec<Thread>> {
+    let mailbox = state.mailbox(&account)?;
+    remote::search(&mailbox, &query).await
+}
+
+#[tauri::command]
 pub async fn load_thread(state: AppStateRef<'_>, account: String, id: String) -> Result<Thread> {
     let mailbox = state.mailbox(&account)?;
     match mailbox.store.thread(&id)? {

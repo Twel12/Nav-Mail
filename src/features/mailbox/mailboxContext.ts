@@ -52,6 +52,7 @@ export interface Mailbox {
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft | undefined>;
   loadThread: (id: string) => void;
+  search: (query: string) => Promise<string[]>;
   saveAttachment: MailBackend["saveAttachment"];
   sync: () => void;
   addAccount?: () => Promise<void>;

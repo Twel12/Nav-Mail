@@ -106,6 +106,16 @@ impl Gmail {
         })
     }
 
+    pub async fn search_threads(&self, query: &str, limit: u32) -> Result<Vec<String>> {
+        let list: ThreadList = self
+            .get(
+                "/threads",
+                &[("q", query.to_string()), ("maxResults", limit.to_string())],
+            )
+            .await?;
+        Ok(list.threads.into_iter().map(|t| t.id).collect())
+    }
+
     pub async fn thread(&self, id: &str, format: Format) -> Result<Option<ApiThread>> {
         let mut query = vec![(
             "format",

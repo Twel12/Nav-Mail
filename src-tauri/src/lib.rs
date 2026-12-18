@@ -73,6 +73,7 @@ pub fn run() {
             commands::list_labels,
             commands::list_threads,
             commands::sync_now,
+            commands::search,
             commands::load_thread,
             commands::modify_thread,
             commands::send_message,

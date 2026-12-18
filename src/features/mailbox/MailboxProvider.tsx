@@ -91,6 +91,21 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const loadThread = useCallback((id: string) => upsert(backend.loadThread(id)), [backend, upsert]);
 
+  const search = useCallback(
+    (query: string) =>
+      backend.search(query).then(
+        (found) => {
+          dispatch({ type: "merge", threads: found });
+          return found.map((thread) => thread.id);
+        },
+        (error) => {
+          fail(error);
+          return [];
+        },
+      ),
+    [backend, fail],
+  );
+
   const sendNow = (message: Unsent) =>
     upsert(backend.send(message.from, message.draft, message.threadId, message.draftId));
 
@@ -180,6 +195,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         return undefined;
       }),
     loadThread,
+    search,
     saveAttachment: backend.saveAttachment,
     sync: () => backend.sync().catch(fail),
     addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),

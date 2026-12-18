@@ -39,6 +39,7 @@ function matchesThread(thread: Thread, query: string) {
 export function paletteItems(
   query: string,
   threads: Thread[],
+  found: string[],
   views: View[],
   people: Person[],
   handlers: PaletteHandlers,
@@ -95,7 +96,10 @@ export function paletteItems(
     }));
 
   const emails = threads
-    .filter((thread) => thread.folder !== "trash" && (!q || matchesThread(thread, q)))
+    .filter(
+      (thread) =>
+        thread.folder !== "trash" && (!q || matchesThread(thread, q) || found.includes(thread.id)),
+    )
     .slice(0, q ? 8 : 5)
     .map((thread) => ({
       key: thread.id,

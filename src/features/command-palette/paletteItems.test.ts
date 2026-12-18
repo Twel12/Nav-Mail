@@ -22,32 +22,39 @@ describe("paletteItems", () => {
   const threads = [roadmap, lunch, trashed];
 
   it("finds emails by subject and skips trash", () => {
-    const emails = paletteItems("roadmap", threads, demoViews, [], handlers).filter(
+    const emails = paletteItems("roadmap", threads, [], demoViews, [], handlers).filter(
       (item) => item.section === "Emails",
     );
     expect(emails.map((item) => item.key)).toEqual([roadmap.id]);
   });
 
+  it("lists emails the server found even when the cached text does not match", () => {
+    const keys = paletteItems("invoice", threads, [lunch.id], demoViews, [], handlers).map(
+      (item) => item.key,
+    );
+    expect(keys).toEqual([lunch.id]);
+  });
+
   it("finds emails by sender", () => {
-    const keys = paletteItems("leo", threads, demoViews, [], handlers).map((item) => item.key);
+    const keys = paletteItems("leo", threads, [], demoViews, [], handlers).map((item) => item.key);
     expect(keys).toContain(lunch.id);
   });
 
   it("filters commands by title", () => {
-    const titles = paletteItems("new", [], demoViews, [], handlers).map((item) => item.title);
+    const titles = paletteItems("new", [], [], demoViews, [], handlers).map((item) => item.title);
     expect(titles).toEqual(["New message", "Newsletters"]);
   });
 
   it("offers adding an account only when the backend supports it", () => {
     const titles = (onAddAccount?: () => void) =>
-      paletteItems("add", [], [], [], { ...handlers, onAddAccount }).map((item) => item.title);
+      paletteItems("add", [], [], [], [], { ...handlers, onAddAccount }).map((item) => item.title);
     expect(titles()).toEqual([]);
     expect(titles(vi.fn())).toEqual(["Add account"]);
   });
 
   it("switches between unread and all mail", () => {
     const title = (unreadOnly: boolean) =>
-      paletteItems("", [], [], [], { ...handlers, unreadOnly }).find(
+      paletteItems("", [], [], [], [], { ...handlers, unreadOnly }).find(
         (item) => item.key === "unread",
       )!.title;
     expect(title(false)).toBe("Show unread only");
@@ -56,7 +63,7 @@ describe("paletteItems", () => {
 
   it("finds people by name or email", () => {
     const people = (query: string) =>
-      paletteItems(query, [], [], [maya, leo], handlers)
+      paletteItems(query, [], [], [], [maya, leo], handlers)
         .filter((item) => item.section === "People")
         .map((item) => item.title);
     expect(people("maya")).toEqual(["Maya Chen"]);
@@ -66,14 +73,14 @@ describe("paletteItems", () => {
   });
 
   it("selects a person", () => {
-    const [person] = paletteItems("maya", [], [], [maya], handlers);
+    const [person] = paletteItems("maya", [], [], [], [maya], handlers);
     person.run();
     expect(handlers.onSelectPerson).toHaveBeenCalledWith(maya);
   });
 
   it("shows actions and recent mail with no query", () => {
     const sections = new Set(
-      paletteItems("", threads, demoViews, [], handlers).map((item) => item.section),
+      paletteItems("", threads, [], demoViews, [], handlers).map((item) => item.section),
     );
     expect([...sections]).toEqual(["Actions", "Go to", "Recent"]);
   });

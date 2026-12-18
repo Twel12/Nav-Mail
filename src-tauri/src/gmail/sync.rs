@@ -20,6 +20,7 @@ const TRASH_LIMIT: u32 = 25;
 const SPAM_LIMIT: u32 = 25;
 const BACKFILL_PAGE: u32 = 100;
 const BACKFILL_LIMIT: usize = 2000;
+const SEARCH_LIMIT: u32 = 25;
 const CONCURRENT_REQUESTS: usize = 4;
 
 pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
@@ -114,6 +115,18 @@ async fn embed_inline_images(
         message.has_attachments = !body.attachments.is_empty();
     }
     Ok(())
+}
+
+pub async fn search(gmail: &Arc<Gmail>, store: &Store, query: &str) -> Result<Vec<Thread>> {
+    let ids = gmail.search_threads(query, SEARCH_LIMIT).await?;
+    let mut threads: Vec<Thread> = fetch(gmail, ids)
+        .await?
+        .into_iter()
+        .flat_map(|(_, thread)| thread)
+        .collect();
+    store.upsert_threads(&threads)?;
+    threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
+    Ok(threads)
 }
 
 async fn full_sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {

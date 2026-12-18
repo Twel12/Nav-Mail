@@ -27,6 +27,7 @@ export interface MailBackend {
   listLabels: () => Promise<Label[]>;
   listThreads: () => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
+  search: (query: string) => Promise<Thread[]>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
   saveDraft: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<string>;

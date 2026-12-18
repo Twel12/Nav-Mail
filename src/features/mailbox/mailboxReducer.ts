@@ -11,6 +11,7 @@ export interface MailboxState {
 export type MailboxAction =
   | { type: "load"; threads: Thread[] }
   | { type: "upsert"; thread: Thread }
+  | { type: "merge"; threads: Thread[] }
   | { type: "patch"; id: string; change: ThreadChange };
 
 export function mailboxReducer(state: MailboxState, action: MailboxAction): MailboxState {
@@ -36,6 +37,17 @@ export function mailboxReducer(state: MailboxState, action: MailboxAction): Mail
       return {
         threads: exists ? updated : [thread, ...updated],
         opened: recent.slice(0, KEEP_BODIES),
+      };
+    }
+    case "merge": {
+      const incoming = new Map(action.threads.map((thread) => [thread.id, thread]));
+      const known = new Set(threads.map((thread) => thread.id));
+      return {
+        threads: [
+          ...threads.map((thread) => mergeBodies(thread, incoming.get(thread.id) ?? thread)),
+          ...action.threads.filter((thread) => !known.has(thread.id)),
+        ],
+        opened,
       };
     }
     case "patch":

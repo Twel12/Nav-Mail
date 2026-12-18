@@ -190,13 +190,13 @@ async fn ensure(
     Ok(role.default_name().to_string())
 }
 
-fn quoted(value: &str) -> String {
-    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
 async fn find(session: &mut Connection, mailbox: &str, rfc_id: &str) -> Result<Vec<u32>> {
     session.select(mailbox).await?;
-    ops::search(session, &format!("HEADER Message-ID {}", quoted(rfc_id))).await
+    ops::search(
+        session,
+        &format!("HEADER Message-ID {}", ops::quoted(rfc_id)),
+    )
+    .await
 }
 
 async fn delete_by_id(session: &mut Connection, mailbox: &str, rfc_id: &str) -> Result<()> {

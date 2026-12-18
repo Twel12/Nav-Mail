@@ -38,6 +38,18 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     listLabels: async () => demoLabels,
     listThreads: async () => threads,
     loadThread: async (id) => find(id),
+    search: async (query) => {
+      const q = query.toLowerCase();
+      return threads.filter(
+        (thread) =>
+          thread.subject.toLowerCase().includes(q) ||
+          thread.messages.some((message) =>
+            [message.snippet, message.body?.text ?? ""].some((text) =>
+              text.toLowerCase().includes(q),
+            ),
+          ),
+      );
+    },
     modifyThread: async (id, change) => {
       save(applyChange(find(id), change));
     },
