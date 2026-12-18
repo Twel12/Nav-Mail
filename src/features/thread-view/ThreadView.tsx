@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp, Printer } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
@@ -6,20 +6,13 @@ import { accountOf, lastMessage, latestDraft, threadLabels } from "@/features/ma
 import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
-import { usePickCategory } from "@/features/categories/categoryContext";
-import {
-  blockAction,
-  categoryAction,
-  muteAction,
-  type ThreadAction,
-  unsubscribeAction,
-} from "@/features/mailbox/threadActions";
+import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
-import { printPage } from "@/lib/printPage";
 import type { ResumableDraft, Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
+import { MoreActions } from "./MoreActions";
 import { ReplyActions } from "./ReplyActions";
 import { ReplyBox } from "./ReplyBox";
 import { replyModes } from "./replyModes";
@@ -46,10 +39,6 @@ export function ThreadView({
 }: Props) {
   const mailbox = useMailbox();
   const { accounts, labels, loadThread, openDraft } = mailbox;
-  const block = blockAction(thread, mailbox);
-  const category = categoryAction(thread, accounts, usePickCategory());
-  const unsubscribe = unsubscribeAction(thread, mailbox.unsubscribe);
-  const mute = muteAction([thread], mailbox.mute);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(resume ? "reply" : null);
   const [saved, setSaved] = useState(resume);
@@ -115,40 +104,8 @@ export function ThreadView({
         />
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
-        <ThreadActionButtons threads={[thread]} iconSize={17} onAction={onAction} />
-        <IconButton icon={Printer} iconSize={17} label="Print (⌘P)" onClick={printPage} />
-        {mute && (
-          <IconButton
-            icon={mute.icon}
-            iconSize={17}
-            label={`${mute.label} (M)`}
-            onClick={() => onAction([thread], mute)}
-          />
-        )}
-        {unsubscribe && (
-          <IconButton
-            icon={unsubscribe.icon}
-            iconSize={17}
-            label={unsubscribe.label}
-            onClick={() => onAction([thread], unsubscribe)}
-          />
-        )}
-        {category && (
-          <IconButton
-            icon={category.icon}
-            iconSize={17}
-            label={category.label}
-            onClick={category.run}
-          />
-        )}
-        {block && (
-          <IconButton
-            icon={block.icon}
-            iconSize={17}
-            label={block.label}
-            onClick={() => onAction([thread], block)}
-          />
-        )}
+        <ThreadActionButtons threads={[thread]} iconSize={17} hide={["spam"]} onAction={onAction} />
+        <MoreActions thread={thread} onAction={onAction} />
       </header>
 
       <div className="thread-view__scroll">

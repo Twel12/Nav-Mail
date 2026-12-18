@@ -10,28 +10,33 @@ interface Props {
   threads: Thread[];
   iconSize?: number;
   className?: string;
+  hide?: ThreadAction["id"][];
   onAction: (threads: Thread[], action: ThreadAction) => void;
 }
 
-export function ThreadActionButtons({ threads, iconSize, className, onAction }: Props) {
+export function ThreadActionButtons({ threads, iconSize, className, hide = [], onAction }: Props) {
   const mailbox = useMailbox();
   const pickSnooze = usePickSnooze();
 
   return (
     <div className={cx("thread-actions", className)}>
-      {threadActions(threads, { ...mailbox, pickSnooze }).map((action) => (
-        <IconButton
-          key={action.id}
-          icon={action.icon}
-          iconSize={iconSize}
-          label={action.hotkey ? `${action.label} (${action.hotkey.toUpperCase()})` : action.label}
-          className={cx(action.active && "thread-actions__active")}
-          onClick={(e) => {
-            e.stopPropagation();
-            onAction(threads, action);
-          }}
-        />
-      ))}
+      {threadActions(threads, { ...mailbox, pickSnooze })
+        .filter((action) => !hide.includes(action.id))
+        .map((action) => (
+          <IconButton
+            key={action.id}
+            icon={action.icon}
+            iconSize={iconSize}
+            label={
+              action.hotkey ? `${action.label} (${action.hotkey.toUpperCase()})` : action.label
+            }
+            className={cx(action.active && "thread-actions__active")}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction(threads, action);
+            }}
+          />
+        ))}
     </div>
   );
 }

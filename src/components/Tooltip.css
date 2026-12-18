@@ -1,0 +1,14 @@
+.tooltip {
+  position: fixed;
+  z-index: 200;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(15, 15, 15, 0.88);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade-in 80ms ease-out;
+}
