@@ -26,6 +26,8 @@ mod unsubscribe;
 use std::fs;
 
 use tauri::{Manager, WindowEvent};
+#[cfg(desktop)]
+use tauri_plugin_window_state::StateFlags;
 
 use crate::{settings::SettingsStore, state::AppState};
 
@@ -36,6 +38,17 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         tray::show_window(app)
     }));
+    #[cfg(desktop)]
+    let builder = builder.plugin(
+        tauri_plugin_window_state::Builder::new()
+            .with_state_flags(
+                StateFlags::SIZE
+                    | StateFlags::POSITION
+                    | StateFlags::MAXIMIZED
+                    | StateFlags::FULLSCREEN,
+            )
+            .build(),
+    );
     let builder = builder.plugin(tauri_plugin_opener::init());
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
