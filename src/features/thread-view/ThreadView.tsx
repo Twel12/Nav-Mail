@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronsRight, ChevronUp } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { IconButton } from "@/components/IconButton";
 import { LabelTag } from "@/components/LabelTag";
@@ -85,7 +85,7 @@ export function ThreadView({
     <section className="thread-view">
       <header className="thread-view__toolbar" data-tauri-drag-region>
         <IconButton
-          icon={ChevronsRight}
+          icon={X}
           iconSize={18}
           label="Close (Esc)"
           className="thread-view__close"
