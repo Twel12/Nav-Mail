@@ -128,6 +128,10 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       ),
     block: (account, email) => invoke("block_sender", { account, email }),
     unblock: (account, email) => invoke("unblock_sender", { account, email }),
+    unsubscribe: (threadId) => {
+      const { account, id } = splitId(threadId);
+      return invoke<{ open?: string }>("unsubscribe", { account, threadId: id });
+    },
     categorize: (account, email, category) =>
       invoke("categorize_sender", { account, email, category }),
     sync: () => invoke("sync_now"),

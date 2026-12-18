@@ -589,6 +589,7 @@ mod tests {
                 }),
                 rfc_message_id: None,
                 references: None,
+                unsubscribe: None,
             }],
             labels: vec![],
             folder: Folder::Inbox,

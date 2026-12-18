@@ -7,7 +7,12 @@ import { canReplyAll, type ReplyMode } from "@/features/mailbox/replies";
 import { needsBodies } from "@/features/mailbox/threads";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import { usePickCategory } from "@/features/categories/categoryContext";
-import { blockAction, categoryAction, type ThreadAction } from "@/features/mailbox/threadActions";
+import {
+  blockAction,
+  categoryAction,
+  type ThreadAction,
+  unsubscribeAction,
+} from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
@@ -41,6 +46,7 @@ export function ThreadView({
   const { accounts, labels, loadThread, openDraft } = mailbox;
   const block = blockAction(thread, mailbox);
   const category = categoryAction(thread, accounts, usePickCategory());
+  const unsubscribe = unsubscribeAction(thread, mailbox.unsubscribe);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(resume ? "reply" : null);
   const [saved, setSaved] = useState(resume);
@@ -107,6 +113,14 @@ export function ThreadView({
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
         <ThreadActionButtons threads={[thread]} iconSize={17} onAction={onAction} />
+        {unsubscribe && (
+          <IconButton
+            icon={unsubscribe.icon}
+            iconSize={17}
+            label={unsubscribe.label}
+            onClick={() => onAction([thread], unsubscribe)}
+          />
+        )}
         {category && (
           <IconButton
             icon={category.icon}

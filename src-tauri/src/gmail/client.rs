@@ -21,7 +21,7 @@ use crate::{
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const UPLOAD: &str = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
-const METADATA_HEADERS: [&str; 9] = [
+const METADATA_HEADERS: [&str; 11] = [
     "Subject",
     "From",
     "To",
@@ -31,6 +31,8 @@ const METADATA_HEADERS: [&str; 9] = [
     "Date",
     "Message-ID",
     "References",
+    "List-Unsubscribe",
+    "List-Unsubscribe-Post",
 ];
 const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(32);

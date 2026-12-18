@@ -103,6 +103,9 @@ function thread(
       hasAttachments: attachments !== undefined,
       draft: options.folder === "drafts",
       body: { text: body, html: html ?? null, attachments: attachments ?? [] },
+      unsubscribe: options.labels?.includes("newsletter")
+        ? { url: "https://example.com/unsubscribe", oneClick: true }
+        : undefined,
     })),
   };
 }

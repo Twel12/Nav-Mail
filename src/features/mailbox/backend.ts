@@ -57,6 +57,7 @@ export interface MailBackend {
   block: (account: string, email: string) => Promise<void>;
   unblock: (account: string, email: string) => Promise<void>;
   categorize: (account: string, email: string, category: string) => Promise<void>;
+  unsubscribe: (threadId: string) => Promise<{ open?: string }>;
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   addAccount?: () => Promise<void>;

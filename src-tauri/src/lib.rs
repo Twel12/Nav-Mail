@@ -21,6 +21,7 @@ mod snooze;
 mod state;
 mod store;
 mod tray;
+mod unsubscribe;
 
 use std::fs;
 
@@ -98,6 +99,7 @@ pub fn run() {
             commands::list_blocked,
             commands::block_sender,
             commands::categorize_sender,
+            commands::unsubscribe,
             commands::unblock_sender,
         ])
         .build(tauri::generate_context!())

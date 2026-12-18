@@ -49,6 +49,7 @@ export interface Mailbox {
   blockAddress: (account: string, email: string) => void;
   unblock: (account: string, email: string) => void;
   categorize: (account: string, email: string, category: Category) => void;
+  unsubscribe: (id: string) => void;
   restore: (states: ThreadState[]) => void;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
   unsent: Unsent | null;

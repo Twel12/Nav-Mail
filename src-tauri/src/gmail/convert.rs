@@ -9,7 +9,7 @@ use super::{
     api::{ApiMessage, ApiThread, Part},
     labels::{DRAFT, INBOX, SPAM, STARRED, TRASH, UNREAD},
 };
-use crate::model::{Attachment, Body, Folder, Message, SavedDraft, Thread};
+use crate::model::{Attachment, Body, Folder, Message, SavedDraft, Thread, Unsubscribe};
 
 pub(super) const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
     &URL_SAFE,
@@ -81,6 +81,8 @@ fn to_message(api: ApiMessage, with_bodies: bool) -> Message {
         body,
         rfc_message_id: header(payload, "Message-ID").map(str::to_string),
         references: header(payload, "References").map(str::to_string),
+        unsubscribe: header(payload, "List-Unsubscribe")
+            .and_then(|list| Unsubscribe::parse(list, header(payload, "List-Unsubscribe-Post"))),
         id: api.id,
     }
 }

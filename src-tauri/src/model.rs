@@ -57,6 +57,47 @@ pub struct Message {
     pub body: Option<Body>,
     pub rfc_message_id: Option<String>,
     pub references: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsubscribe: Option<Unsubscribe>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unsubscribe {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mailto: Option<String>,
+    pub one_click: bool,
+}
+
+impl Unsubscribe {
+    pub fn parse(list: &str, post: Option<&str>) -> Option<Self> {
+        let targets = list
+            .split('<')
+            .skip(1)
+            .filter_map(|part| part.split_once('>'))
+            .map(|(target, _)| target.trim());
+        let (mut url, mut mailto) = (None, None);
+        for target in targets {
+            let lower = target.to_ascii_lowercase();
+            if lower.starts_with("https://") {
+                url.get_or_insert_with(|| target.to_string());
+            } else if lower.starts_with("mailto:") {
+                mailto.get_or_insert_with(|| target.to_string());
+            }
+        }
+        let one_click = url.is_some()
+            && post.is_some_and(|post| {
+                post.trim()
+                    .eq_ignore_ascii_case("List-Unsubscribe=One-Click")
+            });
+        (url.is_some() || mailto.is_some()).then_some(Self {
+            url,
+            mailto,
+            one_click,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -258,5 +299,28 @@ mod tests {
             Some(Category::Social)
         );
         assert_eq!(Category::from_label("Label_7"), None);
+    }
+
+    #[test]
+    fn reads_unsubscribe_targets_from_the_header() {
+        let both = Unsubscribe::parse(
+            "<mailto:leave@news.example.com?subject=stop>,\r\n <https://news.example.com/u/42>",
+            Some("List-Unsubscribe=One-Click"),
+        )
+        .unwrap();
+        assert_eq!(both.url.as_deref(), Some("https://news.example.com/u/42"));
+        assert_eq!(
+            both.mailto.as_deref(),
+            Some("mailto:leave@news.example.com?subject=stop")
+        );
+        assert!(both.one_click);
+
+        let page = Unsubscribe::parse("<https://news.example.com/u/42>", None).unwrap();
+        assert!(!page.one_click);
+        assert_eq!(
+            Unsubscribe::parse("<http://news.example.com/u>", None),
+            None
+        );
+        assert_eq!(Unsubscribe::parse("not a link", None), None);
     }
 }

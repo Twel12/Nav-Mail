@@ -4,6 +4,7 @@ import {
   CalendarX2,
   ArchiveRestore,
   FolderInput,
+  MailX,
   type LucideIcon,
   Mail,
   MailOpen,
@@ -32,7 +33,8 @@ export interface ThreadAction {
     | "star"
     | "block"
     | "unblock"
-    | "categorize";
+    | "categorize"
+    | "unsubscribe";
   label: string;
   icon: LucideIcon;
   hotkey?: string;
@@ -173,6 +175,24 @@ export function snoozeAction(
     removes: true,
     run: () => threads.forEach((thread) => snooze(thread.id, until)),
     done: (n) => `Snoozed ${conversations(n)} until ${formatLaterTime(until)}`,
+  };
+}
+
+export function unsubscribeAction(
+  thread: Thread,
+  unsubscribe: (id: string) => void,
+): ThreadAction | undefined {
+  if (thread.folder === "scheduled") return undefined;
+  const offer = [...thread.messages].reverse().find((message) => message.unsubscribe);
+  if (!offer) return undefined;
+  const name = offer.from.name || offer.from.email;
+  return {
+    id: "unsubscribe",
+    label: "Unsubscribe",
+    icon: MailX,
+    removes: false,
+    run: () => unsubscribe(thread.id),
+    done: () => `Unsubscribing from ${name}`,
   };
 }
 

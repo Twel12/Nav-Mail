@@ -84,6 +84,7 @@ mod tests {
             body: None,
             rfc_message_id: None,
             references: None,
+            unsubscribe: None,
         }
     }
 

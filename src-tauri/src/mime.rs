@@ -243,6 +243,7 @@ mod tests {
             body: None,
             rfc_message_id: Some(format!("<{id}@x>")),
             references: references.map(str::to_string),
+            unsubscribe: None,
         }
     }
 

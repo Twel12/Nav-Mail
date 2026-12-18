@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     mime::{embed_image, references_image},
-    model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft},
+    model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft, Unsubscribe},
 };
 
 const SNIPPET_LENGTH: usize = 200;
@@ -110,8 +110,16 @@ pub fn read(raw: &[u8], fallback_id: &str, received: i64, with_body: bool) -> Op
             body,
             rfc_message_id: rfc_id,
             references,
+            unsubscribe: raw_header(&parsed, "List-Unsubscribe").and_then(|list| {
+                Unsubscribe::parse(list, raw_header(&parsed, "List-Unsubscribe-Post"))
+            }),
         },
     })
+}
+
+fn raw_header<'a>(parsed: &'a mail_parser::Message, name: &str) -> Option<&'a str> {
+    let header = parsed.headers().get(name)?;
+    std::str::from_utf8(header.raw_value()).ok()
 }
 
 pub fn saved_draft(raw: &[u8]) -> Option<SavedDraft> {
@@ -269,6 +277,22 @@ SGVsbG8=\r\n\
         assert!(incoming.message.body.is_none());
         assert!(incoming.message.has_attachments);
         assert_eq!(incoming.message.snippet, "");
+    }
+
+    #[test]
+    fn reads_the_unsubscribe_headers_without_the_body() {
+        let raw = b"From: news@example.com\r\nMessage-ID: <n1@example.com>\r\nList-Unsubscribe: <mailto:out@example.com>,\r\n <https://example.com/u/1>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nHi\r\n";
+        let unsubscribe = read(raw, "fallback", 0, false)
+            .unwrap()
+            .message
+            .unsubscribe
+            .unwrap();
+        assert_eq!(unsubscribe.url.as_deref(), Some("https://example.com/u/1"));
+        assert_eq!(
+            unsubscribe.mailto.as_deref(),
+            Some("mailto:out@example.com")
+        );
+        assert!(unsubscribe.one_click);
     }
 
     #[test]

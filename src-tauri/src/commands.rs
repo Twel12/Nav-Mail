@@ -12,6 +12,7 @@ use crate::{
     settings::{Settings, SettingsStore},
     snooze,
     state::AppState,
+    unsubscribe::{self, Unsubscribed},
 };
 
 type AppStateRef<'a> = State<'a, AppState>;
@@ -239,6 +240,16 @@ pub async fn categorize_sender(
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
     remote::categorize(&mailbox, &email, category).await
+}
+
+#[tauri::command]
+pub async fn unsubscribe(
+    state: AppStateRef<'_>,
+    account: String,
+    thread_id: String,
+) -> Result<Unsubscribed> {
+    let mailbox = state.mailbox(&account)?;
+    unsubscribe::unsubscribe(&state.http, &mailbox, &thread_id).await
 }
 
 #[tauri::command]

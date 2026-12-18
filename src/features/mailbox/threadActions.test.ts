@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { BlockedSender, Folder } from "@/types/mail";
-import { blockAction, categoryAction, snoozeAction, threadActions } from "./threadActions";
+import {
+  blockAction,
+  categoryAction,
+  snoozeAction,
+  threadActions,
+  unsubscribeAction,
+} from "./threadActions";
 
 function ops() {
   return {
@@ -225,5 +231,23 @@ describe("categoryAction", () => {
     const mine = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
     expect(categoryAction(mine, [account], vi.fn())).toBeUndefined();
     expect(categoryAction(makeThread({ folder: "scheduled" }), [account], vi.fn())).toBeUndefined();
+  });
+});
+
+describe("unsubscribeAction", () => {
+  const unsubscribe = { url: "https://news.example.com/u/1", oneClick: true };
+
+  it("offers to unsubscribe when a message carries a link", () => {
+    const thread = makeThread({ messages: [makeMessage({ unsubscribe })] });
+    const run = vi.fn();
+    const action = unsubscribeAction(thread, run)!;
+    expect(action).toMatchObject({ id: "unsubscribe", removes: false });
+    expect(action.done!(1)).toBe("Unsubscribing from Maya Chen");
+    action.run();
+    expect(run).toHaveBeenCalledWith(thread.id);
+  });
+
+  it("stays away from mail without a link", () => {
+    expect(unsubscribeAction(makeThread(), vi.fn())).toBeUndefined();
   });
 });

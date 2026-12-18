@@ -3,7 +3,7 @@ import "./Toast.css";
 
 interface Props {
   message: string;
-  action: string;
+  action?: string;
   hotkey?: string;
   onAction: () => void;
   onDismiss: () => void;
@@ -19,10 +19,12 @@ export function Toast({ message, action, hotkey, onAction, onDismiss, duration =
   return (
     <div className="toast" role="status">
       <span className="toast__message">{message}</span>
-      <button type="button" className="toast__action" onClick={onAction}>
-        {action}
-        {hotkey && <kbd>{hotkey}</kbd>}
-      </button>
+      {action && (
+        <button type="button" className="toast__action" onClick={onAction}>
+          {action}
+          {hotkey && <kbd>{hotkey}</kbd>}
+        </button>
+      )}
     </div>
   );
 }

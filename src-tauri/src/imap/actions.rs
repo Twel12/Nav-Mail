@@ -20,6 +20,7 @@ pub async fn load_thread(imap: &Imap, store: &Store, id: &str) -> Result<Thread>
         if let Some(full) = parse::read(&raw, &message.id, message.date, true) {
             message.snippet = full.message.snippet;
             message.body = full.message.body;
+            message.unsubscribe = full.message.unsubscribe;
         }
     }
     session.logout().await.ok();

@@ -65,6 +65,13 @@ export interface Message {
   hasAttachments: boolean;
   draft?: boolean;
   body?: MessageBody;
+  unsubscribe?: Unsubscribe;
+}
+
+export interface Unsubscribe {
+  url?: string;
+  mailto?: string;
+  oneClick: boolean;
 }
 
 export type Folder = "inbox" | "archive" | "spam" | "trash" | "sent" | "drafts" | "scheduled";

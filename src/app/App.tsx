@@ -42,6 +42,7 @@ interface Undo {
   message: string;
   states: ThreadState[];
   revert?: () => void;
+  undoable: boolean;
 }
 import "./App.css";
 
@@ -98,6 +99,7 @@ export function App() {
         message: action.done(targets.length),
         states,
         revert: action.undo,
+        undoable: action.removes || action.undo !== undefined,
       });
     }
   };
@@ -105,7 +107,7 @@ export function App() {
   const undoLast = () => {
     if (mailbox.unsent) return undoSend();
     if (mailbox.scheduledNotice) return undoSchedule();
-    if (!undo) return;
+    if (!undo?.undoable) return;
     undo.revert?.();
     mailbox.restore(undo.states);
     setUndo(null);
@@ -278,7 +280,7 @@ export function App() {
               <Toast
                 key={undo.key}
                 message={undo.message}
-                action="Undo"
+                action={undo.undoable ? "Undo" : undefined}
                 hotkey="Z"
                 onAction={undoLast}
                 onDismiss={dismissUndo}

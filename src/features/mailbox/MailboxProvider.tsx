@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { toCommandError } from "@/lib/errors";
+import { openExternal } from "@/lib/openExternal";
 import { keyedQueue } from "@/lib/keyedQueue";
 import type { BlockedSender, Label, ScheduledMessage, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
@@ -225,6 +226,12 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
           () => {},
         ),
       ).catch(fail);
+    },
+    unsubscribe: (id) => {
+      backend
+        .unsubscribe(id)
+        .then(({ open }) => open && openExternal(open))
+        .catch(fail);
     },
     categorize: (account, email, category) => {
       const filed = loadedThreads
