@@ -42,6 +42,9 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 tauri-plugin-notification = "2.8.1"
 
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = "2.5.5"
+
 [profile.release]
 codegen-units = 1
 lto = true
