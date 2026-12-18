@@ -232,6 +232,7 @@ async fn works_against_a_real_imap_server() {
     blocks_senders(&mut server).await;
     files_senders_into_categories(&mut server).await;
     syncs_custom_folders(&mut server).await;
+    keeps_muted_threads_out_of_the_inbox(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -659,4 +660,26 @@ async fn syncs_custom_folders(server: &mut Server) {
     server.admin.delete("Receipts").await.unwrap();
     server.sync().await;
     assert!(server.store().labels().unwrap().is_empty());
+}
+
+async fn keeps_muted_threads_out_of_the_inbox(server: &mut Server) {
+    let lunch = server.thread("Lunch?");
+    server.store().set_muted(&lunch.id, true).unwrap();
+    server
+        .append(message(
+            "Bob <bob@example.com>",
+            "Re: Lunch?",
+            "lunch2@example.com",
+            &reply_to("lunch@example.com"),
+            245,
+            "or one?",
+        ))
+        .await;
+    let synced = remote::sync(&server.mailbox).await.unwrap();
+    assert!(synced.new_mail.is_empty());
+    let lunch = server.thread("Lunch?");
+    assert_eq!(lunch.folder, Folder::Archive);
+    assert_eq!(lunch.messages.len(), 2);
+    let found = "HEADER Message-ID \"lunch2@example.com\"";
+    assert!(server.uids("INBOX", found).await.is_empty());
 }

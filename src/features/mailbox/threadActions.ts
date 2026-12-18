@@ -1,6 +1,8 @@
 import {
   AlarmClock,
   Archive,
+  Bell,
+  BellOff,
   CalendarX2,
   ArchiveRestore,
   FolderInput,
@@ -34,7 +36,9 @@ export interface ThreadAction {
     | "block"
     | "unblock"
     | "categorize"
-    | "unsubscribe";
+    | "unsubscribe"
+    | "mute"
+    | "unmute";
   label: string;
   icon: LucideIcon;
   hotkey?: string;
@@ -175,6 +179,31 @@ export function snoozeAction(
     removes: true,
     run: () => threads.forEach((thread) => snooze(thread.id, until)),
     done: (n) => `Snoozed ${conversations(n)} until ${formatLaterTime(until)}`,
+  };
+}
+
+export function muteAction(threads: Thread[], mute: Mailbox["mute"]): ThreadAction | undefined {
+  if (!threads.every((t) => t.folder === "inbox" || t.folder === "archive")) return undefined;
+  const each = (flag: boolean) => () => threads.forEach((thread) => mute(thread.id, flag));
+  if (threads.every((thread) => thread.muted)) {
+    return {
+      id: "unmute",
+      label: "Unmute",
+      icon: Bell,
+      hotkey: "m",
+      removes: false,
+      run: each(false),
+    };
+  }
+  return {
+    id: "mute",
+    label: "Mute",
+    icon: BellOff,
+    hotkey: "m",
+    removes: threads.some((thread) => thread.folder === "inbox"),
+    run: each(true),
+    done: (n) => `Muted ${conversations(n)}`,
+    undo: each(false),
   };
 }
 

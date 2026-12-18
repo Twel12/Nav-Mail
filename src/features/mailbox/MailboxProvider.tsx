@@ -32,6 +32,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     opened: [],
   });
   const [snoozes, setSnoozes] = useState<Record<string, number>>({});
+  const [muted, setMuted] = useState<Set<string>>(new Set());
   const [scheduled, setScheduled] = useState<ScheduledMessage[]>([]);
   const [scheduledNotice, setScheduledNotice] = useState<ScheduledNotice | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
@@ -51,13 +52,15 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
             backend.listLabels(),
             backend.listSnoozes(),
             backend.listScheduled(),
+            backend.listMuted(),
           ]),
         )
-        .then(([nextThreads, nextLabels, nextSnoozes, nextScheduled]) => {
+        .then(([nextThreads, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
           dispatch({ type: "load", threads: nextThreads });
           setLabels(nextLabels);
           setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
           setScheduled(nextScheduled);
+          setMuted(new Set(nextMuted));
           setLoaded(true);
         }),
     [backend, idle],
@@ -88,14 +91,16 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const threads = useMemo(
     () => [
       ...loadedThreads.map((thread) =>
-        thread.id in snoozes ? { ...thread, snoozedUntil: snoozes[thread.id] } : thread,
+        thread.id in snoozes || muted.has(thread.id)
+          ? { ...thread, snoozedUntil: snoozes[thread.id], muted: muted.has(thread.id) }
+          : thread,
       ),
       ...scheduled.map((item) => {
         const { name, email } = backend.accounts.find((a) => a.id === item.account)!;
         return scheduledThread(item, { name, email });
       }),
     ],
-    [loadedThreads, snoozes, scheduled, backend.accounts],
+    [loadedThreads, snoozes, muted, scheduled, backend.accounts],
   );
 
   const inbox = backend.views.find((view) => view.id === "inbox")!;
@@ -110,8 +115,17 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       return next;
     });
 
+  const setMutedFlag = (id: string, flag: boolean) =>
+    setMuted((current) => {
+      const next = new Set(current);
+      if (flag) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const modify = (id: string, change: ThreadChange) => {
     if (change.folder) setSnooze(id);
+    if (change.folder === "inbox") setMutedFlag(id, false);
     dispatch({ type: "patch", id, change });
     enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
   };
@@ -216,6 +230,13 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       setSnooze(id, until);
       dispatch({ type: "patch", id, change: { folder: "archive" } });
       enqueue(id, () => backend.snooze(id, until)).catch(fail);
+    },
+    mute: (id, flag) => {
+      setMutedFlag(id, flag);
+      enqueue(id, () => backend.mute(id, flag)).catch(fail);
+      if (flag && threads.find((t) => t.id === id)?.folder === "inbox") {
+        modify(id, { folder: "archive" });
+      }
     },
     blocked,
     block: (id, email) => {

@@ -21,6 +21,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["E"], "Archive"],
       [["H"], "Snooze"],
+      [["M"], "Mute"],
       [["S"], "Star"],
       [["U"], "Mark read or unread"],
       [["!"], "Report spam"],

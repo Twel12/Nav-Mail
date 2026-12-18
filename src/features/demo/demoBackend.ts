@@ -14,6 +14,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
   let threads = initialThreads;
   let blocked: BlockedSender[] = [];
   const snoozes = new Map<string, number>();
+  const muted = new Set<string>();
   let scheduled: ScheduledMessage[] = [];
   let listener: SyncListener | undefined;
   const drafts = new Map<string, Draft>();
@@ -61,9 +62,15 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     },
     modifyThread: async (id, change) => {
       if (change.folder) snoozes.delete(id);
+      if (change.folder === "inbox") muted.delete(id);
       save(applyChange(find(id), change));
     },
     listSnoozes: async () => [...snoozes].map(([threadId, until]) => ({ threadId, until })),
+    listMuted: async () => [...muted],
+    mute: async (id, on) => {
+      if (on) muted.add(id);
+      else muted.delete(id);
+    },
     listScheduled: async () => scheduled,
     schedule: async (_from, draft, threadId, sendAt) => {
       const item = { id: crypto.randomUUID(), account: demoAccount.id, threadId, draft, sendAt };

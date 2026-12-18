@@ -35,6 +35,8 @@ export interface MailBackend {
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
   listSnoozes: () => Promise<Snooze[]>;
   snooze: (id: string, until: number) => Promise<void>;
+  listMuted: () => Promise<string[]>;
+  mute: (id: string, muted: boolean) => Promise<void>;
   listScheduled: () => Promise<ScheduledMessage[]>;
   schedule: (
     from: string,

@@ -358,6 +358,7 @@ fn notable(fresh: &[String], threads: &[Thread], me: &str) -> Vec<NewMail> {
                 .filter(|message| fresh.contains(&message.id))
                 .filter(|message| !message.from.email.eq_ignore_ascii_case(me))
                 .map(|message| NewMail {
+                    thread_id: thread.id.clone(),
                     from: message.from.clone(),
                     subject: thread.subject.clone(),
                     snippet: message.snippet.clone(),

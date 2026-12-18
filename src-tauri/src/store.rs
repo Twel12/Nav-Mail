@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS scheduled (
 CREATE TABLE IF NOT EXISTS blocked (
     email TEXT PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS muted (
+    thread_id TEXT PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS sender_categories (
     email TEXT PRIMARY KEY,
     category TEXT NOT NULL
@@ -389,6 +392,24 @@ impl Store {
         })
     }
 
+    pub fn set_muted(&self, thread_id: &str, muted: bool) -> Result<()> {
+        let sql = if muted {
+            "INSERT OR IGNORE INTO muted (thread_id) VALUES (?1)"
+        } else {
+            "DELETE FROM muted WHERE thread_id = ?1"
+        };
+        self.with(|db| db.execute(sql, [thread_id]))?;
+        Ok(())
+    }
+
+    pub fn muted_threads(&self) -> Result<Vec<String>> {
+        self.with(|db| {
+            db.prepare("SELECT thread_id FROM muted ORDER BY thread_id")?
+                .query_map([], |row| row.get(0))?
+                .collect()
+        })
+    }
+
     pub fn set_category(&self, email: &str, category: Category) -> Result<()> {
         self.with(|db| {
             db.execute(
@@ -454,7 +475,7 @@ impl Store {
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
                  DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
                  DELETE FROM snoozes; DELETE FROM scheduled; DELETE FROM blocked;
-                 DELETE FROM sender_categories;",
+                 DELETE FROM sender_categories; DELETE FROM muted;",
             )
         })
     }
@@ -521,6 +542,19 @@ mod tests {
         );
         store.clear().unwrap();
         assert!(store.sender_categories().unwrap().is_empty());
+    }
+
+    #[test]
+    fn mutes_and_unmutes_threads_until_cleared() {
+        let store = Store::in_memory().unwrap();
+        store.set_muted("b", true).unwrap();
+        store.set_muted("a", true).unwrap();
+        store.set_muted("a", true).unwrap();
+        assert_eq!(store.muted_threads().unwrap(), ["a", "b"]);
+        store.set_muted("a", false).unwrap();
+        assert_eq!(store.muted_threads().unwrap(), ["b"]);
+        store.clear().unwrap();
+        assert!(store.muted_threads().unwrap().is_empty());
     }
 
     #[test]

@@ -68,6 +68,13 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         ),
       ),
     snooze: (threadId, until) => invoke("snooze_thread", { ...splitId(threadId), until }),
+    listMuted: () =>
+      perAccount(({ id }) =>
+        invoke<string[]>("list_muted", { account: id }).then((ids) =>
+          ids.map((threadId) => tagId(id, threadId)),
+        ),
+      ),
+    mute: (threadId, muted) => invoke("mute_thread", { ...splitId(threadId), muted }),
     listScheduled: () =>
       perAccount(({ id }) =>
         invoke<StoredScheduled[]>("list_scheduled", { account: id }).then((items) =>

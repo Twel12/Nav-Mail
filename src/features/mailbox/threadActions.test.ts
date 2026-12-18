@@ -4,6 +4,7 @@ import type { BlockedSender, Folder } from "@/types/mail";
 import {
   blockAction,
   categoryAction,
+  muteAction,
   snoozeAction,
   threadActions,
   unsubscribeAction,
@@ -249,5 +250,33 @@ describe("unsubscribeAction", () => {
 
   it("stays away from mail without a link", () => {
     expect(unsubscribeAction(makeThread(), vi.fn())).toBeUndefined();
+  });
+});
+
+describe("muteAction", () => {
+  it("mutes inbox mail out of the inbox and can undo it", () => {
+    const thread = makeThread();
+    const mute = vi.fn();
+    const action = muteAction([thread], mute)!;
+    expect(action).toMatchObject({ id: "mute", hotkey: "m", removes: true });
+    action.run();
+    action.undo!();
+    expect(mute.mock.calls).toEqual([
+      [thread.id, true],
+      [thread.id, false],
+    ]);
+  });
+
+  it("offers unmute when every thread is muted", () => {
+    const thread = makeThread({ folder: "archive", muted: true });
+    const mute = vi.fn();
+    const action = muteAction([thread], mute)!;
+    expect(action).toMatchObject({ id: "unmute", removes: false });
+    action.run();
+    expect(mute).toHaveBeenCalledWith(thread.id, false);
+  });
+
+  it("is not offered outside the inbox and archive", () => {
+    expect(muteAction([makeThread({ folder: "trash" })], vi.fn())).toBeUndefined();
   });
 });

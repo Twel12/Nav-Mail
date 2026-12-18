@@ -10,6 +10,7 @@ import { usePickCategory } from "@/features/categories/categoryContext";
 import {
   blockAction,
   categoryAction,
+  muteAction,
   type ThreadAction,
   unsubscribeAction,
 } from "@/features/mailbox/threadActions";
@@ -47,6 +48,7 @@ export function ThreadView({
   const block = blockAction(thread, mailbox);
   const category = categoryAction(thread, accounts, usePickCategory());
   const unsubscribe = unsubscribeAction(thread, mailbox.unsubscribe);
+  const mute = muteAction([thread], mailbox.mute);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(resume ? "reply" : null);
   const [saved, setSaved] = useState(resume);
@@ -113,6 +115,14 @@ export function ThreadView({
         <IconButton icon={ChevronDown} iconSize={18} label="Next (J)" onClick={() => onStep(1)} />
         <div className="thread-view__spacer" data-tauri-drag-region />
         <ThreadActionButtons threads={[thread]} iconSize={17} onAction={onAction} />
+        {mute && (
+          <IconButton
+            icon={mute.icon}
+            iconSize={17}
+            label={`${mute.label} (M)`}
+            onClick={() => onAction([thread], mute)}
+          />
+        )}
         {unsubscribe && (
           <IconButton
             icon={unsubscribe.icon}

@@ -5,7 +5,12 @@ import { CommandPalette } from "@/features/command-palette/CommandPalette";
 import { Composer } from "@/features/composer/Composer";
 import { isDraftOnly, lastMessage, threadsInView } from "@/features/mailbox/selectors";
 import { stateOf, type ThreadState } from "@/features/mailbox/threads";
-import { snoozeAction, type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
+import {
+  muteAction,
+  snoozeAction,
+  type ThreadAction,
+  threadActions,
+} from "@/features/mailbox/threadActions";
 import type { Unsent } from "@/features/mailbox/mailboxContext";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
@@ -204,7 +209,11 @@ export function App() {
   };
   const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
   if (targets.length) {
-    for (const action of threadActions(targets, { ...mailbox, pickSnooze: setSnoozing })) {
+    const mute = muteAction(targets, mailbox.mute);
+    for (const action of [
+      ...threadActions(targets, { ...mailbox, pickSnooze: setSnoozing }),
+      ...(mute ? [mute] : []),
+    ]) {
       if (action.hotkey) hotkeys[action.hotkey] = () => runAction(targets, action);
     }
   }

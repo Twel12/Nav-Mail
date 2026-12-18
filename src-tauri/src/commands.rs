@@ -5,8 +5,8 @@ use crate::{
     attachments, background,
     error::{Error, Result},
     model::{
-        Account, Attachment, Category, Draft, Label, SavedDraft, Scheduled, Servers, Session,
-        Snooze, Thread, ThreadChange,
+        Account, Attachment, Category, Draft, Folder, Label, SavedDraft, Scheduled, Servers,
+        Session, Snooze, Thread, ThreadChange,
     },
     remote, session,
     settings::{Settings, SettingsStore},
@@ -104,6 +104,9 @@ pub async fn modify_thread(
     if change.folder.is_some() {
         mailbox.store.unsnooze(&id)?;
     }
+    if change.folder == Some(Folder::Inbox) {
+        mailbox.store.set_muted(&id, false)?;
+    }
     remote::modify(&mailbox, &id, &change).await
 }
 
@@ -148,6 +151,16 @@ pub fn cancel_scheduled(state: AppStateRef, account: String, id: String) -> Resu
         .store
         .unschedule(&id)?
         .ok_or(Error::NotFound("Scheduled message"))
+}
+
+#[tauri::command]
+pub fn mute_thread(state: AppStateRef, account: String, id: String, muted: bool) -> Result<()> {
+    state.mailbox(&account)?.store.set_muted(&id, muted)
+}
+
+#[tauri::command]
+pub fn list_muted(state: AppStateRef, account: String) -> Result<Vec<String>> {
+    state.mailbox(&account)?.store.muted_threads()
 }
 
 #[tauri::command]

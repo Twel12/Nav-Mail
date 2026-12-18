@@ -86,6 +86,7 @@ export interface Thread {
   unread: boolean;
   starred: boolean;
   snoozedUntil?: number;
+  muted?: boolean;
   scheduledAt?: number;
 }
 

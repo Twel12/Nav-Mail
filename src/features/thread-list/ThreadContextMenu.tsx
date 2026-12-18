@@ -4,6 +4,7 @@ import { usePickCategory } from "@/features/categories/categoryContext";
 import {
   blockAction,
   categoryAction,
+  muteAction,
   type ThreadAction,
   threadActions,
   unsubscribeAction,
@@ -30,6 +31,7 @@ export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: 
   const block = single && blockAction(thread, mailbox);
   const category = single && categoryAction(thread, mailbox.accounts, pickCategory);
   const unsubscribe = single && unsubscribeAction(thread, mailbox.unsubscribe);
+  const mute = muteAction(threads, mailbox.mute);
   const actions = threadActions(threads, { ...mailbox, pickSnooze }).map(toItem);
   const open: MenuItem = {
     id: "open",
@@ -58,7 +60,7 @@ export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: 
         single ? [open] : [],
         actions.filter((action) => !action.removes),
         actions.filter((action) => action.removes),
-        [unsubscribe, category, block].filter((action) => !!action).map(toItem),
+        [mute, unsubscribe, category, block].filter((action) => !!action).map(toItem),
       ]}
       onClose={onClose}
     />

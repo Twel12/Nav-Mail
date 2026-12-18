@@ -5,7 +5,7 @@ use crate::{
     gmail::{self, Gmail},
     imap::{self, Imap, Inbox, Login},
     mime::Outgoing,
-    model::{Attachment, Category, Draft, Person, SavedDraft, Thread, ThreadChange},
+    model::{Attachment, Category, Draft, Folder, Person, SavedDraft, Thread, ThreadChange},
     state::Mailbox,
 };
 
@@ -19,6 +19,7 @@ pub enum Remote {
 }
 
 pub struct NewMail {
+    pub thread_id: String,
     pub from: Person,
     pub subject: String,
     pub snippet: String,
@@ -30,10 +31,28 @@ pub struct Synced {
 }
 
 pub async fn sync(mailbox: &Mailbox) -> Result<Synced> {
-    match &mailbox.remote {
-        Remote::Gmail(gmail) => gmail::sync(gmail, &mailbox.store).await,
-        Remote::Imap(imap) => imap::sync(imap, &mailbox.store, &mailbox.account.email).await,
+    let mut synced = match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail::sync(gmail, &mailbox.store).await?,
+        Remote::Imap(imap) => imap::sync(imap, &mailbox.store, &mailbox.account.email).await?,
+    };
+    let muted = mailbox.store.muted_threads()?;
+    synced
+        .new_mail
+        .retain(|mail| !muted.contains(&mail.thread_id));
+    let archive = ThreadChange {
+        folder: Some(Folder::Archive),
+        ..Default::default()
+    };
+    for id in &muted {
+        let Some(thread) = mailbox.store.thread_without_bodies(id)? else {
+            continue;
+        };
+        if thread.folder == Folder::Inbox {
+            apply(mailbox, id, &archive).await?;
+            synced.changed = true;
+        }
     }
+    Ok(synced)
 }
 
 pub async fn backfill(mailbox: &Mailbox) -> Result<bool> {
@@ -77,6 +96,10 @@ pub async fn load_thread(mailbox: &Mailbox, id: &str) -> Result<Thread> {
 
 pub async fn modify(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
     let _syncing = mailbox.sync_lock.lock().await;
+    apply(mailbox, id, change).await
+}
+
+async fn apply(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail::modify(gmail, &mailbox.store, id, change).await,
         Remote::Imap(imap) => {

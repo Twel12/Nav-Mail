@@ -93,6 +93,8 @@ pub fn run() {
             commands::gmail_signature,
             commands::snooze_thread,
             commands::list_snoozes,
+            commands::mute_thread,
+            commands::list_muted,
             commands::schedule_send,
             commands::list_scheduled,
             commands::cancel_scheduled,

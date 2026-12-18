@@ -64,6 +64,7 @@ fn notable(added: &[AddedMessage], threads: &[Thread]) -> Vec<NewMail> {
                 .find(|t| t.id == added.thread_id && t.folder == Folder::Inbox && t.unread)?;
             let message = thread.messages.iter().find(|m| m.id == added.id)?;
             Some(NewMail {
+                thread_id: thread.id.clone(),
                 from: message.from.clone(),
                 subject: thread.subject.clone(),
                 snippet: message.snippet.clone(),
