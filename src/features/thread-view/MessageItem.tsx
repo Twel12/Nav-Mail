@@ -2,11 +2,12 @@ import { Avatar } from "@/components/Avatar";
 import { displayNames, formatAddresses } from "@/lib/addresses";
 import type { Theme } from "@/features/theme/useTheme";
 import { formatFullDate } from "@/lib/format";
-import type { Message } from "@/types/mail";
+import type { Account, Message } from "@/types/mail";
 import { MessageBody } from "./MessageBody";
 
 interface Props {
   message: Message;
+  account: Account;
   expanded: boolean;
   onToggle: () => void;
   theme: Theme;
@@ -32,7 +33,7 @@ function recipientTitle({ to, cc, bcc }: Message) {
     .join("\n");
 }
 
-export function MessageItem({ message, expanded, onToggle, theme }: Props) {
+export function MessageItem({ message, account, expanded, onToggle, theme }: Props) {
   return (
     <div className="message">
       <button type="button" className="message__header" aria-expanded={expanded} onClick={onToggle}>
@@ -49,7 +50,7 @@ export function MessageItem({ message, expanded, onToggle, theme }: Props) {
         </span>
         <span className="message__date">{formatFullDate(message.date)}</span>
       </button>
-      {expanded && <MessageBody message={message} theme={theme} />}
+      {expanded && <MessageBody message={message} account={account} theme={theme} />}
     </div>
   );
 }

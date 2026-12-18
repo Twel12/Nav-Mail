@@ -77,6 +77,7 @@ fn draft(subject: &str, body: &str) -> Draft {
         body: body.into(),
         html: String::new(),
         attachments: Vec::new(),
+        calendar: String::new(),
     }
 }
 

@@ -54,6 +54,7 @@ export interface Mailbox {
   unsubscribe: (id: string) => void;
   restore: (states: ThreadState[]) => void;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
+  respondToInvite: (from: string, draft: Draft) => Promise<void>;
   unsent: Unsent | null;
   undoSend: () => Unsent | undefined;
   sendLater: (

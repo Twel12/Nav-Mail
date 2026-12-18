@@ -73,12 +73,38 @@ const HOUR = 60 * 60 * 1000;
 const now = Date.now();
 const ago = (hours: number) => now - hours * HOUR;
 
+function nextThursday(hour: number) {
+  const date = new Date(now);
+  date.setDate(date.getDate() + ((11 - date.getDay()) % 7 || 7));
+  date.setHours(hour, 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(hour)}0000`;
+}
+
+const designCrit = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "METHOD:REQUEST",
+  "BEGIN:VEVENT",
+  "UID:design-crit@northwind.dev",
+  `DTSTART:${nextThursday(15)}`,
+  `DTEND:${nextThursday(16)}`,
+  "SUMMARY:Design crit",
+  "LOCATION:Room Atlas",
+  "RRULE:FREQ=WEEKLY",
+  "SEQUENCE:1",
+  `ORGANIZER;CN=${people.ana.name}:mailto:${people.ana.email}`,
+  `ATTENDEE;PARTSTAT=NEEDS-ACTION;CN=${demoAccount.name}:mailto:${demoAccount.email}`,
+  "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
 let threadCount = 0;
 let messageCount = 0;
 
 function thread(
   subject: string,
-  messages: [Person, number, string, string?, Attachment[]?][],
+  messages: [Person, number, string, string?, Attachment[]?, string?][],
   options: Partial<Pick<Thread, "labels" | "folder" | "unread" | "starred">> & {
     cc?: Person[];
   } = {},
@@ -91,7 +117,7 @@ function thread(
     folder: options.folder ?? "inbox",
     unread: options.unread ?? false,
     starred: options.starred ?? false,
-    messages: messages.map(([from, hoursAgo, body, html, attachments]) => ({
+    messages: messages.map(([from, hoursAgo, body, html, attachments, calendar]) => ({
       id: `m${++messageCount}`,
       from,
       to: [from.email === demoAccount.email ? people.maya : demoAccount],
@@ -102,7 +128,7 @@ function thread(
       snippet: snippet(body),
       hasAttachments: attachments !== undefined,
       draft: options.folder === "drafts",
-      body: { text: body, html: html ?? null, attachments: attachments ?? [] },
+      body: { text: body, html: html ?? null, attachments: attachments ?? [], calendar },
       unsubscribe: options.labels?.includes("newsletter")
         ? { url: "https://example.com/unsubscribe", oneClick: true }
         : undefined,
@@ -158,7 +184,10 @@ export const demoThreads: Thread[] = [
       [
         people.calendar,
         2,
-        "Design crit has been updated.\n\nWhen: Thursday, 3:00 PM – 4:00 PM\nWhere: Room Atlas / video link in the invite\nOrganizer: Ana Souza\n\nGoing? Yes · No · Maybe",
+        "Design crit has been updated.\n\nWhen: Thursday, 3:00 PM – 4:00 PM\nWhere: Room Atlas / video link in the invite\nOrganizer: Ana Souza",
+        undefined,
+        undefined,
+        designCrit,
       ],
     ],
     { labels: ["calendar", "team"], unread: true },

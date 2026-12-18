@@ -150,6 +150,7 @@ fn extract_body(part: &Part) -> Body {
         text: None,
         html: None,
         attachments: Vec::new(),
+        calendar: None,
     };
     collect_parts(part, &mut body);
     body
@@ -172,6 +173,7 @@ fn collect_parts(part: &Part, body: &mut Body) {
     let slot = match part.mime_type.as_str() {
         "text/plain" => Some(&mut body.text),
         "text/html" => Some(&mut body.html),
+        "text/calendar" => Some(&mut body.calendar),
         _ => None,
     };
     if let Some(slot) = slot.filter(|slot| slot.is_none()) {
@@ -310,6 +312,18 @@ mod tests {
         assert_eq!(message.rfc_message_id.as_deref(), Some("<abc@acme.com>"));
         assert!(message.body.is_none());
         assert!(!message.has_attachments);
+    }
+
+    #[test]
+    fn keeps_the_calendar_invite() {
+        let json = MESSAGE.replace(
+            r#"{"mimeType": "text/html", "body": {"data": "PGI-SGk8L2I-"}},"#,
+            r#"{"mimeType": "text/html", "body": {"data": "PGI-SGk8L2I-"}},
+                {"mimeType": "text/calendar", "body": {"data": "QkVHSU46VkNBTEVOREFSDQpNRVRIT0Q6UkVRVUVTVA0KRU5EOlZDQUxFTkRBUg"}},"#,
+        );
+        let thread = to_thread(thread_json(&json), true);
+        let body = thread.messages[0].body.as_ref().unwrap();
+        assert!(body.calendar.as_deref().unwrap().contains("METHOD:REQUEST"));
     }
 
     #[test]

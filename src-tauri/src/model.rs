@@ -40,6 +40,8 @@ pub struct Body {
     pub text: Option<String>,
     pub html: Option<String>,
     pub attachments: Vec<Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -159,6 +161,8 @@ pub struct Draft {
     pub html: String,
     #[serde(default)]
     pub attachments: Vec<OutgoingAttachment>,
+    #[serde(default)]
+    pub calendar: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

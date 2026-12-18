@@ -73,11 +73,12 @@ CREATE TABLE IF NOT EXISTS bodies (
     text TEXT,
     html TEXT,
     attachments TEXT NOT NULL,
+    calendar TEXT,
     opened INTEGER NOT NULL
 );
 ";
 
-const CACHE_VERSION: i64 = 10;
+const CACHE_VERSION: i64 = 11;
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -232,17 +233,25 @@ impl Store {
         for message in &mut thread.messages {
             let row = self.with(|db| {
                 db.query_row(
-                    "SELECT text, html, attachments FROM bodies WHERE message_id = ?1",
+                    "SELECT text, html, attachments, calendar FROM bodies WHERE message_id = ?1",
                     [&message.id],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?)),
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get::<_, String>(2)?,
+                            row.get(3)?,
+                        ))
+                    },
                 )
                 .optional()
             })?;
             message.body = match row {
-                Some((text, html, attachments)) => Some(Body {
+                Some((text, html, attachments, calendar)) => Some(Body {
                     text,
                     html,
                     attachments: serde_json::from_str(&attachments)?,
+                    calendar,
                 }),
                 None => None,
             };
@@ -278,9 +287,9 @@ impl Store {
             }
             for (thread, message, body, attachments) in &body_rows {
                 tx.execute(
-                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, opened)
-                     VALUES (?1, ?2, ?3, ?4, ?5, unixepoch())",
-                    params![message.id, thread.id, body.text, body.html, attachments],
+                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, calendar, opened)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, unixepoch())",
+                    params![message.id, thread.id, body.text, body.html, attachments, body.calendar],
                 )?;
             }
             tx.commit()
@@ -497,6 +506,7 @@ mod tests {
             body: "See you".into(),
             html: "<p>See you</p>".into(),
             attachments: Vec::new(),
+            calendar: String::new(),
         };
         let later = Scheduled {
             id: "s1".into(),
@@ -620,6 +630,7 @@ mod tests {
                     text: Some(text.into()),
                     html: None,
                     attachments: vec![],
+                    calendar: None,
                 }),
                 rfc_message_id: None,
                 references: None,

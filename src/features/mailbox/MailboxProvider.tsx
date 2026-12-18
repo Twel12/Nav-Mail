@@ -316,6 +316,14 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       pending.current = { message, timer: setTimeout(sendPending, seconds * 1000) };
       setUnsent(message);
     },
+    respondToInvite: (from, draft) =>
+      backend.send(from, draft).then(
+        (thread) => dispatch({ type: "upsert", thread }),
+        (error) => {
+          fail(error);
+          throw error;
+        },
+      ),
     sendLater: (from, draft, threadId, draftId, sendAt) =>
       schedule({ key: Date.now(), from, draft, threadId, draftId }, sendAt, false),
     scheduledNotice,

@@ -68,9 +68,13 @@ pub fn read(raw: &[u8], fallback_id: &str, received: i64, with_body: bool) -> Op
             attachments: parsed
                 .attachments()
                 .enumerate()
-                .filter(|(index, _)| !embedded.contains(index))
+                .filter(|(index, part)| !embedded.contains(index) && !is_inline_invite(part))
                 .map(|(index, part)| attachment(index, &part))
                 .collect(),
+            calendar: parsed
+                .parts()
+                .find(|part| part.is_content_type("text", "calendar"))
+                .and_then(|part| part.text().map(Cow::into_owned)),
         }
     });
     let snippet = if with_body {
@@ -186,6 +190,10 @@ fn plain_text<'m>(parsed: &'m mail_parser::Message<'m>) -> Option<Cow<'m, str>> 
         .and_then(|part| part.text())
 }
 
+fn is_inline_invite(part: &MessagePart) -> bool {
+    part.is_content_type("text", "calendar") && part.attachment_name().is_none()
+}
+
 fn attachment(index: usize, part: &MessagePart) -> Attachment {
     Attachment {
         id: index.to_string(),
@@ -268,6 +276,42 @@ SGVsbG8=\r\n\
         assert_eq!(body.attachments[0].size, 5);
         assert_eq!(attachment_bytes(REPLY, "0").unwrap(), b"Hello");
         assert_eq!(recipients(REPLY), ["alex@example.com", "leo@example.com"]);
+    }
+
+    const INVITE: &[u8] = b"From: Maya <maya@example.com>\r\n\
+To: alex@example.com\r\n\
+Subject: Invitation: Design crit\r\n\
+Message-ID: <invite@example.com>\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=\"m\"\r\n\
+\r\n\
+--m\r\n\
+Content-Type: multipart/alternative; boundary=\"a\"\r\n\
+\r\n\
+--a\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+\r\n\
+You have been invited.\r\n\
+--a\r\n\
+Content-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\
+\r\n\
+BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n\
+--a--\r\n\
+--m\r\n\
+Content-Type: application/ics; name=\"invite.ics\"\r\n\
+Content-Disposition: attachment; filename=\"invite.ics\"\r\n\
+\r\n\
+BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n\
+--m--\r\n";
+
+    #[test]
+    fn keeps_the_calendar_invite() {
+        let incoming = read(INVITE, "fallback", 0, true).unwrap();
+        let body = incoming.message.body.unwrap();
+        assert!(body.text.unwrap().starts_with("You have been invited."));
+        assert!(body.calendar.unwrap().contains("METHOD:REQUEST"));
+        assert_eq!(body.attachments.len(), 1);
+        assert_eq!(body.attachments[0].filename, "invite.ics");
     }
 
     #[test]

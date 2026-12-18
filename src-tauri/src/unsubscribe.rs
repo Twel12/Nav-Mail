@@ -65,6 +65,7 @@ fn unsubscribe_mail(mailto: &str) -> Option<Draft> {
         body: field("body").unwrap_or_else(|| "unsubscribe".into()),
         html: String::new(),
         attachments: Vec::new(),
+        calendar: String::new(),
     })
 }
 

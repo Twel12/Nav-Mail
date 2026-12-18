@@ -135,6 +135,7 @@ export function ThreadView({
               <MessageItem
                 key={message.id}
                 message={message}
+                account={accountOf(accounts, thread)}
                 expanded={isExpanded(message.id)}
                 onToggle={() => toggle(message.id)}
                 theme={theme}

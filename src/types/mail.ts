@@ -51,6 +51,7 @@ export interface MessageBody {
   text: string | null;
   html: string | null;
   attachments: Attachment[];
+  calendar?: string;
 }
 
 export interface Message {
@@ -141,6 +142,7 @@ export interface Draft extends Recipients {
   body: string;
   html: string;
   attachments: OutgoingAttachment[];
+  calendar?: string;
 }
 
 export interface SavedDraft {

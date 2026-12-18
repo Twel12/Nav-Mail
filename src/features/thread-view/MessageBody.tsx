@@ -1,13 +1,21 @@
 import type { Theme } from "@/features/theme/useTheme";
-import type { Message } from "@/types/mail";
+import type { Account, Message } from "@/types/mail";
 import { AttachmentList } from "./AttachmentList";
 import { EmailFrame } from "./EmailFrame";
+import { InviteCard } from "./InviteCard";
 
-export function MessageBody({ message, theme }: { message: Message; theme: Theme }) {
+interface Props {
+  message: Message;
+  account: Account;
+  theme: Theme;
+}
+
+export function MessageBody({ message, account, theme }: Props) {
   const { body } = message;
   if (!body) return <div className="message__body message__body--loading">Loading…</div>;
   return (
     <>
+      {body.calendar && <InviteCard calendar={body.calendar} account={account} />}
       {body.html ? (
         <EmailFrame html={body.html} theme={theme} />
       ) : (

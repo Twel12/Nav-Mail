@@ -1,0 +1,84 @@
+.invite {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  user-select: text;
+}
+
+.invite__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-2);
+}
+
+.invite__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.invite__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.invite__summary--cancelled {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+
+.invite__tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-red) 14%, transparent);
+  color: var(--c-red);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.invite__detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.invite__detail svg {
+  flex-shrink: 0;
+}
+
+.invite__detail a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.invite__detail a:hover {
+  text-decoration: underline;
+}
+
+.invite__rsvp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.invite__rsvp span {
+  margin-right: 4px;
+}
+
+.invite__rsvp .button--ghost {
+  border: 1px solid var(--border-strong);
+}
