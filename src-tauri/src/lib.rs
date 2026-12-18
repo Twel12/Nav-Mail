@@ -103,6 +103,7 @@ pub fn run() {
             commands::delete_draft,
             commands::open_draft,
             commands::save_attachment,
+            commands::read_attachment,
             commands::gmail_signature,
             commands::snooze_thread,
             commands::list_snoozes,

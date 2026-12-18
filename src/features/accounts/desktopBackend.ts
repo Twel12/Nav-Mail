@@ -127,6 +127,17 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         onProgress: channel,
       });
     },
+    readAttachment: (messageId, attachment, onProgress) => {
+      const { account, id } = splitId(messageId);
+      const channel = new Channel<number>();
+      channel.onmessage = onProgress;
+      return invoke<ArrayBuffer>("read_attachment", {
+        account,
+        messageId: id,
+        attachment,
+        onProgress: channel,
+      });
+    },
     gmailSignature: (account) => invoke<string>("gmail_signature", { account }),
     listBlocked: () =>
       perAccount(({ id }) =>

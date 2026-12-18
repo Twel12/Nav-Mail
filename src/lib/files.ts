@@ -6,3 +6,9 @@ export function readAsBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+const previewableImages = /^image\/(png|jpe?g|gif|webp|bmp|heic|svg\+xml)$/;
+
+export function canPreview(mimeType: string) {
+  return mimeType === "application/pdf" || previewableImages.test(mimeType);
+}

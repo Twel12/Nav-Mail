@@ -8,6 +8,7 @@ import {
 } from "@/features/mailbox/threads";
 import type { BlockedSender, Draft, Message, ScheduledMessage, Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
+import { demoFile } from "./demoFiles";
 import { demoCategories, demoFolders, demoViews } from "./demoViews";
 
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
@@ -128,6 +129,10 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
         await new Promise((resolve) => setTimeout(resolve, 150));
         onProgress((attachment.size * step) / 10);
       }
+    },
+    readAttachment: async (_messageId, attachment, onProgress) => {
+      onProgress(attachment.size);
+      return demoFile(attachment);
     },
     gmailSignature: async () => "Alex Morgan\nProduct designer",
     listBlocked: async () => blocked,

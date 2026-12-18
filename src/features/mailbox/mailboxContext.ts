@@ -78,6 +78,7 @@ export interface Mailbox {
   loadThread: (id: string) => void;
   search: (query: string) => Promise<string[]>;
   saveAttachment: MailBackend["saveAttachment"];
+  readAttachment: MailBackend["readAttachment"];
   gmailSignature: MailBackend["gmailSignature"];
   sync: () => void;
   addAccount?: () => Promise<void>;

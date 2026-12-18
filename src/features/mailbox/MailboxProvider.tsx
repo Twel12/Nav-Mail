@@ -352,6 +352,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     loadThread,
     search,
     saveAttachment: backend.saveAttachment,
+    readAttachment: backend.readAttachment,
     gmailSignature: backend.gmailSignature,
     sync: () => backend.sync().catch(fail),
     addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),

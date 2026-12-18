@@ -1,4 +1,7 @@
-use tauri::{AppHandle, Manager, State, WebviewWindow, ipc::Channel};
+use tauri::{
+    AppHandle, Manager, State, WebviewWindow,
+    ipc::{Channel, Response},
+};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
@@ -215,6 +218,25 @@ pub async fn open_draft(
     remote::open_draft(&mailbox, &message_id).await
 }
 
+async fn download(
+    state: &AppState,
+    account: &str,
+    message_id: &str,
+    attachment: &Attachment,
+    on_progress: Channel<u64>,
+) -> Result<Vec<u8>> {
+    let mut percent = 0;
+    let mailbox = state.mailbox(account)?;
+    remote::attachment(&mailbox, message_id, attachment, |downloaded| {
+        let now = downloaded * 100 / attachment.size.max(1);
+        if now > percent {
+            percent = now;
+            on_progress.send(downloaded).ok();
+        }
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn save_attachment(
     app: AppHandle,
@@ -224,19 +246,22 @@ pub async fn save_attachment(
     attachment: Attachment,
     on_progress: Channel<u64>,
 ) -> Result<()> {
-    let mut percent = 0;
-    let mailbox = state.mailbox(&account)?;
-    let bytes = remote::attachment(&mailbox, &message_id, &attachment, |downloaded| {
-        let now = downloaded * 100 / attachment.size.max(1);
-        if now > percent {
-            percent = now;
-            on_progress.send(downloaded).ok();
-        }
-    })
-    .await?;
+    let bytes = download(&state, &account, &message_id, &attachment, on_progress).await?;
     let path = attachments::save(&app.path().download_dir()?, &attachment.filename, &bytes)?;
     app.opener().reveal_item_in_dir(path)?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn read_attachment(
+    state: AppStateRef<'_>,
+    account: String,
+    message_id: String,
+    attachment: Attachment,
+    on_progress: Channel<u64>,
+) -> Result<Response> {
+    let bytes = download(&state, &account, &message_id, &attachment, on_progress).await?;
+    Ok(Response::new(bytes))
 }
 
 #[tauri::command]

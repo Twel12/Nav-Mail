@@ -54,6 +54,11 @@ export interface MailBackend {
     attachment: Attachment,
     onProgress: (downloaded: number) => void,
   ) => Promise<void>;
+  readAttachment: (
+    messageId: string,
+    attachment: Attachment,
+    onProgress: (downloaded: number) => void,
+  ) => Promise<ArrayBuffer>;
   gmailSignature: (account: string) => Promise<string>;
   listBlocked: () => Promise<BlockedSender[]>;
   block: (account: string, email: string) => Promise<void>;

@@ -266,6 +266,8 @@ export const demoThreads: Thread[] = [
         people.priya,
         44,
         "Finally uploaded everything from Saturday. The one at the ridge came out so well. Shared album link is in the attachment.\n\nSame trail next month?",
+        undefined,
+        [{ id: "ridge-jpg", filename: "ridge.jpg", mimeType: "image/jpeg", size: 2412000 }],
       ],
     ],
     { labels: ["personal"] },
