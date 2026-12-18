@@ -101,6 +101,41 @@ pub fn to_saved_draft(id: String, api: &ApiMessage) -> (SavedDraft, Vec<Attachme
     (draft, body.attachments)
 }
 
+pub struct InlineImage {
+    pub message_id: String,
+    pub content_id: String,
+    pub attachment: Attachment,
+}
+
+pub fn inline_images(api: &ApiThread) -> Vec<InlineImage> {
+    let mut found = Vec::new();
+    for message in &api.messages {
+        collect_inline(&message.id, &message.payload, &mut found);
+    }
+    found
+}
+
+fn collect_inline(message_id: &str, part: &Part, found: &mut Vec<InlineImage>) {
+    if let Some(content_id) = header(part, "Content-ID")
+        && let Some(body) = &part.body
+        && let Some(id) = &body.attachment_id
+    {
+        found.push(InlineImage {
+            message_id: message_id.to_string(),
+            content_id: content_id.trim().trim_matches(['<', '>']).to_string(),
+            attachment: Attachment {
+                id: id.clone(),
+                filename: part.filename.clone(),
+                mime_type: part.mime_type.clone(),
+                size: body.size,
+            },
+        });
+    }
+    for child in &part.parts {
+        collect_inline(message_id, child, found);
+    }
+}
+
 fn header<'a>(part: &'a Part, name: &str) -> Option<&'a str> {
     part.headers
         .iter()
@@ -297,6 +332,23 @@ mod tests {
                 size: 48210,
             }]
         );
+    }
+
+    #[test]
+    fn finds_images_the_html_shows_inline() {
+        let json = MESSAGE.replace(
+            r#"{"mimeType": "text/plain", "filename": "notes.txt""#,
+            r#"{"mimeType": "image/png", "filename": "logo.png", "headers": [{"name": "Content-ID", "value": " <logo@acme.com>"}], "body": {"attachmentId": "img1", "size": 512}},
+                {"mimeType": "text/plain", "filename": "notes.txt""#,
+        );
+        let images = inline_images(&thread_json(&json));
+        let [image] = images.as_slice() else {
+            panic!("expected one inline image");
+        };
+        assert_eq!(image.message_id, "m1");
+        assert_eq!(image.content_id, "logo@acme.com");
+        assert_eq!(image.attachment.id, "img1");
+        assert_eq!(image.attachment.mime_type, "image/png");
     }
 
     #[test]

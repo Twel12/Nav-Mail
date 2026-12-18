@@ -4,7 +4,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use mail_parser::{AddressList, MessageParser, MessagePart};
 use sha2::{Digest, Sha256};
 
-use crate::model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft};
+use crate::{
+    mime::{embed_image, references_image},
+    model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft},
+};
 
 const SNIPPET_LENGTH: usize = 200;
 
@@ -159,16 +162,10 @@ fn embed_inline_images(parsed: &mail_parser::Message, mut html: String) -> (Stri
         let Some(id) = part.content_id() else {
             continue;
         };
-        let reference = format!("cid:{id}");
-        if !html.contains(&reference) {
+        if !references_image(&html, id) {
             continue;
         }
-        let data = format!(
-            "data:{};base64,{}",
-            mime_type(&part),
-            STANDARD.encode(part.decoded())
-        );
-        html = html.replace(&reference, &data);
+        html = embed_image(&html, id, &mime_type(&part), &part.decoded());
         embedded.push(index);
     }
     (html, embedded)

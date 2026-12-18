@@ -3,10 +3,12 @@ use std::sync::Arc;
 use tokio::{sync::Semaphore, task::JoinSet};
 
 use super::{
-    AddedMessage, Format, Gmail, INBOX, PERSONAL, SENT, SPAM, TRASH, UNREAD, to_thread, user_labels,
+    AddedMessage, Format, Gmail, INBOX, InlineImage, PERSONAL, SENT, SPAM, TRASH, UNREAD,
+    inline_images, to_thread, user_labels,
 };
 use crate::{
     error::{Error, Result},
+    mime::{embed_image, references_image},
     model::{Folder, Thread},
     remote::{KEEP_UNOPENED, NewMail, Synced},
     store::Store,
@@ -70,13 +72,48 @@ fn notable(added: &[AddedMessage], threads: &[Thread]) -> Vec<NewMail> {
 }
 
 pub async fn load_full_thread(gmail: &Gmail, store: &Store, id: &str) -> Result<Thread> {
-    let thread = gmail
+    let api = gmail
         .thread(id, Format::Full)
         .await?
-        .map(|api| to_thread(api, true))
         .ok_or(Error::NotFound("Thread"))?;
+    let images = inline_images(&api);
+    let mut thread = to_thread(api, true);
+    embed_inline_images(gmail, &mut thread, images).await?;
     store.upsert_threads(std::slice::from_ref(&thread))?;
     Ok(thread)
+}
+
+async fn embed_inline_images(
+    gmail: &Gmail,
+    thread: &mut Thread,
+    images: Vec<InlineImage>,
+) -> Result<()> {
+    for image in images {
+        let Some(message) = thread
+            .messages
+            .iter_mut()
+            .find(|m| m.id == image.message_id)
+        else {
+            continue;
+        };
+        let Some(body) = &mut message.body else {
+            continue;
+        };
+        let Some(html) = &body.html else {
+            continue;
+        };
+        if !references_image(html, &image.content_id) {
+            continue;
+        }
+        let bytes = gmail
+            .attachment(&image.message_id, &image.attachment, |_| {})
+            .await?;
+        let mime_type = &image.attachment.mime_type;
+        body.html = Some(embed_image(html, &image.content_id, mime_type, &bytes));
+        body.attachments.retain(|a| a.id != image.attachment.id);
+        message.has_attachments = !body.attachments.is_empty();
+    }
+    Ok(())
 }
 
 async fn full_sync(gmail: &Arc<Gmail>, store: &Store) -> Result<()> {

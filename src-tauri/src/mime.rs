@@ -53,6 +53,17 @@ impl<'a> Outgoing<'a> {
     }
 }
 
+pub fn references_image(html: &str, content_id: &str) -> bool {
+    html.contains(&format!("cid:{content_id}"))
+}
+
+pub fn embed_image(html: &str, content_id: &str, mime_type: &str, bytes: &[u8]) -> String {
+    html.replace(
+        &format!("cid:{content_id}"),
+        &format!("data:{mime_type};base64,{}", STANDARD.encode(bytes)),
+    )
+}
+
 struct Part {
     headers: Vec<String>,
     body: String,
@@ -368,6 +379,17 @@ mod tests {
         assert!(file.contains("Content-Disposition: attachment; filename=\"=?UTF-8?B?"));
         assert!(!raw.contains("\r\nX-Evil:"));
         assert_eq!(decoded(file), b"%PDF-1.7");
+    }
+
+    #[test]
+    fn embeds_images_the_html_refers_to() {
+        let html = r#"<img src="cid:logo@acme.com">"#;
+        assert!(references_image(html, "logo@acme.com"));
+        assert!(!references_image(html, "other@acme.com"));
+        assert_eq!(
+            embed_image(html, "logo@acme.com", "image/png", b"Hello"),
+            r#"<img src="data:image/png;base64,SGVsbG8=">"#
+        );
     }
 
     #[test]

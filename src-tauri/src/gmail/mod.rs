@@ -9,6 +9,6 @@ mod sync;
 pub use actions::{modify, open_draft};
 pub use api::AddedMessage;
 pub use client::{Format, Gmail};
-pub use convert::{to_saved_draft, to_thread};
+pub use convert::{InlineImage, inline_images, to_saved_draft, to_thread};
 pub use labels::{INBOX, PERSONAL, SENT, SPAM, TRASH, UNREAD, label_edit, user_labels};
 pub use sync::{backfill, load_full_thread, sync};

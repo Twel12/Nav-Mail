@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS bodies (
 );
 ";
 
-const CACHE_VERSION: i64 = 9;
+const CACHE_VERSION: i64 = 10;
 
 pub struct Store {
     connection: Mutex<Connection>,
