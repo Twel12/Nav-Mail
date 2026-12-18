@@ -20,13 +20,13 @@ import { accountOf, lastMessage } from "@/features/mailbox/selectors";
 import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
-import type { Draft, SavedDraft, Thread } from "@/types/mail";
+import type { Draft, ResumableDraft, Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
 interface Props {
   thread: Thread;
   mode: ReplyMode;
-  saved?: SavedDraft;
+  saved?: ResumableDraft;
   onClose: () => void;
 }
 

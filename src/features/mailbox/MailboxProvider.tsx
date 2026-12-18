@@ -1,12 +1,13 @@
-import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { toCommandError } from "@/lib/errors";
 import { keyedQueue } from "@/lib/keyedQueue";
 import type { BlockedSender, Label, Thread, ThreadChange } from "@/types/mail";
 import type { MailBackend, SyncStatus } from "./backend";
-import { type Mailbox, MailboxContext } from "./mailboxContext";
+import { type Mailbox, MailboxContext, type Unsent } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam } from "./selectors";
 import { changeBack } from "./threads";
+import { undoSendSeconds } from "./undoSend";
 
 interface Props {
   backend: MailBackend;
@@ -21,6 +22,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
   const [blocked, setBlocked] = useState<BlockedSender[]>([]);
   const [enqueue] = useState(keyedQueue);
+  const [unsent, setUnsent] = useState<Unsent | null>(null);
+  const pending = useRef<{ message: Unsent; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -88,6 +91,18 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const loadThread = useCallback((id: string) => upsert(backend.loadThread(id)), [backend, upsert]);
 
+  const sendNow = (message: Unsent) =>
+    upsert(backend.send(message.from, message.draft, message.threadId, message.draftId));
+
+  const sendPending = () => {
+    const held = pending.current;
+    if (!held) return;
+    clearTimeout(held.timer);
+    pending.current = null;
+    setUnsent(null);
+    sendNow(held.message);
+  };
+
   const mailbox: Mailbox = {
     accounts: backend.accounts,
     signedOut: backend.signedOut,
@@ -136,7 +151,23 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         if (change) modify(state.id, change);
       }
     },
-    send: (from, draft, threadId, draftId) => upsert(backend.send(from, draft, threadId, draftId)),
+    send: (from, draft, threadId, draftId) => {
+      const message = { key: Date.now(), from, draft, threadId, draftId };
+      sendPending();
+      const seconds = undoSendSeconds();
+      if (!seconds) return sendNow(message);
+      pending.current = { message, timer: setTimeout(sendPending, seconds * 1000) };
+      setUnsent(message);
+    },
+    unsent,
+    undoSend: () => {
+      const held = pending.current;
+      if (!held) return undefined;
+      clearTimeout(held.timer);
+      pending.current = null;
+      setUnsent(null);
+      return held.message;
+    },
     saveDraft: (from, draft, threadId, draftId) =>
       backend.saveDraft(from, draft, threadId, draftId).catch((error) => {
         fail(error);

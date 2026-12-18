@@ -12,6 +12,14 @@ import type {
 import type { MailBackend, SyncStatus } from "./backend";
 import type { ThreadState } from "./threads";
 
+export interface Unsent {
+  key: number;
+  from: string;
+  draft: Draft;
+  threadId?: string;
+  draftId?: string;
+}
+
 export interface Mailbox {
   accounts: Account[];
   signedOut: Account[];
@@ -33,6 +41,8 @@ export interface Mailbox {
   unblock: (account: string, email: string) => void;
   restore: (states: ThreadState[]) => void;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
+  unsent: Unsent | null;
+  undoSend: () => Unsent | undefined;
   saveDraft: (
     from: string,
     draft: Draft,

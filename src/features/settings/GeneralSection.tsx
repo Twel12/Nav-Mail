@@ -1,4 +1,11 @@
+import { useState } from "react";
 import type { Layout } from "@/app/useLayout";
+import {
+  setUndoSendSeconds,
+  undoSendChoices,
+  undoSendSeconds,
+  type UndoSendSeconds,
+} from "@/features/mailbox/undoSend";
 import type { ThemeChoice } from "@/features/theme/useTheme";
 import { useAppSettings } from "./appSettings";
 import { Choice, Row, Switch } from "./controls";
@@ -12,6 +19,13 @@ interface Props {
 
 export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }: Props) {
   const [app, updateApp] = useAppSettings();
+  const [undoSeconds, setUndoSeconds] = useState(undoSendSeconds);
+
+  const changeUndo = (value: string) => {
+    const seconds = Number(value) as UndoSendSeconds;
+    setUndoSendSeconds(seconds);
+    setUndoSeconds(seconds);
+  };
 
   return (
     <>
@@ -38,6 +52,21 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
               ["full", "Full width"],
             ]}
             onChange={onLayout}
+          />
+        </Row>
+      </section>
+
+      <section>
+        <h2 className="settings__section">Sending</h2>
+        <Row title="Undo send" detail="How long you have to take a message back after sending it.">
+          <Choice
+            label="Undo send"
+            value={String(undoSeconds)}
+            options={undoSendChoices.map((seconds) => [
+              String(seconds),
+              seconds ? `${seconds} s` : "Off",
+            ])}
+            onChange={changeUndo}
           />
         </Row>
       </section>

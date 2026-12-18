@@ -9,7 +9,7 @@ import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features
 import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
-import type { Draft, Recipients, SavedDraft } from "@/types/mail";
+import type { Draft, Recipients, ResumableDraft } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
 import { RecipientFields } from "./RecipientFields";
@@ -19,7 +19,7 @@ import { useDraftAutosave } from "./useDraftAutosave";
 const emptyFields = { to: "", cc: "", bcc: "", subject: "" };
 
 interface Props {
-  saved?: SavedDraft;
+  saved?: ResumableDraft;
   from?: string;
   onClose: () => void;
 }

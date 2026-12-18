@@ -122,3 +122,5 @@ export interface SavedDraft {
   text: string;
   attachments: OutgoingAttachment[];
 }
+
+export type ResumableDraft = Omit<SavedDraft, "id"> & { id?: string };

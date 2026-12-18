@@ -10,7 +10,7 @@ import { blockAction, type ThreadAction } from "@/features/mailbox/threadActions
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Theme } from "@/features/theme/useTheme";
 import { useHotkeys } from "@/hooks/useHotkeys";
-import type { SavedDraft, Thread } from "@/types/mail";
+import type { ResumableDraft, Thread } from "@/types/mail";
 import { MessageItem } from "./MessageItem";
 import { ReplyActions } from "./ReplyActions";
 import { ReplyBox } from "./ReplyBox";
@@ -24,15 +24,24 @@ interface Props {
   onAction: (threads: Thread[], action: ThreadAction) => void;
   hotkeysEnabled: boolean;
   theme: Theme;
+  resume?: ResumableDraft;
 }
 
-export function ThreadView({ thread, onClose, onStep, onAction, hotkeysEnabled, theme }: Props) {
+export function ThreadView({
+  thread,
+  onClose,
+  onStep,
+  onAction,
+  hotkeysEnabled,
+  theme,
+  resume,
+}: Props) {
   const mailbox = useMailbox();
   const { accounts, labels, loadThread, openDraft } = mailbox;
   const block = blockAction(thread, mailbox);
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
-  const [replyMode, setReplyMode] = useState<ReplyMode | null>(null);
-  const [saved, setSaved] = useState<SavedDraft>();
+  const [replyMode, setReplyMode] = useState<ReplyMode | null>(resume ? "reply" : null);
+  const [saved, setSaved] = useState(resume);
   const draft = latestDraft(thread);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
     (mode) => mode !== "replyAll" || canReplyAll(thread, accountOf(accounts, thread)),

@@ -1,13 +1,13 @@
 import { formatAddress, formatAddresses, sameAddress } from "@/lib/addresses";
 import { escapeHtml, htmlToText } from "@/lib/emailHtml";
 import { formatLongDate } from "@/lib/format";
-import type { Draft, Message, Person, SavedDraft, Thread } from "@/types/mail";
+import type { Draft, Message, Person, ResumableDraft, Thread } from "@/types/mail";
 import { lastMessage } from "./selectors";
 
 export type ReplyMode = "reply" | "replyAll" | "forward";
 export type ReplyFields = Pick<Draft, "to" | "cc" | "bcc" | "subject">;
 
-export function savedFields(saved: SavedDraft): ReplyFields {
+export function savedFields(saved: ResumableDraft): ReplyFields {
   return {
     to: formatAddresses(saved.to),
     cc: formatAddresses(saved.cc),

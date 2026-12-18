@@ -8,6 +8,7 @@ import { stateOf, type ThreadState } from "@/features/mailbox/threads";
 import { type ThreadAction, threadActions } from "@/features/mailbox/threadActions";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
+import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Settings } from "@/features/settings/Settings";
@@ -16,10 +17,19 @@ import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
-import type { SavedDraft, Thread, View } from "@/types/mail";
+import { parseAddresses } from "@/lib/addresses";
+import type { ResumableDraft, Thread, View } from "@/types/mail";
 
 import { useAppMenu } from "./useAppMenu";
 import { useLayout } from "./useLayout";
+
+const noop = () => {};
+
+interface Resumed {
+  key: number;
+  threadId: string;
+  draft: ResumableDraft;
+}
 
 interface Undo {
   key: number;
@@ -34,7 +44,10 @@ export function App() {
   const { theme, choice, setChoice, toggleTheme } = useTheme();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
-  const [composing, setComposing] = useState<{ saved?: SavedDraft; from?: string } | null>(null);
+  const [composing, setComposing] = useState<{ saved?: ResumableDraft; from?: string } | null>(
+    null,
+  );
+  const [resumed, setResumed] = useState<Resumed | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -51,6 +64,7 @@ export function App() {
     mailbox.setUnread(id, false);
   });
   const selection = useSelection(threads);
+  if (resumed && nav.openId !== resumed.threadId) setResumed(null);
 
   const toggleUnreadOnly = () => {
     setUnreadOnly(!unreadOnly);
@@ -81,6 +95,7 @@ export function App() {
   };
 
   const undoLast = () => {
+    if (mailbox.unsent) return void undoSend();
     if (!undo) return;
     undo.revert?.();
     mailbox.restore(undo.states);
@@ -98,10 +113,34 @@ export function App() {
     else nav.open(id);
   };
 
-  const openFromPalette = (thread: Thread) => {
-    if (isDraftOnly(thread)) return resumeDraft(thread);
+  const show = (thread: Thread) => {
     if (!view.matches(thread)) setView(homeViewFor(thread, mailbox));
     nav.open(thread.id);
+  };
+
+  const openFromPalette = (thread: Thread) => {
+    if (isDraftOnly(thread)) return resumeDraft(thread);
+    show(thread);
+  };
+
+  const undoSend = async () => {
+    const message = mailbox.undoSend();
+    if (!message) return;
+    const { from, draft, threadId } = message;
+    const id = message.draftId ?? (await mailbox.saveDraft(from, draft, threadId));
+    const saved: ResumableDraft = {
+      id,
+      to: parseAddresses(draft.to),
+      cc: parseAddresses(draft.cc),
+      bcc: parseAddresses(draft.bcc),
+      subject: draft.subject,
+      text: draft.body,
+      attachments: draft.attachments,
+    };
+    const thread = threadId && mailbox.threads.find((t) => t.id === threadId);
+    if (!thread) return setComposing({ saved, from });
+    setResumed({ key: message.key, threadId: thread.id, draft: saved });
+    show(thread);
   };
 
   const compose = () => setComposing({});
@@ -172,7 +211,8 @@ export function App() {
         )}
         {nav.openThread && (
           <ThreadView
-            key={nav.openThread.id}
+            key={`${nav.openThread.id}:${resumed?.key ?? ""}`}
+            resume={resumed?.threadId === nav.openThread.id ? resumed.draft : undefined}
             thread={nav.openThread}
             onClose={nav.close}
             onStep={nav.step}
@@ -183,15 +223,27 @@ export function App() {
         )}
       </main>
 
-      {undo && (
+      {mailbox.unsent ? (
         <Toast
-          key={undo.key}
-          message={undo.message}
+          key={mailbox.unsent.key}
+          message="Sending…"
           action="Undo"
           hotkey="Z"
-          onAction={undoLast}
-          onDismiss={dismissUndo}
+          duration={undoSendSeconds() * 1000}
+          onAction={undoSend}
+          onDismiss={noop}
         />
+      ) : (
+        undo && (
+          <Toast
+            key={undo.key}
+            message={undo.message}
+            action="Undo"
+            hotkey="Z"
+            onAction={undoLast}
+            onDismiss={dismissUndo}
+          />
+        )
       )}
       {composing && (
         <Composer

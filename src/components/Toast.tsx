@@ -7,15 +7,14 @@ interface Props {
   hotkey?: string;
   onAction: () => void;
   onDismiss: () => void;
+  duration?: number;
 }
 
-const duration = 6000;
-
-export function Toast({ message, action, hotkey, onAction, onDismiss }: Props) {
+export function Toast({ message, action, hotkey, onAction, onDismiss, duration = 6000 }: Props) {
   useEffect(() => {
     const timer = setTimeout(onDismiss, duration);
     return () => clearTimeout(timer);
-  }, [onDismiss]);
+  }, [onDismiss, duration]);
 
   return (
     <div className="toast" role="status">
