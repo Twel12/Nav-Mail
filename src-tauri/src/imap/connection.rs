@@ -1,7 +1,6 @@
 use std::{io, sync::Arc, time::Duration};
 
 use async_imap::{Authenticator, Client, Session};
-use rustls_platform_verifier::ConfigVerifierExt;
 use tokio::{net::TcpStream, time::timeout};
 use tokio_rustls::{
     TlsConnector,
@@ -45,7 +44,7 @@ pub async fn connect(host: &str, port: u16, login: Login<'_>) -> Result<Connecti
 
 async fn open(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
     let tcp = TcpStream::connect((host, port)).await?;
-    let config = ClientConfig::with_platform_verifier().map_err(io::Error::other)?;
+    let config = tls_config()?;
     let name = ServerName::try_from(host.to_string()).map_err(io::Error::other)?;
     let tls = TlsConnector::from(Arc::new(config))
         .connect(name, tcp)
@@ -64,6 +63,75 @@ async fn open(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
         async_imap::error::Error::No(message) => Error::Auth(message),
         error => error.into(),
     })
+}
+
+#[cfg(not(test))]
+fn tls_config() -> io::Result<ClientConfig> {
+    use rustls_platform_verifier::ConfigVerifierExt;
+    ClientConfig::with_platform_verifier().map_err(io::Error::other)
+}
+
+#[cfg(test)]
+fn tls_config() -> io::Result<ClientConfig> {
+    use tokio_rustls::rustls::crypto::aws_lc_rs;
+    Ok(
+        ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .map_err(io::Error::other)?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(test_server::AnyCertificate))
+            .with_no_client_auth(),
+    )
+}
+
+#[cfg(test)]
+mod test_server {
+    use tokio_rustls::rustls::{
+        DigitallySignedStruct, Error, SignatureScheme,
+        client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+        crypto::aws_lc_rs,
+        pki_types::{CertificateDer, ServerName, UnixTime},
+    };
+
+    #[derive(Debug)]
+    pub struct AnyCertificate;
+
+    impl ServerCertVerifier for AnyCertificate {
+        fn verify_server_cert(
+            &self,
+            _: &CertificateDer<'_>,
+            _: &[CertificateDer<'_>],
+            _: &ServerName<'_>,
+            _: &[u8],
+            _: UnixTime,
+        ) -> Result<ServerCertVerified, Error> {
+            Ok(ServerCertVerified::assertion())
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _: &[u8],
+            _: &CertificateDer<'_>,
+            _: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            Ok(HandshakeSignatureValid::assertion())
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _: &[u8],
+            _: &CertificateDer<'_>,
+            _: &DigitallySignedStruct,
+        ) -> Result<HandshakeSignatureValid, Error> {
+            Ok(HandshakeSignatureValid::assertion())
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+            aws_lc_rs::default_provider()
+                .signature_verification_algorithms
+                .supported_schemes()
+        }
+    }
 }
 
 #[cfg(test)]

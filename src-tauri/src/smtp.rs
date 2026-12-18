@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use lettre::{
-    AsyncSmtpTransport, AsyncTransport, Tokio1Executor, address::Envelope,
-    transport::smtp::authentication::Credentials,
+    AsyncSmtpTransport, AsyncTransport, Tokio1Executor,
+    address::Envelope,
+    transport::smtp::{AsyncSmtpTransportBuilder, authentication::Credentials},
 };
 
 use crate::{
@@ -18,14 +19,23 @@ fn failed(error: impl ToString) -> Error {
     Error::Send(error.to_string())
 }
 
-fn transport(servers: &Servers, password: &str) -> Result<Transport> {
-    let builder = if servers.smtp_port == 465 {
+#[cfg(not(test))]
+fn relay(servers: &Servers) -> Result<AsyncSmtpTransportBuilder> {
+    if servers.smtp_port == 465 {
         Transport::relay(&servers.smtp_host)
     } else {
         Transport::starttls_relay(&servers.smtp_host)
     }
-    .map_err(failed)?;
-    Ok(builder
+    .map_err(failed)
+}
+
+#[cfg(test)]
+fn relay(servers: &Servers) -> Result<AsyncSmtpTransportBuilder> {
+    Ok(Transport::builder_dangerous(&servers.smtp_host))
+}
+
+fn transport(servers: &Servers, password: &str) -> Result<Transport> {
+    Ok(relay(servers)?
         .port(servers.smtp_port)
         .credentials(Credentials::new(
             servers.username.clone(),

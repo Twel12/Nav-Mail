@@ -2,6 +2,8 @@ mod actions;
 mod client;
 mod connection;
 mod folders;
+#[cfg(test)]
+mod greenmail;
 mod ops;
 mod parse;
 mod store;
