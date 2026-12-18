@@ -186,6 +186,9 @@ async fn ensure(
     if let Some(name) = named(roles, role) {
         return Ok(name);
     }
+    if let Some(name) = ops::list(session).await?.remove(&role) {
+        return Ok(name);
+    }
     session.create(role.default_name()).await?;
     Ok(role.default_name().to_string())
 }
