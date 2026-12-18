@@ -12,6 +12,8 @@ import {
 import { openExternal } from "@/lib/openExternal";
 import { loadsRemoteImages } from "./remoteImages";
 
+const MIN_SCALE = 0.6;
+
 export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [allowRemote, setAllowRemote] = useState(loadsRemoteImages);
@@ -35,8 +37,10 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
     });
     const { body, documentElement } = doc;
     const fit = () => {
-      const scale = Math.min(1, documentElement.clientWidth / body.scrollWidth);
+      const needed = documentElement.clientWidth / body.scrollWidth;
+      const scale = needed >= MIN_SCALE ? Math.min(1, needed) : 1;
       body.style.transform = scale < 1 ? `scale(${scale})` : "";
+      documentElement.style.overflowX = needed < MIN_SCALE ? "auto" : "";
       setHeight(Math.ceil(body.scrollHeight * scale));
     };
     fit();

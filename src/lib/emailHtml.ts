@@ -13,10 +13,14 @@ const baseStyle = `
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     color: #222;
     background: #fff;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   img { max-width: 100%; height: auto; }
   table { max-width: 100%; }
+  pre, [style*="white-space:pre"], [style*="white-space: pre"] {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const darkStyle = `

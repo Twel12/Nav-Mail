@@ -18,6 +18,8 @@ import { ReplyBox } from "./ReplyBox";
 import { replyModes } from "./replyModes";
 import "./ThreadView.css";
 
+const LONG_SUBJECT = 60;
+
 interface Props {
   thread: Thread;
   onClose: () => void;
@@ -110,7 +112,15 @@ export function ThreadView({
 
       <div className="thread-view__scroll">
         <article className="thread-view__page">
-          <h1 className="thread-view__subject">{thread.subject}</h1>
+          <h1
+            className={
+              thread.subject.length > LONG_SUBJECT
+                ? "thread-view__subject thread-view__subject--long"
+                : "thread-view__subject"
+            }
+          >
+            {thread.subject}
+          </h1>
           {tags.length > 0 && (
             <div className="thread-view__labels">
               {tags.map((label) => (
