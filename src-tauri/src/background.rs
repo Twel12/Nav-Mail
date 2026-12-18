@@ -1,5 +1,10 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    pin::pin,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
+use futures_util::future::{Either, select};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::task::JoinSet;
@@ -18,6 +23,8 @@ const IDLE_FOR: Duration = Duration::from_secs(5 * 60);
 const FIRST_RETRY: Duration = Duration::from_secs(5);
 const MAX_RETRY: Duration = Duration::from_secs(5 * 60);
 const SEPARATE_NOTIFICATIONS: usize = 3;
+const WAKE_CHECK: Duration = Duration::from_secs(15);
+const SLEEP_GAP: Duration = Duration::from_secs(30);
 
 pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     notifications::request_permission();
@@ -27,7 +34,7 @@ pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
         while polled.is_open() {
             wake_snoozed(&poller, &polled).await;
             sync_now(&poller, &polled).await.ok();
-            tokio::time::sleep(INTERVAL).await;
+            unless_woken(&polled, tokio::time::sleep(INTERVAL)).await;
         }
     });
     let watcher = app.clone();
@@ -38,7 +45,15 @@ async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
     let mut uid_next = None;
     let mut retry = FIRST_RETRY;
     while mailbox.is_open() {
-        match remote::wait_for_change(mailbox, uid_next, IDLE_FOR).await {
+        let watched = unless_woken(
+            mailbox,
+            remote::wait_for_change(mailbox, uid_next, IDLE_FOR),
+        );
+        let Some(result) = watched.await else {
+            retry = FIRST_RETRY;
+            continue;
+        };
+        match result {
             Ok(inbox) => {
                 retry = FIRST_RETRY;
                 uid_next = inbox.uid_next;
@@ -52,11 +67,39 @@ async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
             }
             Err(error) => {
                 eprintln!("inbox watch failed for {}: {error:?}", mailbox.account.id);
-                tokio::time::sleep(retry).await;
-                retry = (retry * 2).min(MAX_RETRY);
+                retry = match unless_woken(mailbox, tokio::time::sleep(retry)).await {
+                    Some(()) => (retry * 2).min(MAX_RETRY),
+                    None => FIRST_RETRY,
+                };
             }
         }
     }
+}
+
+async fn unless_woken<T>(mailbox: &Mailbox, work: impl Future<Output = T>) -> Option<T> {
+    match select(pin!(work), pin!(mailbox.woken.notified())).await {
+        Either::Left((value, _)) => Some(value),
+        Either::Right(_) => None,
+    }
+}
+
+pub fn watch_for_wake(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let started = SystemTime::now();
+            tokio::time::sleep(WAKE_CHECK).await;
+            if slept(started.elapsed().unwrap_or_default()) {
+                for mailbox in app.state::<AppState>().mailboxes() {
+                    mailbox.woken.notify_waiters();
+                }
+            }
+        }
+    });
+}
+
+fn slept(elapsed: Duration) -> bool {
+    elapsed > WAKE_CHECK + SLEEP_GAP
 }
 
 pub async fn sync_all(app: &AppHandle) -> Result<()> {
@@ -173,5 +216,59 @@ fn notify(app: &AppHandle, mail: &[NewMail]) {
     }
     for m in mail {
         notifications::show(app, &m.from.name, &format!("{}\n{}", m.subject, m.snippet));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        imap::Imap,
+        model::{Account, AccountKind, Servers},
+        remote::Remote,
+        store::Store,
+    };
+
+    #[test]
+    fn a_wake_cuts_a_wait_short() {
+        let servers = Servers {
+            imap_host: "imap.example.com".into(),
+            imap_port: 993,
+            smtp_host: "smtp.example.com".into(),
+            smtp_port: 465,
+            username: "alex@example.com".into(),
+        };
+        let account = Account {
+            id: "a1".into(),
+            name: "Alex".into(),
+            email: "alex@example.com".into(),
+            kind: AccountKind::Imap(servers.clone()),
+        };
+        let mailbox = Mailbox::new(
+            account,
+            Store::in_memory().unwrap(),
+            Remote::Imap(Imap::new(servers, String::new())),
+        );
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        let (waited, ()) = runtime.block_on(async {
+            futures_util::future::join(
+                unless_woken(&mailbox, tokio::time::sleep(Duration::from_secs(60))),
+                async { mailbox.woken.notify_waiters() },
+            )
+            .await
+        });
+        assert_eq!(waited, None);
+        let finished = runtime.block_on(unless_woken(&mailbox, async { 7 }));
+        assert_eq!(finished, Some(7));
+    }
+
+    #[test]
+    fn tells_a_sleep_from_a_slow_tick() {
+        assert!(!slept(WAKE_CHECK));
+        assert!(!slept(WAKE_CHECK + Duration::from_secs(5)));
+        assert!(slept(WAKE_CHECK + Duration::from_secs(8 * 60 * 60)));
     }
 }

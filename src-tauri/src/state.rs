@@ -22,6 +22,7 @@ pub struct Mailbox {
     pub remote: Remote,
     pub sync_lock: tokio::sync::Mutex<()>,
     pub backfill_lock: tokio::sync::Mutex<()>,
+    pub woken: tokio::sync::Notify,
     open: AtomicBool,
 }
 
@@ -33,6 +34,7 @@ impl Mailbox {
             remote,
             sync_lock: tokio::sync::Mutex::new(()),
             backfill_lock: tokio::sync::Mutex::new(()),
+            woken: tokio::sync::Notify::new(),
             open: AtomicBool::new(true),
         }
     }

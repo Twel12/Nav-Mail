@@ -49,6 +49,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             menu::create(app)?;
             background::stay_awake();
+            background::watch_for_wake(app.handle());
             match session::restore(&app.state::<AppState>()) {
                 Ok(mailboxes) => {
                     for mailbox in mailboxes {
