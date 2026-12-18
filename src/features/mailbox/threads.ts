@@ -1,11 +1,28 @@
 import { parseAddresses } from "@/lib/addresses";
 import { snippet } from "@/lib/format";
-import type { Account, Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
+import type { Account, Category, Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
 
 export type ThreadState = Pick<Thread, "id" | "folder" | "unread" | "starred">;
 
 export function applyChange(thread: Thread, change: ThreadChange): Thread {
   return { ...thread, ...change };
+}
+
+export function sentBy(thread: Thread, email: string) {
+  const sender = email.toLowerCase();
+  return thread.messages.some((message) => message.from.email.toLowerCase() === sender);
+}
+
+export function categoryOf(thread: Thread, categories: Category[]) {
+  return categories.find((category) => thread.labels.includes(category.label));
+}
+
+export function withCategory(thread: Thread, category: Category, categories: Category[]): Thread {
+  const others = new Set(categories.map((c) => c.label));
+  return {
+    ...thread,
+    labels: [...thread.labels.filter((label) => !others.has(label)), category.label],
+  };
 }
 
 export function stateOf({ id, folder, unread, starred }: Thread): ThreadState {

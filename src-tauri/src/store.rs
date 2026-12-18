@@ -1,10 +1,10 @@
-use std::{path::Path, sync::Mutex, time::Duration};
+use std::{collections::HashMap, path::Path, sync::Mutex, time::Duration};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
     error::Result,
-    model::{Body, Label, Person, Scheduled, Snooze, Thread, ThreadChange},
+    model::{Body, Category, Label, Person, Scheduled, Snooze, Thread, ThreadChange},
 };
 
 const SCHEMA: &str = "
@@ -59,6 +59,10 @@ CREATE TABLE IF NOT EXISTS scheduled (
 );
 CREATE TABLE IF NOT EXISTS blocked (
     email TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS sender_categories (
+    email TEXT PRIMARY KEY,
+    category TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS bodies (
     message_id TEXT PRIMARY KEY,
@@ -385,6 +389,28 @@ impl Store {
         })
     }
 
+    pub fn set_category(&self, email: &str, category: Category) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT OR REPLACE INTO sender_categories (email, category) VALUES (?1, ?2)",
+                params![email.to_lowercase(), category.label()],
+            )
+        })?;
+        Ok(())
+    }
+
+    pub fn sender_categories(&self) -> Result<HashMap<String, Category>> {
+        let rows: Vec<(String, String)> = self.with(|db| {
+            db.prepare("SELECT email, category FROM sender_categories")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect()
+        })?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(email, label)| Category::from_label(&label).map(|c| (email, c)))
+            .collect())
+    }
+
     pub fn schedule(&self, scheduled: &Scheduled) -> Result<()> {
         let draft = serde_json::to_string(&scheduled.draft)?;
         self.with(|db| {
@@ -427,7 +453,8 @@ impl Store {
             db.execute_batch(
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
                  DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
-                 DELETE FROM snoozes; DELETE FROM scheduled; DELETE FROM blocked;",
+                 DELETE FROM snoozes; DELETE FROM scheduled; DELETE FROM blocked;
+                 DELETE FROM sender_categories;",
             )
         })
     }
@@ -477,6 +504,23 @@ mod tests {
         assert!(store.unschedule("s1").unwrap().is_none());
         store.clear().unwrap();
         assert!(store.scheduled().unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_the_latest_category_per_sender() {
+        let store = Store::in_memory().unwrap();
+        store
+            .set_category("Shop@Example.com", Category::Updates)
+            .unwrap();
+        store
+            .set_category("shop@example.com", Category::Promotions)
+            .unwrap();
+        assert_eq!(
+            store.sender_categories().unwrap(),
+            HashMap::from([("shop@example.com".to_string(), Category::Promotions)])
+        );
+        store.clear().unwrap();
+        assert!(store.sender_categories().unwrap().is_empty());
     }
 
     #[test]

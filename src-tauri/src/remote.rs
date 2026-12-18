@@ -5,7 +5,7 @@ use crate::{
     gmail::{self, Gmail},
     imap::{self, Imap, Inbox, Login},
     mime::Outgoing,
-    model::{Attachment, Draft, Person, SavedDraft, Thread, ThreadChange},
+    model::{Attachment, Category, Draft, Person, SavedDraft, Thread, ThreadChange},
     state::Mailbox,
 };
 
@@ -176,6 +176,14 @@ fn gmail_only(mailbox: &Mailbox) -> Result<&Gmail> {
 
 pub async fn signature(mailbox: &Mailbox) -> Result<String> {
     gmail_only(mailbox)?.signature().await
+}
+
+pub async fn categorize(mailbox: &Mailbox, email: &str, category: Category) -> Result<()> {
+    let _syncing = mailbox.sync_lock.lock().await;
+    match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail::categorize(gmail, &mailbox.store, email, category).await,
+        Remote::Imap(_) => imap::categorize(&mailbox.store, email, category),
+    }
 }
 
 pub async fn blocked(mailbox: &Mailbox) -> Result<Vec<String>> {

@@ -2,6 +2,7 @@ import type {
   Account,
   Attachment,
   BlockedSender,
+  Category,
   ScheduledMessage,
   Snooze,
   Draft,
@@ -26,6 +27,7 @@ export interface MailBackend {
   signedOut: Account[];
   views: View[];
   folders: View[];
+  categories: Category[];
   listLabels: () => Promise<Label[]>;
   listThreads: () => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
@@ -54,6 +56,7 @@ export interface MailBackend {
   listBlocked: () => Promise<BlockedSender[]>;
   block: (account: string, email: string) => Promise<void>;
   unblock: (account: string, email: string) => Promise<void>;
+  categorize: (account: string, email: string, category: string) => Promise<void>;
   sync: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   addAccount?: () => Promise<void>;

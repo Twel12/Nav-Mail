@@ -7,7 +7,8 @@ use crate::{
     imap,
     mime::Outgoing,
     model::{
-        Account, AccountKind, Draft, Folder, Person, Scheduled, Servers, Thread, ThreadChange,
+        Account, AccountKind, Category, Draft, Folder, Person, Scheduled, Servers, Thread,
+        ThreadChange,
     },
     remote::{self, Remote, Synced},
     scheduled, snooze,
@@ -229,6 +230,7 @@ async fn works_against_a_real_imap_server() {
     snoozes_threads(&mut server).await;
     sends_scheduled_mail(&mut server).await;
     blocks_senders(&mut server).await;
+    files_senders_into_categories(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -586,4 +588,37 @@ async fn blocks_senders(server: &mut Server) {
         .await
         .unwrap();
     assert!(remote::blocked(&server.mailbox).await.unwrap().is_empty());
+}
+
+async fn files_senders_into_categories(server: &mut Server) {
+    remote::categorize(&server.mailbox, "Bob@example.com", Category::Updates)
+        .await
+        .unwrap();
+    assert!(
+        server
+            .thread("Lunch?")
+            .labels
+            .contains(&"CATEGORY_UPDATES".to_string())
+    );
+    server
+        .append(from_bob(
+            "Weekly report",
+            "report@example.com",
+            243,
+            "numbers",
+        ))
+        .await;
+    server.sync().await;
+    assert!(
+        server
+            .thread("Weekly report")
+            .labels
+            .contains(&"CATEGORY_UPDATES".to_string())
+    );
+    assert!(
+        server
+            .thread("Lunch?")
+            .labels
+            .contains(&"CATEGORY_UPDATES".to_string())
+    );
 }

@@ -1,24 +1,18 @@
 import { CalendarDays, Inbox, Newspaper, Plane, Receipt, Users } from "lucide-react";
-import { folderViews, inInbox } from "@/features/mailbox/views";
-import type { View } from "@/types/mail";
+import { categoryView, folderViews } from "@/features/mailbox/views";
+import type { Category, View } from "@/types/mail";
+
+export const demoCategories: Category[] = [
+  { id: "team", label: "team", name: "Team", icon: <Users size={16} /> },
+  { id: "calendar", label: "calendar", name: "Calendar", icon: <CalendarDays size={16} /> },
+  { id: "travel", label: "travel", name: "Travel", icon: <Plane size={16} /> },
+  { id: "receipts", label: "receipt", name: "Receipts", icon: <Receipt size={16} /> },
+  { id: "newsletters", label: "newsletter", name: "Newsletters", icon: <Newspaper size={16} /> },
+];
 
 export const demoViews: View[] = [
   { id: "inbox", name: "Inbox", icon: <Inbox size={16} />, matches: (t) => t.folder === "inbox" },
-  { id: "team", name: "Team", icon: <Users size={16} />, matches: inInbox("team") },
-  {
-    id: "calendar",
-    name: "Calendar",
-    icon: <CalendarDays size={16} />,
-    matches: inInbox("calendar"),
-  },
-  { id: "travel", name: "Travel", icon: <Plane size={16} />, matches: inInbox("travel") },
-  { id: "receipts", name: "Receipts", icon: <Receipt size={16} />, matches: inInbox("receipt") },
-  {
-    id: "newsletters",
-    name: "Newsletters",
-    icon: <Newspaper size={16} />,
-    matches: inInbox("newsletter"),
-  },
+  ...demoCategories.map(categoryView),
 ];
 
 export const demoFolders: View[] = folderViews({

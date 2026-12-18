@@ -2,6 +2,7 @@ import { createContext } from "react";
 import type {
   Account,
   BlockedSender,
+  Category,
   Draft,
   ImapLogin,
   Label,
@@ -32,6 +33,7 @@ export interface Mailbox {
   labels: Label[];
   views: View[];
   folders: View[];
+  categories: Category[];
   threads: Thread[];
   loaded: boolean;
   status: SyncStatus;
@@ -46,6 +48,7 @@ export interface Mailbox {
   block: (id: string, email: string) => void;
   blockAddress: (account: string, email: string) => void;
   unblock: (account: string, email: string) => void;
+  categorize: (account: string, email: string, category: Category) => void;
   restore: (states: ThreadState[]) => void;
   send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
   unsent: Unsent | null;

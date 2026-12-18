@@ -2,6 +2,7 @@ use mail_parser::decoders::html::html_to_text;
 use serde::Deserialize;
 
 use super::labels::{SPAM, TRASH};
+use crate::model::Category;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -217,6 +218,15 @@ pub struct FilterAction {
 }
 
 impl Filter {
+    pub fn categorized_sender(&self) -> Option<&str> {
+        let files = self
+            .action
+            .add_label_ids
+            .iter()
+            .any(|id| Category::from_label(id).is_some());
+        self.criteria.from.as_deref().filter(|_| files)
+    }
+
     pub fn blocked_sender(&self) -> Option<&str> {
         let blocks = self
             .action
@@ -283,6 +293,15 @@ mod tests {
             r#"{"id":"f1","criteria":{"from":"spam@example.com"},"action":{"addLabelIds":["TRASH"]}}"#,
         );
         assert_eq!(block.blocked_sender(), Some("spam@example.com"));
+    }
+
+    #[test]
+    fn treats_a_from_filter_into_a_category_as_filing() {
+        let filing = filter(
+            r#"{"id":"f4","criteria":{"from":"shop@example.com"},"action":{"addLabelIds":["CATEGORY_PROMOTIONS"]}}"#,
+        );
+        assert_eq!(filing.categorized_sender(), Some("shop@example.com"));
+        assert_eq!(filing.blocked_sender(), None);
     }
 
     #[test]

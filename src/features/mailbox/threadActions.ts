@@ -3,6 +3,7 @@ import {
   Archive,
   CalendarX2,
   ArchiveRestore,
+  FolderInput,
   type LucideIcon,
   Mail,
   MailOpen,
@@ -15,7 +16,7 @@ import {
   UserX,
 } from "lucide-react";
 import { formatLaterTime } from "@/lib/format";
-import type { Thread } from "@/types/mail";
+import type { Account, Thread } from "@/types/mail";
 import type { Mailbox } from "./mailboxContext";
 import { accountOf, canReportSpam, correspondent } from "./selectors";
 
@@ -30,7 +31,8 @@ export interface ThreadAction {
     | "toggleRead"
     | "star"
     | "block"
-    | "unblock";
+    | "unblock"
+    | "categorize";
   label: string;
   icon: LucideIcon;
   hotkey?: string;
@@ -171,6 +173,23 @@ export function snoozeAction(
     removes: true,
     run: () => threads.forEach((thread) => snooze(thread.id, until)),
     done: (n) => `Snoozed ${conversations(n)} until ${formatLaterTime(until)}`,
+  };
+}
+
+export function categoryAction(
+  thread: Thread,
+  accounts: Account[],
+  pickCategory: (thread: Thread) => void,
+): ThreadAction | undefined {
+  if (thread.folder === "scheduled") return undefined;
+  const sender = correspondent(thread, accountOf(accounts, thread).email);
+  if (!sender) return undefined;
+  return {
+    id: "categorize",
+    label: `Move ${sender.name || sender.email} to…`,
+    icon: FolderInput,
+    removes: false,
+    run: () => pickCategory(thread),
   };
 }
 

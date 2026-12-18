@@ -11,13 +11,17 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { LabelDot } from "@/components/LabelTag";
-import type { Account, Label, Person, Thread, View } from "@/types/mail";
+import type { Account, Category, Label, Person, Thread, View } from "@/types/mail";
 import { involves } from "./selectors";
 
-export const inInbox =
+const inInbox =
   (labelId: string): View["matches"] =>
   (thread) =>
     thread.folder === "inbox" && thread.labels.includes(labelId);
+
+export function categoryView({ id, name, icon, label }: Category): View {
+  return { id, name, icon, matches: inInbox(label) };
+}
 
 type FolderId = "starred" | "snoozed" | "scheduled" | "drafts" | "sent" | "all" | "spam" | "trash";
 

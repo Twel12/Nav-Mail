@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
 import type { Account, Label, SavedDraft, Snooze } from "@/types/mail";
-import { gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
+import { gmailCategories, gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import {
   type StoredScheduled,
   splitId,
@@ -34,6 +34,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
     signedOut,
     views: gmailViews,
     folders: gmailFolders,
+    categories: gmailCategories,
     listLabels: () =>
       perAccount(({ id }) =>
         invoke<Omit<Label, "account">[]>("list_labels", { account: id }).then((labels) =>
@@ -127,6 +128,8 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       ),
     block: (account, email) => invoke("block_sender", { account, email }),
     unblock: (account, email) => invoke("unblock_sender", { account, email }),
+    categorize: (account, email, category) =>
+      invoke("categorize_sender", { account, email, category }),
     sync: () => invoke("sync_now"),
     addAccount: () => signIn().then(() => {}),
     addImapAccount: (login) => addImapAccount(login).then(() => {}),

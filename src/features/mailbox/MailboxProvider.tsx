@@ -16,7 +16,7 @@ import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam } from "./selectors";
 import { scheduledThread } from "./scheduled";
 import { signatureFor, signed, unsigned } from "./signatures";
-import { changeBack } from "./threads";
+import { changeBack, sentBy, withCategory } from "./threads";
 import { undoSendSeconds } from "./undoSend";
 
 interface Props {
@@ -196,6 +196,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     signedOut: backend.signedOut,
     views: backend.views,
     folders: backend.folders,
+    categories: backend.categories,
     labels,
     threads,
     loaded,
@@ -224,6 +225,15 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
           () => {},
         ),
       ).catch(fail);
+    },
+    categorize: (account, email, category) => {
+      const filed = loadedThreads
+        .filter((t) => t.account === account && sentBy(t, email))
+        .map((t) => withCategory(t, category, backend.categories));
+      dispatch({ type: "merge", threads: filed });
+      enqueue("categories", () => backend.categorize(account, email, category.id))
+        .then(refresh)
+        .catch(fail);
     },
     blockAddress: (account, email) => {
       addBlock(account, email);

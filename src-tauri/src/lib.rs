@@ -97,6 +97,7 @@ pub fn run() {
             commands::cancel_scheduled,
             commands::list_blocked,
             commands::block_sender,
+            commands::categorize_sender,
             commands::unblock_sender,
         ])
         .build(tauri::generate_context!())

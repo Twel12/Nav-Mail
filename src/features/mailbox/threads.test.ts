@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { account, makeMessage, makeThread } from "@/test/fixtures";
-import { changeBack, createSentThread, needsBodies, stateOf } from "./threads";
+import type { Category } from "@/types/mail";
+import {
+  categoryOf,
+  changeBack,
+  createSentThread,
+  needsBodies,
+  sentBy,
+  stateOf,
+  withCategory,
+} from "./threads";
 
 const draft = {
   to: "sam@example.com",
@@ -71,5 +80,27 @@ describe("changeBack", () => {
   it("is null when nothing changed", () => {
     const thread = makeThread();
     expect(changeBack(thread, stateOf(thread))).toBeNull();
+  });
+});
+
+describe("categories", () => {
+  const categories: Category[] = [
+    { id: "updates", label: "CATEGORY_UPDATES", name: "Updates", icon: null },
+    { id: "promotions", label: "CATEGORY_PROMOTIONS", name: "Promotions", icon: null },
+  ];
+
+  it("finds threads with a message from the sender, whatever the case", () => {
+    const thread = makeThread();
+    const sender = thread.messages[0].from.email;
+    expect(sentBy(thread, sender.toUpperCase())).toBe(true);
+    expect(sentBy(thread, "nobody@example.com")).toBe(false);
+  });
+
+  it("swaps the category and keeps other labels", () => {
+    const thread = makeThread({ labels: ["CATEGORY_UPDATES", "work"] });
+    expect(categoryOf(thread, categories)).toBe(categories[0]);
+    const filed = withCategory(thread, categories[1], categories);
+    expect(filed.labels).toEqual(["work", "CATEGORY_PROMOTIONS"]);
+    expect(categoryOf(filed, categories)).toBe(categories[1]);
   });
 });

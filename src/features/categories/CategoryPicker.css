@@ -1,0 +1,51 @@
+.modal.category-picker {
+  width: min(320px, 100%);
+  margin-top: 12vh;
+}
+
+.category-picker__header {
+  padding: 14px 16px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.category-picker__options {
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 6px;
+}
+
+.category-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.category-picker__option svg {
+  color: var(--text-2);
+}
+
+.category-picker__option:hover,
+.category-picker__option:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.category-picker__name {
+  flex: 1;
+}
+
+.category-picker__option .category-picker__current {
+  color: var(--accent);
+}

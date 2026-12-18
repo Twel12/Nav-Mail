@@ -5,8 +5,8 @@ use crate::{
     attachments, background,
     error::{Error, Result},
     model::{
-        Account, Attachment, Draft, Label, SavedDraft, Scheduled, Servers, Session, Snooze, Thread,
-        ThreadChange,
+        Account, Attachment, Category, Draft, Label, SavedDraft, Scheduled, Servers, Session,
+        Snooze, Thread, ThreadChange,
     },
     remote, session,
     settings::{Settings, SettingsStore},
@@ -228,6 +228,17 @@ pub async fn gmail_signature(state: AppStateRef<'_>, account: String) -> Result<
 pub async fn list_blocked(state: AppStateRef<'_>, account: String) -> Result<Vec<String>> {
     let mailbox = state.mailbox(&account)?;
     remote::blocked(&mailbox).await
+}
+
+#[tauri::command]
+pub async fn categorize_sender(
+    state: AppStateRef<'_>,
+    account: String,
+    email: String,
+    category: Category,
+) -> Result<()> {
+    let mailbox = state.mailbox(&account)?;
+    remote::categorize(&mailbox, &email, category).await
 }
 
 #[tauri::command]

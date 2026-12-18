@@ -1,8 +1,14 @@
 import type { MailBackend, SyncListener } from "@/features/mailbox/backend";
-import { applyChange, createMessage, createSentThread } from "@/features/mailbox/threads";
+import {
+  applyChange,
+  createMessage,
+  createSentThread,
+  sentBy,
+  withCategory,
+} from "@/features/mailbox/threads";
 import type { BlockedSender, Draft, Message, ScheduledMessage, Thread } from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
-import { demoFolders, demoViews } from "./demoViews";
+import { demoCategories, demoFolders, demoViews } from "./demoViews";
 
 export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
   let threads = initialThreads;
@@ -37,6 +43,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     signedOut: [],
     views: demoViews,
     folders: demoFolders,
+    categories: demoCategories,
     listLabels: async () => demoLabels,
     listThreads: async () => threads,
     loadThread: async (id) => find(id),
@@ -119,6 +126,12 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     listBlocked: async () => blocked,
     block: async (account, email) => {
       blocked = [...blocked, { account, email: email.toLowerCase() }];
+    },
+    categorize: async (_account, email, id) => {
+      const category = demoCategories.find((c) => c.id === id)!;
+      threads = threads.map((t) =>
+        sentBy(t, email) ? withCategory(t, category, demoCategories) : t,
+      );
     },
     unblock: async (account, email) => {
       blocked = blocked.filter((b) => b.account !== account || b.email !== email.toLowerCase());

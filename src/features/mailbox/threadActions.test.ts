@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { account, makeMessage, makeThread, maya } from "@/test/fixtures";
 import type { BlockedSender, Folder } from "@/types/mail";
-import { blockAction, snoozeAction, threadActions } from "./threadActions";
+import { blockAction, categoryAction, snoozeAction, threadActions } from "./threadActions";
 
 function ops() {
   return {
@@ -208,5 +208,22 @@ describe("blockAction", () => {
       accounts: [{ ...account, kind: { type: "imap" as const, ...servers } }],
     };
     expect(blockAction(makeThread(), ops)!.id).toBe("block");
+  });
+});
+
+describe("categoryAction", () => {
+  it("offers to move the sender and opens the picker", () => {
+    const thread = makeThread();
+    const pick = vi.fn();
+    const action = categoryAction(thread, [account], pick)!;
+    expect(action).toMatchObject({ id: "categorize", label: "Move Maya Chen to…", removes: false });
+    action.run();
+    expect(pick).toHaveBeenCalledWith(thread);
+  });
+
+  it("has nothing to move in your own threads or scheduled mail", () => {
+    const mine = makeThread({ messages: [makeMessage({ from: account, to: [maya] })] });
+    expect(categoryAction(mine, [account], vi.fn())).toBeUndefined();
+    expect(categoryAction(makeThread({ folder: "scheduled" }), [account], vi.fn())).toBeUndefined();
   });
 });

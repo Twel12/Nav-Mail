@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     error::Result,
-    model::{Folder, Message, Thread, ThreadChange},
+    model::{Category, Folder, Message, Thread, ThreadChange},
     remote::{KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
@@ -245,6 +245,36 @@ fn keep(pass: &mut Pass, incoming: Incoming) {
         .push(incoming);
 }
 
+pub fn categorize(store: &Store, email: &str, category: Category) -> Result<()> {
+    store.set_category(email, category)?;
+    let mut threads: Vec<Thread> = store
+        .threads()?
+        .into_iter()
+        .filter(|thread| {
+            thread
+                .messages
+                .iter()
+                .any(|message| message.from.email.eq_ignore_ascii_case(email))
+        })
+        .collect();
+    file(&mut threads, &store.sender_categories()?);
+    store.upsert_threads(&threads)
+}
+
+fn file(threads: &mut [Thread], categories: &HashMap<String, Category>) {
+    for thread in threads {
+        let chosen = thread
+            .messages
+            .iter()
+            .rev()
+            .find_map(|message| categories.get(&message.from.email.to_lowercase()))
+            .copied();
+        if let Some(category) = chosen {
+            thread.categorize(category);
+        }
+    }
+}
+
 fn rebuild(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
     let roles = store.imap_roles()?;
     let mut threads = Vec::new();
@@ -256,6 +286,7 @@ fn rebuild(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
             None => removed.push(id.clone()),
         }
     }
+    file(&mut threads, &store.sender_categories()?);
     store.upsert_threads(&threads)?;
     store.delete_threads(&removed)?;
     Ok(threads)
@@ -477,6 +508,29 @@ mod tests {
             unread: true,
             starred: false,
         }
+    }
+
+    #[test]
+    fn files_threads_by_their_latest_categorized_sender() {
+        let mut threads = [
+            arrived("shop", Folder::Inbox, "Shop@Example.com"),
+            arrived("friend", Folder::Inbox, "maya@example.com"),
+        ];
+        threads[0].messages.push(Message {
+            id: "shop-reply".into(),
+            from: Person {
+                name: String::new(),
+                email: "news@example.com".into(),
+            },
+            ..threads[0].messages[0].clone()
+        });
+        let categories = HashMap::from([
+            ("shop@example.com".to_string(), Category::Promotions),
+            ("news@example.com".to_string(), Category::Updates),
+        ]);
+        file(&mut threads, &categories);
+        assert_eq!(threads[0].labels, ["CATEGORY_UPDATES"]);
+        assert!(threads[1].labels.is_empty());
     }
 
     #[test]

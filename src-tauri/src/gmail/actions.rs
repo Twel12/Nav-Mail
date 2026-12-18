@@ -3,7 +3,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use super::{Gmail, label_edit, to_saved_draft};
 use crate::{
     error::{Error, Result},
-    model::{OutgoingAttachment, SavedDraft, ThreadChange},
+    model::{Category, OutgoingAttachment, SavedDraft, ThreadChange},
     store::Store,
 };
 
@@ -19,6 +19,33 @@ pub async fn modify(gmail: &Gmail, store: &Store, id: &str, change: &ThreadChang
         gmail.modify_thread(id, &edit.add, &edit.remove).await?;
     }
     store.update_thread(id, change)
+}
+
+const CATEGORIZE_LIMIT: u32 = 100;
+
+pub async fn categorize(
+    gmail: &Gmail,
+    store: &Store,
+    email: &str,
+    category: Category,
+) -> Result<()> {
+    gmail.categorize_sender(email, category).await?;
+    let others: Vec<&str> = Category::ALL
+        .into_iter()
+        .filter(|other| *other != category)
+        .map(Category::label)
+        .collect();
+    let query = format!("from:{email} in:inbox");
+    for id in gmail.search_threads(&query, CATEGORIZE_LIMIT).await? {
+        gmail
+            .modify_thread(&id, &[category.label()], &others)
+            .await?;
+        if let Some(mut thread) = store.thread_without_bodies(&id)? {
+            thread.categorize(category);
+            store.upsert_threads(&[thread])?;
+        }
+    }
+    Ok(())
 }
 
 pub async fn open_draft(gmail: &Gmail, message_id: &str) -> Result<SavedDraft> {

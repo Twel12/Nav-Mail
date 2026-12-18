@@ -8,7 +8,7 @@ use tokio::sync::Mutex;
 
 use super::api::{
     AddedMessage, ApiDraft, ApiMessage, ApiThread, AttachmentData, DraftList, DraftRef, ErrorBody,
-    FilterList, HistoryList, LabelList, Profile, SendAsList, SentMessage, ThreadList,
+    Filter, FilterList, HistoryList, LabelList, Profile, SendAsList, SentMessage, ThreadList,
 };
 use super::convert::BASE64_URL;
 use super::labels::{INBOX, SPAM, TRASH};
@@ -16,7 +16,7 @@ use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
     error::{Error, Result},
-    model::Attachment,
+    model::{Attachment, Category},
 };
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -308,12 +308,32 @@ impl Gmail {
     }
 
     pub async fn unblock_sender(&self, email: &str) -> Result<()> {
-        let list: FilterList = self.get("/settings/filters", &()).await?;
-        let blocking = list.filter.iter().filter(|f| {
-            f.blocked_sender()
-                .is_some_and(|from| from.eq_ignore_ascii_case(email))
+        self.delete_filters(|f| f.blocked_sender(), email).await
+    }
+
+    pub async fn categorize_sender(&self, email: &str, category: Category) -> Result<()> {
+        self.delete_filters(|f| f.categorized_sender(), email)
+            .await?;
+        let filter = json!({
+            "criteria": { "from": email },
+            "action": { "addLabelIds": [category.label()] },
         });
-        for filter in blocking {
+        self.post::<serde_json::Value>("/settings/filters", &filter)
+            .await
+            .map(drop)
+    }
+
+    async fn delete_filters(
+        &self,
+        sender: impl Fn(&Filter) -> Option<&str>,
+        email: &str,
+    ) -> Result<()> {
+        let list: FilterList = self.get("/settings/filters", &()).await?;
+        let matching = list
+            .filter
+            .iter()
+            .filter(|f| sender(f).is_some_and(|from| from.eq_ignore_ascii_case(email)));
+        for filter in matching {
             let url = format!("{API}/settings/filters/{}", filter.id);
             self.request(self.http.delete(url)).await?;
         }

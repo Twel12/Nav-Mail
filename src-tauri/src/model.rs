@@ -172,7 +172,49 @@ pub struct Session {
     pub signed_out: Vec<Account>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Category {
+    Personal,
+    Updates,
+    Promotions,
+    Social,
+    Forums,
+}
+
+impl Category {
+    pub const ALL: [Category; 5] = [
+        Self::Personal,
+        Self::Updates,
+        Self::Promotions,
+        Self::Social,
+        Self::Forums,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Personal => "CATEGORY_PERSONAL",
+            Self::Updates => "CATEGORY_UPDATES",
+            Self::Promotions => "CATEGORY_PROMOTIONS",
+            Self::Social => "CATEGORY_SOCIAL",
+            Self::Forums => "CATEGORY_FORUMS",
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|category| category.label() == label)
+    }
+}
+
 impl Thread {
+    pub fn categorize(&mut self, category: Category) {
+        self.labels
+            .retain(|label| Category::from_label(label).is_none());
+        self.labels.push(category.label().to_string());
+    }
+
     pub fn last_date(&self) -> i64 {
         self.messages.last().map_or(0, |m| m.date)
     }
@@ -191,5 +233,30 @@ impl Thread {
         if let Some(starred) = change.starred {
             self.starred = starred;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn swaps_the_category_and_keeps_other_labels() {
+        let mut thread = Thread {
+            id: "t".into(),
+            subject: "Sale".into(),
+            messages: vec![],
+            labels: vec!["CATEGORY_UPDATES".into(), "Label_7".into()],
+            folder: Folder::Inbox,
+            unread: true,
+            starred: false,
+        };
+        thread.categorize(Category::Promotions);
+        assert_eq!(thread.labels, ["Label_7", "CATEGORY_PROMOTIONS"]);
+        assert_eq!(
+            Category::from_label("CATEGORY_SOCIAL"),
+            Some(Category::Social)
+        );
+        assert_eq!(Category::from_label("Label_7"), None);
     }
 }

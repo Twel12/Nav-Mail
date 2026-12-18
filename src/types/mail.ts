@@ -95,6 +95,13 @@ export interface Snooze {
   until: number;
 }
 
+export interface Category {
+  id: string;
+  label: string;
+  name: string;
+  icon: ReactNode;
+}
+
 export interface View {
   id: string;
   name: string;
