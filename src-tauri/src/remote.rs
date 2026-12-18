@@ -76,10 +76,10 @@ pub async fn load_thread(mailbox: &Mailbox, id: &str) -> Result<Thread> {
 }
 
 pub async fn modify(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
+    let _syncing = mailbox.sync_lock.lock().await;
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail::modify(gmail, &mailbox.store, id, change).await,
         Remote::Imap(imap) => {
-            let _syncing = mailbox.sync_lock.lock().await;
             imap::modify(imap, &mailbox.store, &mailbox.account.email, id, change).await
         }
     }

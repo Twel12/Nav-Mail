@@ -37,25 +37,29 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
   const [blocked, setBlocked] = useState<BlockedSender[]>([]);
-  const [enqueue] = useState(keyedQueue);
+  const [{ enqueue, idle }] = useState(keyedQueue);
   const [unsent, setUnsent] = useState<Unsent | null>(null);
   const pending = useRef<{ message: Unsent; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const refresh = useCallback(
     () =>
-      Promise.all([
-        backend.listThreads(),
-        backend.listLabels(),
-        backend.listSnoozes(),
-        backend.listScheduled(),
-      ]).then(([nextThreads, nextLabels, nextSnoozes, nextScheduled]) => {
-        dispatch({ type: "load", threads: nextThreads });
-        setLabels(nextLabels);
-        setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
-        setScheduled(nextScheduled);
-        setLoaded(true);
-      }),
-    [backend],
+      idle()
+        .then(() =>
+          Promise.all([
+            backend.listThreads(),
+            backend.listLabels(),
+            backend.listSnoozes(),
+            backend.listScheduled(),
+          ]),
+        )
+        .then(([nextThreads, nextLabels, nextSnoozes, nextScheduled]) => {
+          dispatch({ type: "load", threads: nextThreads });
+          setLabels(nextLabels);
+          setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
+          setScheduled(nextScheduled);
+          setLoaded(true);
+        }),
+    [backend, idle],
   );
 
   const fail = useCallback(
