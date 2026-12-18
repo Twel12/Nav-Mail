@@ -347,13 +347,21 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
     Ok(!pass.touched.is_empty())
 }
 
-pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Thread>> {
-    let criteria = if query.is_ascii() {
+fn text_search(query: &str, literal: bool) -> String {
+    if query.is_ascii() {
         format!("TEXT {}", ops::quoted(query))
+    } else if literal {
+        format!("CHARSET UTF-8 TEXT {{{}+}}\r\n{query}", query.len())
     } else {
         format!("CHARSET UTF-8 TEXT {}", ops::quoted(query))
-    };
+    }
+}
+
+pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Thread>> {
     let mut session = imap.connect().await?;
+    let capabilities = session.capabilities().await?;
+    let literal = capabilities.has_str("LITERAL+") || capabilities.has_str("LITERAL-");
+    let criteria = text_search(query, literal);
     let mut pass = Pass::default();
     let mut found = HashSet::new();
     for (name, role) in store.imap_roles()? {
@@ -400,4 +408,16 @@ pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Threa
     }
     threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
     Ok(threads)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sends_non_ascii_search_as_a_literal_when_the_server_allows() {
+        assert_eq!(text_search("say \"hi\"", true), "TEXT \"say \\\"hi\\\"\"");
+        assert_eq!(text_search("café", true), "CHARSET UTF-8 TEXT {5+}\r\ncafé");
+        assert_eq!(text_search("café", false), "CHARSET UTF-8 TEXT \"café\"");
+    }
 }
