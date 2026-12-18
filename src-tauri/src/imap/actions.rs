@@ -137,17 +137,47 @@ pub async fn modify(
                 .push(row);
         }
         let can_move = session.capabilities().await?.has_str("MOVE");
+        let mut arrived = Vec::new();
         for ((mailbox, to), moved) in &moves {
             let target = ensure(&mut session, &roles, *to).await?;
             session.select(mailbox).await?;
             let uids: Vec<u32> = moved.iter().map(|row| row.uid).collect();
             ops::move_to(&mut session, &ops::uid_set(&uids), &target, can_move).await?;
+            arrived.extend(relocate(&mut session, &thread, &target, moved).await?);
         }
         let moved: Vec<Row> = moves.into_values().flatten().cloned().collect();
         store.imap_remove_rows(&moved)?;
+        store.imap_save_rows(&arrived)?;
     }
     session.logout().await.ok();
     store.update_thread(id, change)
+}
+
+async fn relocate(
+    session: &mut Connection,
+    thread: &Thread,
+    target: &str,
+    moved: &[&Row],
+) -> Result<Vec<Row>> {
+    let mut arrived = Vec::new();
+    for row in moved {
+        let Some(rfc_id) = thread
+            .messages
+            .iter()
+            .find(|message| message.id == row.message_id)
+            .and_then(|message| message.rfc_message_id.as_deref())
+        else {
+            continue;
+        };
+        if let Some(&uid) = find(session, target, rfc_id).await?.last() {
+            arrived.push(Row {
+                mailbox: target.to_string(),
+                uid,
+                ..(*row).clone()
+            });
+        }
+    }
+    Ok(arrived)
 }
 
 fn sources(target: Folder) -> &'static [Role] {
