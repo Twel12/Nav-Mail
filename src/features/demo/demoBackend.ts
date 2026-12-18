@@ -146,6 +146,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       blocked = blocked.filter((b) => b.account !== account || b.email !== email.toLowerCase());
     },
     sync: async () => listener?.onChanged(),
+    sendQueued: async () => {},
     subscribe: (next) => {
       listener = next;
       return () => {

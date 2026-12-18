@@ -76,6 +76,13 @@ pub async fn sync_now(app: AppHandle) -> Result<()> {
 }
 
 #[tauri::command]
+pub fn send_queued(state: AppStateRef) {
+    for mailbox in state.mailboxes() {
+        mailbox.woken.notify_waiters();
+    }
+}
+
+#[tauri::command]
 pub async fn search(state: AppStateRef<'_>, account: String, query: String) -> Result<Vec<Thread>> {
     let mailbox = state.mailbox(&account)?;
     remote::search(&mailbox, &query).await

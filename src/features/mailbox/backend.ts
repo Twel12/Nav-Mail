@@ -62,6 +62,7 @@ export interface MailBackend {
   unsubscribe: (threadId: string) => Promise<{ open?: string }>;
   showUnread: (count: number) => void;
   sync: () => Promise<void>;
+  sendQueued: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
   addAccount?: () => Promise<void>;
   addImapAccount?: (login: ImapLogin) => Promise<void>;

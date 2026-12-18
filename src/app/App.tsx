@@ -283,7 +283,11 @@ export function App() {
           ) : mailbox.scheduledNotice ? (
             <Toast
               key={mailbox.scheduledNotice.key}
-              message={`Scheduled for ${formatLaterTime(mailbox.scheduledNotice.sendAt)}`}
+              message={
+                mailbox.scheduledNotice.offline
+                  ? "You're offline. It will send when you're back online."
+                  : `Scheduled for ${formatLaterTime(mailbox.scheduledNotice.sendAt)}`
+              }
               action="Undo"
               hotkey="Z"
               onAction={undoSchedule}

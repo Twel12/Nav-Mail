@@ -148,6 +148,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
     categorize: (account, email, category) =>
       invoke("categorize_sender", { account, email, category }),
     sync: () => invoke("sync_now"),
+    sendQueued: () => invoke("send_queued"),
     addAccount: () => signIn().then(() => {}),
     addImapAccount: (login) => addImapAccount(login).then(() => {}),
     removeAccount: (account) => removeAccount(account).then(() => {}),

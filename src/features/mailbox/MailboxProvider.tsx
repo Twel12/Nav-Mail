@@ -172,15 +172,37 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     [backend, fail],
   );
 
-  const sendNow = (message: Unsent) =>
-    upsert(
-      backend.send(
+  const schedule = (message: Unsent, sendAt: number, offline: boolean) => {
+    const { from, draft, threadId, draftId } = message;
+    const scheduling = backend.schedule(from, signed(draft, signatureFor(from)), threadId, sendAt);
+    Promise.all([scheduling, draftId && backend.deleteDraft(draftId)])
+      .then(([item]) => {
+        setScheduledNotice({ key: Date.now(), id: item.id, sendAt, offline });
+        return refresh();
+      })
+      .catch(fail);
+  };
+
+  const sendNow = (message: Unsent) => {
+    if (!navigator.onLine) return schedule(message, Date.now(), true);
+    backend
+      .send(
         message.from,
         signed(message.draft, signatureFor(message.from)),
         message.threadId,
         message.draftId,
-      ),
-    );
+      )
+      .then(
+        (thread) => dispatch({ type: "upsert", thread }),
+        (error) => (navigator.onLine ? fail(error) : schedule(message, Date.now(), true)),
+      );
+  };
+
+  useEffect(() => {
+    const sendQueued = () => backend.sendQueued().catch(fail);
+    window.addEventListener("online", sendQueued);
+    return () => window.removeEventListener("online", sendQueued);
+  }, [backend, fail]);
 
   const dismissScheduled = useCallback(() => setScheduledNotice(null), []);
 
@@ -294,20 +316,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       pending.current = { message, timer: setTimeout(sendPending, seconds * 1000) };
       setUnsent(message);
     },
-    sendLater: (from, draft, threadId, draftId, sendAt) => {
-      const scheduling = backend.schedule(
-        from,
-        signed(draft, signatureFor(from)),
-        threadId,
-        sendAt,
-      );
-      Promise.all([scheduling, draftId && backend.deleteDraft(draftId)])
-        .then(([item]) => {
-          setScheduledNotice({ key: Date.now(), id: item.id, sendAt });
-          return refresh();
-        })
-        .catch(fail);
-    },
+    sendLater: (from, draft, threadId, draftId, sendAt) =>
+      schedule({ key: Date.now(), from, draft, threadId, draftId }, sendAt, false),
     scheduledNotice,
     dismissScheduled,
     editScheduled,

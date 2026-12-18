@@ -25,6 +25,7 @@ export interface ScheduledNotice {
   key: number;
   id: string;
   sendAt: number;
+  offline: boolean;
 }
 
 export interface Mailbox {
