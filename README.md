@@ -4,43 +4,79 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 
 ![Mail inbox with a thread open](docs/screenshot.png)
 
-> **Status:** early. Gmail works on desktop. IMAP/SMTP and mobile builds are next.
+> **Status:** early. Gmail and IMAP/SMTP accounts work on macOS, Windows and Linux. Mobile builds are next.
 
 ## Features
 
+**Accounts**
+
+- Gmail (OAuth) and any IMAP/SMTP account, with server settings filled in for iCloud, Yahoo, AOL and others
+- Several accounts at once, with a combined "All accounts" inbox
+- Mail is cached locally, so the inbox opens instantly and works offline
+- New mail arrives over IMAP IDLE, plus a background sync every minute
+
+**Reading**
+
 - Smart views (Team, Calendar, Travel, Receipts, Newsletters), mailboxes and colored labels
-- Inbox grouped by date, with hover actions and unread counts
-- Threads open beside the list, with collapsed history and inline reply, reply all and forward
-- Cc and Bcc on new mail and replies, with Reply-To respected
-- Block-based composer: `/` commands plus markdown shortcuts (`-`, `1.`, `[]`, `#`, `>`, ` ``` `)
-- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere
-- Block senders from the right-click menu, using a Gmail filter that sends their mail to Spam
-- Gmail sync with a local cache, so the inbox opens instantly and works offline
-- Desktop notifications for new Personal mail while the app is in the background
-- Keeps running in the system tray (the menu bar on macOS) when you close the window, with a tray setting to quit on close instead
+- Custom IMAP folders show up as labels
+- Inbox grouped by date, with hover actions, unread counts and an unread-only filter
+- Threads open beside the list or full width, with collapsed history
 - HTML email in a sandboxed frame, with remote images blocked until you allow them
-- Attachments on received mail, saved to your Downloads folder in one click
-- Light and dark themes that follow the system
-- Responsive layout that becomes a single-pane app on phones
+- Preview PDF and image attachments without leaving the app, or save them to Downloads
+- Print a conversation or save it as PDF
+- Calendar invites show as a card you can answer with Yes, Maybe or No
+
+**Organizing**
+
+- Archive, delete, star, mark read and report spam, on one thread or a selection, with undo
+- Snooze until later, and mute threads so new replies stay out of the inbox
+- Move a sender's mail into a category
+- Block senders, and unsubscribe from mailing lists in one click
+
+**Writing**
+
+- Block-based composer: `/` commands plus markdown shortcuts (`-`, `1.`, `[]`, `#`, `>`, ` ``` `)
+- Reply, reply all and forward inline, with Cc, Bcc and Reply-To
+- Attach files by picking, dropping or pasting them
+- Signatures per account, undo send and scheduled send
+- Mail sent while offline is queued and goes out when you're back online
+
+**Desktop**
+
+- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere
+- Notifications for new mail (only the Personal category on Gmail), with a choice of sounds
+- Unread count on the Dock icon on macOS
+- Keeps running in the tray (the menu bar on macOS) when the window is closed
+- Remembers the window size and position
+- Light and dark themes that follow the system, and a single-pane layout on narrow windows
 
 ## Keyboard shortcuts
 
-| Key           | Action                    |
-| ------------- | ------------------------- |
-| `j` / `k`     | Next / previous thread    |
-| `Enter` / `o` | Open thread               |
-| `Esc`         | Close thread              |
-| `e`           | Archive                   |
-| `#`           | Delete                    |
-| `!`           | Report spam               |
-| `u`           | Toggle read / unread      |
-| `s`           | Star                      |
-| `r`           | Reply                     |
-| `a`           | Reply all                 |
-| `f`           | Forward                   |
-| `c`           | New message               |
-| `/` or `⌘K`   | Command palette           |
-| `⌘Enter`      | Send (composer and reply) |
+Press `?` in the app to see them all.
+
+| Key           | Action                       |
+| ------------- | ---------------------------- |
+| `j` / `k`     | Next / previous conversation |
+| `Enter` / `o` | Open                         |
+| `Esc`         | Close or clear selection     |
+| `/` or `⌘K`   | Search and command palette   |
+| `⇧U`          | Show unread only             |
+| `e`           | Archive                      |
+| `h`           | Snooze                       |
+| `m`           | Mute                         |
+| `s`           | Star                         |
+| `u`           | Mark read or unread          |
+| `!`           | Report spam                  |
+| `#`           | Delete                       |
+| `x` / `⌘A`    | Select / select all          |
+| `z`           | Undo                         |
+| `c`           | New message                  |
+| `r`           | Reply                        |
+| `a`           | Reply all                    |
+| `f`           | Forward                      |
+| `⌘Enter`      | Send                         |
+| `⌘P`          | Print or save as PDF         |
+| `⌘,`          | Settings                     |
 
 ## Getting started
 
@@ -52,9 +88,15 @@ npm run tauri dev   # desktop app
 npm run dev         # browser only, at http://localhost:1420
 ```
 
-Without Gmail credentials the app runs on built-in demo data. Build a release bundle with `npm run tauri build`.
+Without Gmail credentials the app still works with IMAP accounts, and the browser build runs on built-in demo data. Build a release bundle for your own OS with `npm run tauri build`.
+
+The **Build** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and a Linux AppImage, `.deb` and `.rpm` in one go. Run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately.
 
 On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Mail in System Settings → Notifications.
+
+## Connecting IMAP accounts
+
+Choose **IMAP** on the sign-in screen or under Settings → Accounts. Known providers are filled in from your address; for others, enter the IMAP and SMTP servers. iCloud, Yahoo and similar providers need an app password instead of your normal one.
 
 ## Connecting Gmail
 
@@ -71,7 +113,7 @@ While the app is in Testing mode, Google asks you to sign in again every 7 days.
 How your data is handled:
 
 - Sign-in uses OAuth with PKCE through your browser. Mail never sees your password.
-- Tokens are stored in the system keychain (macOS Keychain, Windows Credential Manager or the Secret Service on Linux).
+- Tokens and IMAP passwords are stored in the system keychain (macOS Keychain, Windows Credential Manager or the Secret Service on Linux).
 - Mail is cached in a local SQLite database in the app data folder and removed when you sign out.
 
 ## Scripts
@@ -93,7 +135,8 @@ src/
   components/   Shared UI primitives (Button, IconButton, Modal, Avatar, LabelTag)
   features/
     mailbox/          State, backend interface, selectors, thread actions and navigation
-    gmail/            Gmail backend (talks to the Rust side) and Gmail views
+    accounts/         Desktop backend (talks to the Rust side), IMAP sign-in and providers
+    gmail/            Gmail views
     demo/             In-memory demo backend and data
     onboarding/       Sign-in screen
     sidebar/          Account, views, mailboxes and labels
@@ -102,22 +145,29 @@ src/
     editor/           Block editor with slash commands
     composer/         New message dialog
     command-palette/  ⌘K search and commands
+    settings/         Accounts, signatures, blocked senders and preferences
+    snooze/, later/   Snooze and scheduled-send pickers
+    categories/       Category picker
+    shortcuts/        Keyboard shortcut sheet
     theme/            Light and dark mode
   hooks/        Generic React hooks
   lib/          Framework-free helpers
   styles/       Design tokens, label colors and base styles
   test/         Shared test fixtures
 src-tauri/src/
-  auth/         OAuth with PKCE, loopback redirect and keychain storage
-  gmail/        Gmail API client, message conversion, labels and MIME building
-  store.rs      SQLite cache
-  sync.rs       Full and incremental (history-based) sync
-  commands.rs   Commands the frontend calls
+  auth/           OAuth with PKCE, loopback redirect and keychain storage
+  gmail/          Gmail API client, message conversion, labels and filters
+  imap/           IMAP sync, folders, actions and the GreenMail end-to-end test
+  smtp.rs         Sending for IMAP accounts
+  remote.rs       Picks Gmail or IMAP for each account
+  background.rs   Sync loop, snoozes and scheduled sends
+  store.rs        SQLite cache
+  commands.rs     Commands the frontend calls
 ```
 
 Each feature folder owns its components, styles, logic and tests. Logic that can be pure lives in plain `.ts` modules next to the components that use it, so it can be unit tested without a DOM.
 
-The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). Gmail and the demo are two implementations of it, so adding IMAP means adding a backend, not changing the UI.
+The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). The desktop backend and the demo are its two implementations. On the Rust side each account is either Gmail or IMAP behind `remote.rs`, so the UI doesn't care which kind it is.
 
 ## Roadmap
 
@@ -125,9 +175,14 @@ The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). Gmail 
 - [x] Gmail: OAuth sign-in, sync and local cache
 - [x] Safe HTML email rendering
 - [x] Cc, Bcc, reply all and forward
-- [ ] Rich text (HTML) sending and attachments
+- [x] Rich text (HTML) sending and attachments
+- [x] IMAP/SMTP accounts
+- [x] Snooze, scheduled send, undo send and offline outbox
+- [x] macOS, Windows and Linux builds
+- [x] Calendar invites
+- [ ] Mail rules
+- [ ] Auto-update
 - [ ] iOS and Android builds
-- [ ] IMAP/SMTP accounts
 
 ## Contributing
 
