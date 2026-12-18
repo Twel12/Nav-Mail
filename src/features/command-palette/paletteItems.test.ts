@@ -7,6 +7,7 @@ const handlers = {
   onCompose: vi.fn(),
   onToggleTheme: vi.fn(),
   onOpenSettings: vi.fn(),
+  onShowShortcuts: vi.fn(),
   unreadOnly: false,
   onToggleUnreadOnly: vi.fn(),
   onSync: vi.fn(),

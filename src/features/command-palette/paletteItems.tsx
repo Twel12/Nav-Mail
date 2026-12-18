@@ -1,4 +1,4 @@
-import { ListFilter, Moon, RefreshCw, Settings, SquarePen, UserPlus } from "lucide-react";
+import { Keyboard, ListFilter, Moon, RefreshCw, Settings, SquarePen, UserPlus } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { lastMessage, matchesPerson } from "@/features/mailbox/selectors";
@@ -18,6 +18,7 @@ export interface PaletteHandlers {
   onCompose: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onShowShortcuts: () => void;
   unreadOnly: boolean;
   onToggleUnreadOnly: () => void;
   onSync: () => void;
@@ -72,6 +73,13 @@ export function paletteItems(
     action("sync", "Sync now", <RefreshCw size={16} />, handlers.onSync),
     action("theme", "Toggle dark mode", <Moon size={16} />, handlers.onToggleTheme),
     action("settings", "Settings", <Settings size={16} />, handlers.onOpenSettings, "⌘,"),
+    action(
+      "shortcuts",
+      "Keyboard shortcuts",
+      <Keyboard size={16} />,
+      handlers.onShowShortcuts,
+      "?",
+    ),
     ...(handlers.onAddAccount
       ? [action("addAccount", "Add account", <UserPlus size={16} />, handlers.onAddAccount)]
       : []),

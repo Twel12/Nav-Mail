@@ -13,6 +13,7 @@ import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
 import { Settings } from "@/features/settings/Settings";
+import { ShortcutSheet } from "@/features/shortcuts/ShortcutSheet";
 import { SnoozeContext } from "@/features/snooze/snoozeContext";
 import { CategoryContext } from "@/features/categories/categoryContext";
 import { CategoryPicker } from "@/features/categories/CategoryPicker";
@@ -57,6 +58,7 @@ export function App() {
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [snoozing, setSnoozing] = useState<Thread[] | null>(null);
@@ -172,7 +174,7 @@ export function App() {
   const search = () => setPaletteOpen(true);
   const openSettings = () => setSettingsOpen(true);
   const shortcutsEnabled =
-    !composing && !paletteOpen && !settingsOpen && !snoozing && !categorizing;
+    !composing && !paletteOpen && !settingsOpen && !shortcutsOpen && !snoozing && !categorizing;
 
   const snoozeUntil = (until: number) => {
     runAction(snoozing!, snoozeAction(snoozing!, until, mailbox.snooze));
@@ -198,6 +200,7 @@ export function App() {
     c: compose,
     "/": search,
     U: toggleUnreadOnly,
+    "?": () => setShortcutsOpen(true),
   };
   const targets = selection.checked.length ? selection.checked : nav.current ? [nav.current] : [];
   if (targets.length) {
@@ -309,6 +312,7 @@ export function App() {
               onCompose={compose}
               onToggleTheme={toggleTheme}
               onOpenSettings={openSettings}
+              onShowShortcuts={() => setShortcutsOpen(true)}
               unreadOnly={unreadOnly}
               onToggleUnreadOnly={toggleUnreadOnly}
               onSelectView={selectView}
@@ -316,6 +320,7 @@ export function App() {
               onOpenThread={openFromPalette}
             />
           )}
+          {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
           {categorizing && (
             <CategoryPicker thread={categorizing} onClose={() => setCategorizing(null)} />
           )}
