@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
 import type { Account, Label, SavedDraft, Snooze } from "@/types/mail";
@@ -128,6 +129,11 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       ),
     block: (account, email) => invoke("block_sender", { account, email }),
     unblock: (account, email) => invoke("unblock_sender", { account, email }),
+    showUnread: (count) => {
+      getCurrentWindow()
+        .setBadgeCount(count || undefined)
+        .catch(() => {});
+    },
     unsubscribe: (threadId) => {
       const { account, id } = splitId(threadId);
       return invoke<{ open?: string }>("unsubscribe", { account, threadId: id });

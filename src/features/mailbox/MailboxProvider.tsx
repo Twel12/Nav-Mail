@@ -14,7 +14,7 @@ import type { BlockedSender, Label, ScheduledMessage, Thread, ThreadChange } fro
 import type { MailBackend, SyncStatus } from "./backend";
 import { type Mailbox, MailboxContext, type ScheduledNotice, type Unsent } from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
-import { canReportSpam } from "./selectors";
+import { canReportSpam, unreadCount } from "./selectors";
 import { scheduledThread } from "./scheduled";
 import { signatureFor, signed, unsigned } from "./signatures";
 import { changeBack, sentBy, withCategory } from "./threads";
@@ -97,6 +97,10 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     ],
     [loadedThreads, snoozes, scheduled, backend.accounts],
   );
+
+  const inbox = backend.views.find((view) => view.id === "inbox")!;
+  const inboxUnread = unreadCount(threads, inbox);
+  useEffect(() => backend.showUnread(inboxUnread), [backend, inboxUnread]);
 
   const setSnooze = (id: string, until?: number) =>
     setSnoozes((current) => {

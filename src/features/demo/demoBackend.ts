@@ -128,6 +128,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       blocked = [...blocked, { account, email: email.toLowerCase() }];
     },
     unsubscribe: async () => ({}),
+    showUnread: () => {},
     categorize: async (_account, email, id) => {
       const category = demoCategories.find((c) => c.id === id)!;
       threads = threads.map((t) =>
