@@ -657,9 +657,16 @@ async fn syncs_custom_folders(server: &mut Server) {
     server.sync().await;
     assert_eq!(server.thread("Invoice 12").folder, Folder::Inbox);
 
-    server.admin.delete("Receipts").await.unwrap();
+    server.admin.rename("Receipts", "Paid").await.unwrap();
     server.sync().await;
-    assert!(server.store().labels().unwrap().is_empty());
+    let labels: Vec<String> = server
+        .store()
+        .labels()
+        .unwrap()
+        .into_iter()
+        .map(|label| label.id)
+        .collect();
+    assert_eq!(labels, ["Paid"]);
 }
 
 async fn keeps_muted_threads_out_of_the_inbox(server: &mut Server) {
