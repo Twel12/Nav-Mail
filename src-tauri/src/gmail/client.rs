@@ -417,8 +417,11 @@ impl Gmail {
     async fn access_token(&self) -> Result<String> {
         let mut tokens = self.tokens.lock().await;
         if tokens.is_expired() {
-            *tokens = auth::refresh(&self.http, &self.config, &tokens).await?;
-            token_store::save(&self.account, &tokens)?;
+            let fresh = auth::refresh(&self.http, &self.config, &tokens).await?;
+            if fresh.refresh_token != tokens.refresh_token || fresh.scope != tokens.scope {
+                token_store::save(&self.account, &fresh)?;
+            }
+            *tokens = fresh;
         }
         Ok(tokens.access_token.clone())
     }
