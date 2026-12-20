@@ -10,7 +10,7 @@ const baseStyle = `
     transform-origin: 0 0;
     margin: 0;
     padding: 0;
-    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #222;
     background: #fff;
     overflow-wrap: break-word;
