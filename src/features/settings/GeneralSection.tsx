@@ -12,6 +12,7 @@ import mail from "@/assets/sounds/mail.wav";
 import subtle from "@/assets/sounds/subtle.wav";
 import { type NotificationSound, useAppSettings } from "./appSettings";
 import { Choice, Row, Switch } from "./controls";
+import { DefaultMailApp } from "./DefaultMailApp";
 
 const sounds: Partial<Record<NotificationSound, string>> = { subtle, chime, mail };
 
@@ -84,6 +85,7 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
       {app && (
         <section>
           <h2 className="settings__section">Desktop</h2>
+          <DefaultMailApp />
           <Row
             title="New mail notifications"
             detail="Show a notification when mail arrives while Mail is in the background."

@@ -5,8 +5,9 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    attachments, background,
+    attachments, background, default_app,
     error::{Error, Result},
+    mailto::PendingLinks,
     model::{
         Account, Attachment, Category, Draft, Folder, Label, SavedDraft, Scheduled, Servers,
         Session, Snooze, Thread, ThreadChange,
@@ -312,4 +313,19 @@ pub async fn block_sender(state: AppStateRef<'_>, account: String, email: String
 pub async fn unblock_sender(state: AppStateRef<'_>, account: String, email: String) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
     remote::unblock(&mailbox, &email).await
+}
+
+#[tauri::command]
+pub fn take_mailto_links(links: State<'_, PendingLinks>) -> Vec<String> {
+    links.take()
+}
+
+#[tauri::command]
+pub fn default_mail_app(app: AppHandle) -> Option<bool> {
+    default_app::is_default(&app)
+}
+
+#[tauri::command]
+pub fn make_default_mail_app(app: AppHandle) -> Result<()> {
+    default_app::make_default(&app)
 }

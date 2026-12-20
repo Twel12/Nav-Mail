@@ -4,9 +4,11 @@ mod auth;
 mod background;
 mod commands;
 mod config;
+mod default_app;
 mod error;
 mod gmail;
 mod imap;
+mod mailto;
 #[cfg(target_os = "macos")]
 mod menu;
 mod mime;
@@ -30,14 +32,15 @@ use tauri::{Manager, WindowEvent};
 #[cfg(desktop)]
 use tauri_plugin_window_state::StateFlags;
 
-use crate::{settings::SettingsStore, state::AppState};
+use crate::{mailto::PendingLinks, settings::SettingsStore, state::AppState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let builder = tauri::Builder::default().manage(PendingLinks::default());
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-        tray::show_window(app)
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+        tray::show_window(app);
+        mailto::open(app, args);
     }));
     #[cfg(desktop)]
     let builder = builder.plugin(
@@ -64,6 +67,7 @@ pub fn run() {
             tray::create(app)?;
             #[cfg(target_os = "macos")]
             menu::create(app)?;
+            mailto::open(app.handle(), std::env::args());
             background::stay_awake();
             background::watch_for_wake(app.handle());
             match session::restore(&app.state::<AppState>()) {
@@ -121,15 +125,18 @@ pub fn run() {
             commands::categorize_sender,
             commands::unsubscribe,
             commands::unblock_sender,
+            commands::take_mailto_links,
+            commands::default_mail_app,
+            commands::make_default_mail_app,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
     #[cfg(target_os = "macos")]
-    app.run(|app, event| {
-        if let tauri::RunEvent::Reopen { .. } = event {
-            tray::show_window(app);
-        }
+    app.run(|app, event| match event {
+        tauri::RunEvent::Reopen { .. } => tray::show_window(app),
+        tauri::RunEvent::Opened { urls } => mailto::open(app, urls.into_iter().map(String::from)),
+        _ => {}
     });
     #[cfg(not(target_os = "macos"))]
     app.run(|_, _| {});

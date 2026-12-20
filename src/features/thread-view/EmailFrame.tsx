@@ -10,6 +10,7 @@ import {
   misleadingHost,
   type Look,
 } from "@/lib/emailHtml";
+import { composeMailto } from "@/lib/mailto";
 import { openExternal } from "@/lib/openExternal";
 import { LinkWarning } from "./LinkWarning";
 import { loadsRemoteImages } from "./remoteImages";
@@ -66,6 +67,7 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
       event.preventDefault();
       const link = linkAt(event.target);
       if (!link) return;
+      if (link.protocol === "mailto:") return composeMailto(link.href);
       const shown = link.textContent?.trim() ?? "";
       const host = misleadingHost(shown, link.href);
       if (host) setSuspicious({ href: link.href, shown, host });

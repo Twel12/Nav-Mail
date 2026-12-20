@@ -29,12 +29,14 @@ import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
 import { cx } from "@/lib/cx";
 import { parseAddresses } from "@/lib/addresses";
+import { parseMailto } from "@/lib/mailto";
 import { printPage } from "@/lib/printPage";
 import { formatLaterTime } from "@/lib/format";
 import type { ResumableDraft, Thread, View } from "@/types/mail";
 
 import { useAppMenu } from "./useAppMenu";
 import { useLayout } from "./useLayout";
+import { useMailtoLinks } from "./useMailtoLinks";
 
 const noop = () => {};
 
@@ -188,6 +190,7 @@ export function App() {
   };
 
   useAppMenu({ settings: openSettings, compose, sync: mailbox.sync, search });
+  useMailtoLinks((url) => setComposing({ saved: parseMailto(url) }));
 
   const hotkeys: Hotkeys = {
     "mod+k": () => setPaletteOpen((open) => !open),
