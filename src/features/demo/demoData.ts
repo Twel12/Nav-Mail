@@ -37,7 +37,7 @@ const people = {
   calendar: { name: "Calendar", email: "calendar-notification@example.com" },
   shop: { name: "Paperline Store", email: "orders@paperline.store" },
   git: { name: "Forge", email: "notifications@forge.dev" },
-  prize: { name: "Rewards Center", email: "winner@prize-claims.example" },
+  prize: { name: "alerts@meridianbank.com", email: "winner@prize-claims.example" },
 } satisfies Record<string, Person>;
 
 const newsletterHtml = `

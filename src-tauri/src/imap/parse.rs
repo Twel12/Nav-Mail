@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     mime::{embed_image, references_image},
     model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft, Unsubscribe},
+    sender_check,
 };
 
 const SNIPPET_LENGTH: usize = 200;
@@ -75,6 +76,12 @@ pub fn read(raw: &[u8], fallback_id: &str, received: i64, with_body: bool) -> Op
                 .parts()
                 .find(|part| part.is_content_type("text", "calendar"))
                 .and_then(|part| part.text().map(Cow::into_owned)),
+            unverified: parsed
+                .headers()
+                .all("Authentication-Results")
+                .next()
+                .and_then(|header| std::str::from_utf8(header.raw_value()).ok())
+                .is_some_and(sender_check::fails),
         }
     });
     let snippet = if with_body {
@@ -312,6 +319,30 @@ BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n\
         assert!(body.calendar.unwrap().contains("METHOD:REQUEST"));
         assert_eq!(body.attachments.len(), 1);
         assert_eq!(body.attachments[0].filename, "invite.ics");
+    }
+
+    #[test]
+    fn trusts_only_the_topmost_sender_check() {
+        let raw = b"Authentication-Results: mail.example.com; dmarc=fail header.from=acme.com\r\n\
+Authentication-Results: mail.example.com; dmarc=pass header.from=acme.com\r\n\
+From: billing@acme.com\r\n\
+Message-ID: <spoof@example.com>\r\n\
+\r\n\
+Pay now\r\n";
+        let body = read(raw, "fallback", 0, true)
+            .unwrap()
+            .message
+            .body
+            .unwrap();
+        assert!(body.unverified);
+        assert!(
+            !read(REPLY, "fallback", 0, true)
+                .unwrap()
+                .message
+                .body
+                .unwrap()
+                .unverified
+        );
     }
 
     #[test]

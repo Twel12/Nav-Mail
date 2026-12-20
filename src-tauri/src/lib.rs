@@ -14,6 +14,7 @@ mod model;
 mod notifications;
 mod remote;
 mod scheduled;
+mod sender_check;
 mod session;
 mod settings;
 mod smtp;

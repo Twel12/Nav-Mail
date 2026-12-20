@@ -74,11 +74,12 @@ CREATE TABLE IF NOT EXISTS bodies (
     html TEXT,
     attachments TEXT NOT NULL,
     calendar TEXT,
+    unverified INTEGER NOT NULL,
     opened INTEGER NOT NULL
 );
 ";
 
-const CACHE_VERSION: i64 = 11;
+const CACHE_VERSION: i64 = 12;
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -233,7 +234,7 @@ impl Store {
         for message in &mut thread.messages {
             let row = self.with(|db| {
                 db.query_row(
-                    "SELECT text, html, attachments, calendar FROM bodies WHERE message_id = ?1",
+                    "SELECT text, html, attachments, calendar, unverified FROM bodies WHERE message_id = ?1",
                     [&message.id],
                     |row| {
                         Ok((
@@ -241,17 +242,19 @@ impl Store {
                             row.get(1)?,
                             row.get::<_, String>(2)?,
                             row.get(3)?,
+                            row.get(4)?,
                         ))
                     },
                 )
                 .optional()
             })?;
             message.body = match row {
-                Some((text, html, attachments, calendar)) => Some(Body {
+                Some((text, html, attachments, calendar, unverified)) => Some(Body {
                     text,
                     html,
                     attachments: serde_json::from_str(&attachments)?,
                     calendar,
+                    unverified,
                 }),
                 None => None,
             };
@@ -287,9 +290,9 @@ impl Store {
             }
             for (thread, message, body, attachments) in &body_rows {
                 tx.execute(
-                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, calendar, opened)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, unixepoch())",
-                    params![message.id, thread.id, body.text, body.html, attachments, body.calendar],
+                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, calendar, unverified, opened)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, unixepoch())",
+                    params![message.id, thread.id, body.text, body.html, attachments, body.calendar, body.unverified],
                 )?;
             }
             tx.commit()
@@ -631,6 +634,7 @@ mod tests {
                     html: None,
                     attachments: vec![],
                     calendar: None,
+                    unverified: false,
                 }),
                 rfc_message_id: None,
                 references: None,

@@ -52,6 +52,7 @@ export interface MessageBody {
   html: string | null;
   attachments: Attachment[];
   calendar?: string;
+  unverified?: boolean;
 }
 
 export interface Message {

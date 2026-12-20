@@ -9,7 +9,10 @@ use super::{
     api::{ApiMessage, ApiThread, Part},
     labels::{DRAFT, INBOX, SPAM, STARRED, TRASH, UNREAD},
 };
-use crate::model::{Attachment, Body, Folder, Message, SavedDraft, Thread, Unsubscribe};
+use crate::{
+    model::{Attachment, Body, Folder, Message, SavedDraft, Thread, Unsubscribe},
+    sender_check,
+};
 
 pub(super) const BASE64_URL: GeneralPurpose = GeneralPurpose::new(
     &URL_SAFE,
@@ -151,6 +154,7 @@ fn extract_body(part: &Part) -> Body {
         html: None,
         attachments: Vec::new(),
         calendar: None,
+        unverified: header(part, "Authentication-Results").is_some_and(sender_check::fails),
     };
     collect_parts(part, &mut body);
     body
@@ -312,6 +316,20 @@ mod tests {
         assert_eq!(message.rfc_message_id.as_deref(), Some("<abc@acme.com>"));
         assert!(message.body.is_none());
         assert!(!message.has_attachments);
+    }
+
+    #[test]
+    fn flags_mail_that_fails_the_sender_check() {
+        let json = MESSAGE.replace(
+            r#"{"name": "Subject", "value": "Invoice ready"},"#,
+            r#"{"name": "Authentication-Results", "value": "mx.google.com; dmarc=fail header.from=acme.com"},
+                {"name": "Authentication-Results", "value": "mx.google.com; dmarc=pass header.from=acme.com"},
+                {"name": "Subject", "value": "Invoice ready"},"#,
+        );
+        let thread = to_thread(thread_json(&json), true);
+        assert!(thread.messages[0].body.as_ref().unwrap().unverified);
+        let thread = to_thread(thread_json(MESSAGE), true);
+        assert!(!thread.messages[0].body.as_ref().unwrap().unverified);
     }
 
     #[test]
