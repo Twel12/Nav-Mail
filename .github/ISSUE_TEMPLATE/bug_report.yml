@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in Mail doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What went wrong, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Browser demo
+    validations:
+      required: true
+  - type: dropdown
+    id: account
+    attributes:
+      label: Account type
+      options:
+        - Gmail
+        - IMAP
+        - Demo
+        - Not related to an account
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mail version
+      description: On macOS see Mail → About Mail. Elsewhere it's in the installer's file name.
+      placeholder: 0.7.0
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: Screenshots, error messages, or your Linux distribution and desktop. Remove any personal email content first.
