@@ -29,13 +29,14 @@ Follow [Getting started](README.md#getting-started), then run the app with `npm 
 
 Every pull request that changes the app bumps the version once, as its last commit, with the message `Bump version to X.Y.Z`. Use a patch bump for fixes and a minor bump for new features. Pull requests that only touch docs or CI don't bump.
 
-The version lives in five places, which must all match:
+The version lives in six places, which must all match:
 
 - `package.json`
 - `package-lock.json` (two places near the top)
 - `src-tauri/Cargo.toml`
 - `src-tauri/Cargo.lock` (the `mail` package)
 - `src-tauri/tauri.conf.json`
+- `packaging/arch/PKGBUILD` (`pkgver`, with `pkgrel` back to 1)
 
 ## Before opening a pull request
 

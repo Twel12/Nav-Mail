@@ -20,6 +20,7 @@ jobs:
               src-tauri/target/release/bundle/appimage/*.AppImage
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/rpm/*.rpm
+              packaging/arch/*.pkg.tar.zst
           - name: macos
             os: macos-latest
             args: --target universal-apple-darwin --bundles dmg
@@ -54,6 +55,11 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
       - run: npm run tauri build -- ${{ matrix.args }}
+      - if: runner.os == 'Linux'
+        run: |
+          cp src-tauri/target/release/bundle/deb/*.deb packaging/arch/
+          docker run --rm -v "$PWD/packaging/arch:/pkg" archlinux:base-devel bash -c \
+            'useradd -m builder && chown -R builder /pkg && su builder -c "cd /pkg && makepkg --nodeps"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mail-${{ matrix.name }}

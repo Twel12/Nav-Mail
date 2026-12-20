@@ -90,7 +90,9 @@ npm run dev         # browser only, at http://localhost:1420
 
 Without Gmail credentials the app still works with IMAP accounts, and the browser build runs on built-in demo data. Build a release bundle for your own OS with `npm run tauri build`.
 
-The **Build** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and a Linux AppImage, `.deb` and `.rpm` in one go. Run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately.
+The **Build** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go. Run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately.
+
+On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U mail-ly-*.pkg.tar.zst`.
 
 On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Mail in System Settings → Notifications.
 

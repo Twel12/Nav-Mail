@@ -29,7 +29,7 @@
    gh workflow run build.yml --ref main
    ```
 
-3. Download the artifacts: the macOS universal DMG, the Windows installer, and the Linux AppImage, `.deb` and `.rpm`. They are kept for 7 days.
+3. Download the artifacts: the macOS universal DMG, the Windows installer, and the Linux AppImage, `.deb`, `.rpm` and Arch package. They are kept for 7 days.
 4. Share the builds privately. They contain the Google OAuth client, so never attach them to a public GitHub release.
 
 ## Secrets
