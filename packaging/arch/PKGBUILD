@@ -1,5 +1,5 @@
 pkgname=mail-ly
-pkgver=0.7.0
+pkgver=0.7.1
 pkgrel=1
 pkgdesc="Email for Gmail and IMAP accounts"
 arch=('x86_64')
