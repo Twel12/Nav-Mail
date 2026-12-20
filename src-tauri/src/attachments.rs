@@ -21,6 +21,7 @@ pub fn save(dir: &Path, filename: &str, bytes: &[u8]) -> Result<PathBuf> {
         match File::create_new(&path) {
             Ok(mut file) => {
                 file.write_all(bytes)?;
+                mark_downloaded(&path);
                 return Ok(path);
             }
             Err(error) if error.kind() == ErrorKind::AlreadyExists => copy += 1,
@@ -34,7 +35,7 @@ fn safe_name(filename: &str) -> String {
         .chars()
         .map(|c| match c {
             '/' | '\\' | ':' => '_',
-            c if c.is_control() => '_',
+            c if c.is_control() || is_direction_mark(c) => '_',
             c => c,
         })
         .collect();
@@ -45,6 +46,32 @@ fn safe_name(filename: &str) -> String {
         name.into()
     }
 }
+
+fn is_direction_mark(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+#[cfg(target_os = "macos")]
+fn mark_downloaded(path: &Path) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let _ = std::process::Command::new("/usr/bin/xattr")
+        .args(["-w", "com.apple.quarantine", &format!("0081;{now:x};Mail;")])
+        .arg(path)
+        .status();
+}
+
+#[cfg(windows)]
+fn mark_downloaded(path: &Path) {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    let _ = std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n");
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn mark_downloaded(_path: &Path) {}
 
 #[cfg(test)]
 mod tests {
@@ -85,5 +112,22 @@ mod tests {
         assert_eq!(safe_name("C:\\evil.exe"), "C__evil.exe");
         assert_eq!(safe_name(".bashrc"), "bashrc");
         assert_eq!(safe_name("  "), "attachment");
+    }
+
+    #[test]
+    fn shows_the_real_extension() {
+        assert_eq!(safe_name("invoice\u{202E}fdp.exe"), "invoice_fdp.exe");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn marks_saved_files_as_downloaded() {
+        let path = save(&temp_dir("quarantine"), "setup.pkg", b"pkg").unwrap();
+        let output = std::process::Command::new("/usr/bin/xattr")
+            .args(["-p", "com.apple.quarantine"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&output.stdout).ends_with(";Mail;\n"));
     }
 }
