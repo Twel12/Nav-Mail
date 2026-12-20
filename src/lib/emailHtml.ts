@@ -77,6 +77,18 @@ function site(host: string) {
   return host.toLowerCase().replace(/^www\./, "");
 }
 
+export interface LinkCheck {
+  href: string;
+  shown: string;
+  host: string;
+}
+
+export function checkLink(link: HTMLAnchorElement): LinkCheck | null {
+  const shown = link.textContent?.trim() ?? "";
+  const host = misleadingHost(shown, link.href);
+  return host ? { href: link.href, shown, host } : null;
+}
+
 export function misleadingHost(text: string, href: string) {
   if (!/^https?:/i.test(href)) return null;
   const shown = text.trim().match(shownHostPattern)?.[1];

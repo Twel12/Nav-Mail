@@ -2,24 +2,19 @@ import { ImageOff } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import type { Theme } from "@/features/theme/useTheme";
+import { LinkWarning } from "@/components/LinkWarning";
 import {
+  checkLink,
   emailDocument,
   hasOwnColors,
   hasRemoteContent,
   isExternalLink,
-  misleadingHost,
+  type LinkCheck,
   type Look,
 } from "@/lib/emailHtml";
 import { composeMailto } from "@/lib/mailto";
 import { openExternal } from "@/lib/openExternal";
-import { LinkWarning } from "./LinkWarning";
 import { loadsRemoteImages } from "./remoteImages";
-
-interface Suspicious {
-  href: string;
-  shown: string;
-  host: string;
-}
 
 const MIN_SCALE = 0.6;
 
@@ -28,7 +23,7 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const [allowRemote, setAllowRemote] = useState(loadsRemoteImages);
   const [height, setHeight] = useState(0);
   const [hovered, setHovered] = useState<string | null>(null);
-  const [suspicious, setSuspicious] = useState<Suspicious | null>(null);
+  const [suspicious, setSuspicious] = useState<LinkCheck | null>(null);
   const blocked = !allowRemote && hasRemoteContent(html);
   const look: Look = theme === "light" ? "light" : hasOwnColors(html) ? "inverted" : "dark";
 
@@ -68,9 +63,8 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
       const link = linkAt(event.target);
       if (!link) return;
       if (link.protocol === "mailto:") return composeMailto(link.href);
-      const shown = link.textContent?.trim() ?? "";
-      const host = misleadingHost(shown, link.href);
-      if (host) setSuspicious({ href: link.href, shown, host });
+      const suspicious = checkLink(link);
+      if (suspicious) setSuspicious(suspicious);
       else openExternal(link.href);
     });
   };

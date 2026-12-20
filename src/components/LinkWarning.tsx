@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
-import { Button } from "@/components/Button";
-import { Modal } from "@/components/Modal";
+import { Button } from "./Button";
+import { Modal } from "./Modal";
+import "./LinkWarning.css";
 
 interface Props {
   shown: string;

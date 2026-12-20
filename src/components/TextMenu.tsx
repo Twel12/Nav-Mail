@@ -1,8 +1,9 @@
 import { AtSign, Copy, ExternalLink, Link, Scissors, TextSelect } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { isExternalLink } from "@/lib/emailHtml";
+import { checkLink, isExternalLink, type LinkCheck } from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { LinkWarning } from "./LinkWarning";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -45,7 +46,9 @@ function selectionItems(doc: Document): MenuItem[] {
   return [{ id: "copy", label: "Copy", icon: Copy, hotkey: "⌘C", run: copy }];
 }
 
-function linkItems(source: Element | null): MenuItem[] {
+type Warn = (link: LinkCheck) => void;
+
+function linkItems(source: Element | null, warn: Warn): MenuItem[] {
   const link = source?.closest<HTMLAnchorElement>("a[href]");
   if (!link || !isExternalLink(link.href)) return [];
   const mail = link.protocol === "mailto:";
@@ -58,21 +61,28 @@ function linkItems(source: Element | null): MenuItem[] {
     run: copy,
   };
   if (mail) return [copyItem];
-  const open = () => openExternal(link.href);
+  const open = () => {
+    const suspicious = checkLink(link);
+    if (suspicious) warn(suspicious);
+    else openExternal(link.href);
+  };
   return [{ id: "openLink", label: "Open link", icon: ExternalLink, run: open }, copyItem];
 }
 
-function pageSections(event: MouseEvent): MenuItem[][] {
+function pageSections(event: MouseEvent, warn: Warn): MenuItem[][] {
   const target = event.target as Element;
-  if (!(target instanceof HTMLIFrameElement)) return [selectionItems(document), linkItems(target)];
+  if (!(target instanceof HTMLIFrameElement)) {
+    return [selectionItems(document), linkItems(target, warn)];
+  }
   const doc = target.contentDocument!;
   const rect = target.getBoundingClientRect();
   const source = doc.elementFromPoint(event.clientX - rect.left, event.clientY - rect.top);
-  return [selectionItems(doc), linkItems(source)];
+  return [selectionItems(doc), linkItems(source, warn)];
 }
 
 export function TextMenu() {
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [warning, setWarning] = useState<LinkCheck | null>(null);
   const close = useCallback(() => setMenu(null), []);
 
   useEffect(() => {
@@ -81,7 +91,7 @@ export function TextMenu() {
       event.preventDefault();
       const target = event.target as Element;
       const field = target.closest<Field>(fieldSelector);
-      const sections = (field ? fieldSections(field) : pageSections(event)).filter(
+      const sections = (field ? fieldSections(field) : pageSections(event, setWarning)).filter(
         (section) => section.length,
       );
       if (sections.length) setMenu({ x: event.clientX, y: event.clientY, sections });
@@ -90,5 +100,20 @@ export function TextMenu() {
     return () => document.removeEventListener("contextmenu", onContextMenu);
   }, []);
 
-  return menu && <ContextMenu x={menu.x} y={menu.y} sections={menu.sections} onClose={close} />;
+  return (
+    <>
+      {menu && <ContextMenu x={menu.x} y={menu.y} sections={menu.sections} onClose={close} />}
+      {warning && (
+        <LinkWarning
+          shown={warning.shown}
+          host={warning.host}
+          onOpen={() => {
+            openExternal(warning.href);
+            setWarning(null);
+          }}
+          onClose={() => setWarning(null)}
+        />
+      )}
+    </>
+  );
 }
