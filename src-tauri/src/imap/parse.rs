@@ -5,7 +5,7 @@ use mail_parser::{AddressList, MessageParser, MessagePart};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    mime::{embed_image, references_image},
+    mime::{embed_image, is_calendar_file, references_image},
     model::{Attachment, Body, Message, OutgoingAttachment, Person, SavedDraft, Unsubscribe},
     sender_check,
 };
@@ -74,8 +74,13 @@ pub fn read(raw: &[u8], fallback_id: &str, received: i64, with_body: bool) -> Op
                 .collect(),
             calendar: parsed
                 .parts()
-                .find(|part| part.is_content_type("text", "calendar"))
-                .and_then(|part| part.text().map(Cow::into_owned)),
+                .find(|part| {
+                    is_calendar_file(&mime_type(part), part.attachment_name().unwrap_or_default())
+                })
+                .map(|part| match part.text() {
+                    Some(text) => text.into_owned(),
+                    None => String::from_utf8_lossy(&part.decoded()).into_owned(),
+                }),
             unverified: parsed
                 .headers()
                 .all("Authentication-Results")
@@ -343,6 +348,33 @@ Pay now\r\n";
                 .unwrap()
                 .unverified
         );
+    }
+
+    #[test]
+    fn reads_an_invite_sent_only_as_an_ics_file() {
+        let raw = b"From: Maya <maya@example.com>\r\n\
+Message-ID: <ics@example.com>\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=\"m\"\r\n\
+\r\n\
+--m\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+\r\n\
+See the attached invite.\r\n\
+--m\r\n\
+Content-Type: application/ics; name=\"invite.ics\"\r\n\
+Content-Disposition: attachment; filename=\"invite.ics\"\r\n\
+Content-Transfer-Encoding: base64\r\n\
+\r\n\
+QkVHSU46VkNBTEVOREFSDQpNRVRIT0Q6UkVRVUVTVA0KRU5EOlZDQUxFTkRBUg0K\r\n\
+--m--\r\n";
+        let body = read(raw, "fallback", 0, true)
+            .unwrap()
+            .message
+            .body
+            .unwrap();
+        assert!(body.calendar.unwrap().contains("METHOD:REQUEST"));
+        assert_eq!(body.attachments[0].filename, "invite.ics");
     }
 
     #[test]

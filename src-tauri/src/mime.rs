@@ -57,6 +57,12 @@ pub fn references_image(html: &str, content_id: &str) -> bool {
     html.contains(&format!("cid:{content_id}"))
 }
 
+pub fn is_calendar_file(mime_type: &str, filename: &str) -> bool {
+    mime_type.eq_ignore_ascii_case("text/calendar")
+        || mime_type.eq_ignore_ascii_case("application/ics")
+        || filename.to_ascii_lowercase().ends_with(".ics")
+}
+
 pub fn embed_image(html: &str, content_id: &str, mime_type: &str, bytes: &[u8]) -> String {
     html.replace(
         &format!("cid:{content_id}"),

@@ -8,8 +8,8 @@ use super::{
 };
 use crate::{
     error::{Error, Result},
-    mime::{embed_image, references_image},
-    model::{Folder, Thread},
+    mime::{embed_image, is_calendar_file, references_image},
+    model::{Attachment, Body, Folder, Thread},
     remote::{KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
@@ -81,6 +81,7 @@ pub async fn load_full_thread(gmail: &Gmail, store: &Store, id: &str) -> Result<
     let images = inline_images(&api);
     let mut thread = to_thread(api, true);
     embed_inline_images(gmail, &mut thread, images).await?;
+    read_attached_invites(gmail, &mut thread).await?;
     store.save_loaded(&mut thread)?;
     Ok(thread)
 }
@@ -114,6 +115,29 @@ async fn embed_inline_images(
         body.html = Some(embed_image(html, &image.content_id, mime_type, &bytes));
         body.attachments.retain(|a| a.id != image.attachment.id);
         message.has_attachments = !body.attachments.is_empty();
+    }
+    Ok(())
+}
+
+fn attached_invite(body: &Body) -> Option<&Attachment> {
+    if body.calendar.is_some() {
+        return None;
+    }
+    body.attachments
+        .iter()
+        .find(|file| is_calendar_file(&file.mime_type, &file.filename))
+}
+
+async fn read_attached_invites(gmail: &Gmail, thread: &mut Thread) -> Result<()> {
+    for message in &mut thread.messages {
+        let Some(body) = &mut message.body else {
+            continue;
+        };
+        let Some(file) = attached_invite(body) else {
+            continue;
+        };
+        let bytes = gmail.attachment(&message.id, file, |_| {}).await?;
+        body.calendar = Some(String::from_utf8_lossy(&bytes).into_owned());
     }
     Ok(())
 }
@@ -253,6 +277,39 @@ mod tests {
     }
 
     const PERSONAL_INBOX: [&str; 3] = [INBOX, UNREAD, PERSONAL];
+
+    fn body(attachments: &[(&str, &str)], calendar: Option<&str>) -> Body {
+        Body {
+            text: None,
+            html: None,
+            attachments: attachments
+                .iter()
+                .map(|(filename, mime_type)| Attachment {
+                    id: filename.to_string(),
+                    filename: filename.to_string(),
+                    mime_type: mime_type.to_string(),
+                    size: 1,
+                })
+                .collect(),
+            calendar: calendar.map(str::to_string),
+            unverified: false,
+        }
+    }
+
+    #[test]
+    fn reads_an_invite_attached_as_a_file() {
+        let files = [
+            ("plan.pdf", "application/pdf"),
+            ("Invite.ICS", "application/octet-stream"),
+        ];
+        assert_eq!(
+            attached_invite(&body(&files, None)).unwrap().id,
+            "Invite.ICS"
+        );
+        assert!(attached_invite(&body(&[("event", "text/calendar")], None)).is_some());
+        assert!(attached_invite(&body(&files, Some("BEGIN:VCALENDAR"))).is_none());
+        assert!(attached_invite(&body(&[("plan.pdf", "application/pdf")], None)).is_none());
+    }
 
     #[test]
     fn notifies_for_new_unread_personal_mail() {
