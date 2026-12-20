@@ -71,6 +71,22 @@ export function isExternalLink(href: string) {
   return /^(https?:|mailto:)/i.test(href);
 }
 
+const shownHostPattern = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?$/i;
+
+function site(host: string) {
+  return host.toLowerCase().replace(/^www\./, "");
+}
+
+export function misleadingHost(text: string, href: string) {
+  if (!/^https?:/i.test(href)) return null;
+  const shown = text.trim().match(shownHostPattern)?.[1];
+  if (!shown) return null;
+  const actual = new URL(href).hostname;
+  const expected = new URL(`https://${shown}`).hostname;
+  if (site(actual) === site(expected) || site(actual).endsWith(`.${site(expected)}`)) return null;
+  return actual;
+}
+
 const entities: Record<string, string> = {
   amp: "&",
   lt: "<",

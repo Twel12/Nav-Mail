@@ -7,10 +7,18 @@ import {
   hasOwnColors,
   hasRemoteContent,
   isExternalLink,
+  misleadingHost,
   type Look,
 } from "@/lib/emailHtml";
 import { openExternal } from "@/lib/openExternal";
+import { LinkWarning } from "./LinkWarning";
 import { loadsRemoteImages } from "./remoteImages";
+
+interface Suspicious {
+  href: string;
+  shown: string;
+  host: string;
+}
 
 const MIN_SCALE = 0.6;
 
@@ -18,6 +26,8 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [allowRemote, setAllowRemote] = useState(loadsRemoteImages);
   const [height, setHeight] = useState(0);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [suspicious, setSuspicious] = useState<Suspicious | null>(null);
   const blocked = !allowRemote && hasRemoteContent(html);
   const look: Look = theme === "light" ? "light" : hasOwnColors(html) ? "inverted" : "dark";
 
@@ -45,11 +55,21 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
     };
     fit();
     new ResizeObserver(fit).observe(body);
+    const linkAt = (target: EventTarget | null) => {
+      const link = (target as Element).closest<HTMLAnchorElement>("a[href]");
+      return link && isExternalLink(link.href) ? link : null;
+    };
+    doc.addEventListener("mouseover", (event) => setHovered(linkAt(event.target)?.href ?? null));
+    documentElement.addEventListener("mouseleave", () => setHovered(null));
     doc.addEventListener("click", (event) => {
-      const link = (event.target as Element).closest("a[href]") as HTMLAnchorElement | null;
-      if (!link) return;
+      if (!(event.target as Element).closest("a[href]")) return;
       event.preventDefault();
-      if (isExternalLink(link.href)) openExternal(link.href);
+      const link = linkAt(event.target);
+      if (!link) return;
+      const shown = link.textContent?.trim() ?? "";
+      const host = misleadingHost(shown, link.href);
+      if (host) setSuspicious({ href: link.href, shown, host });
+      else openExternal(link.href);
     });
   };
 
@@ -76,6 +96,18 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
           onLoad={handleLoad}
         />
       </div>
+      {hovered && <div className="email-frame__link">{hovered}</div>}
+      {suspicious && (
+        <LinkWarning
+          shown={suspicious.shown}
+          host={suspicious.host}
+          onOpen={() => {
+            openExternal(suspicious.href);
+            setSuspicious(null);
+          }}
+          onClose={() => setSuspicious(null)}
+        />
+      )}
     </div>
   );
 }

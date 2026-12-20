@@ -54,6 +54,11 @@ const newsletterHtml = `
   </td></tr>
 </table>`;
 
+const prizeHtml = `
+<p>Congratulations! You have won a $500 gift card from Meridian Bank.</p>
+<p>Claim your reward now by confirming your card details within 24 hours:</p>
+<p><a href="https://meridianbank.com.prize-claims.example/claim">meridianbank.com/rewards</a></p>`;
+
 const invoiceHtml = `
 <table width="680" cellpadding="0" cellspacing="0" style="border:1px solid #ddd;font-family:Arial,sans-serif">
   <tr><td style="background:#1f6feb;padding:28px 40px;color:#fff;font-size:28px;font-weight:bold">Acme Cloud invoice</td></tr>
@@ -395,7 +400,14 @@ export const demoThreads: Thread[] = [
   ),
   thread(
     "You have won a $500 gift card",
-    [[people.prize, 30, "Claim your reward now by confirming your card details within 24 hours."]],
+    [
+      [
+        people.prize,
+        30,
+        "Claim your reward now by confirming your card details within 24 hours.",
+        prizeHtml,
+      ],
+    ],
     { folder: "spam" },
   ),
   thread(

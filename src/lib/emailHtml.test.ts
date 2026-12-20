@@ -5,6 +5,7 @@ import {
   hasRemoteContent,
   htmlToText,
   isExternalLink,
+  misleadingHost,
 } from "./emailHtml";
 
 describe("hasRemoteContent", () => {
@@ -80,6 +81,25 @@ describe("isExternalLink", () => {
     expect(isExternalLink("mailto:a@example.com")).toBe(true);
     expect(isExternalLink("javascript:alert(1)")).toBe(false);
     expect(isExternalLink("file:///etc/passwd")).toBe(false);
+  });
+});
+
+describe("misleadingHost", () => {
+  it("returns where a link really goes when its text names another site", () => {
+    expect(misleadingHost("paypal.com", "https://paypal.com.evil.io/login")).toBe(
+      "paypal.com.evil.io",
+    );
+    expect(misleadingHost("https://www.bank.com/sign-in", "http://203.0.113.9/")).toBe(
+      "203.0.113.9",
+    );
+    expect(misleadingHost("apple.com", "https://аpple.com")).toBe("xn--pple-43d.com");
+  });
+
+  it("trusts links that go where they say", () => {
+    expect(misleadingHost("www.example.com", "https://example.com/a")).toBeNull();
+    expect(misleadingHost("example.com/docs", "https://docs.example.com/x")).toBeNull();
+    expect(misleadingHost("Read more", "https://evil.io")).toBeNull();
+    expect(misleadingHost("support@acme.com", "mailto:support@acme.com")).toBeNull();
   });
 });
 
