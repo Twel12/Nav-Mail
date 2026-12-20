@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Toast } from "@/components/Toast";
 import { type Hotkeys, useHotkeys } from "@/hooks/useHotkeys";
 import { CommandPalette } from "@/features/command-palette/CommandPalette";
@@ -60,9 +60,14 @@ export function App() {
   const { theme, choice, setChoice, toggleTheme } = useTheme();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
-  const [composing, setComposing] = useState<{ saved?: ResumableDraft; from?: string } | null>(
-    null,
-  );
+  const [composing, setComposing] = useState<{
+    saved?: ResumableDraft;
+    from?: string;
+    key: number;
+  } | null>(null);
+  const composerCount = useRef(0);
+  const openComposer = (saved?: ResumableDraft, from?: string) =>
+    setComposing({ saved, from, key: ++composerCount.current });
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -129,7 +134,7 @@ export function App() {
     }
     return mailbox
       .openDraft(lastMessage(thread).id)
-      .then((saved) => saved && setComposing({ saved, from: thread.account }));
+      .then((saved) => saved && openComposer(saved, thread.account));
   };
 
   const open = (id: string) => {
@@ -161,7 +166,7 @@ export function App() {
       attachments: draft.attachments,
     };
     const thread = threadId && mailbox.threads.find((t) => t.id === threadId);
-    if (!thread) return setComposing({ saved, from });
+    if (!thread) return openComposer(saved, from);
     setResumed({ key: message.key, threadId: thread.id, draft: saved });
     show(thread);
   };
@@ -178,7 +183,7 @@ export function App() {
     mailbox.editScheduled(notice.id).then((message) => message && resume(message));
   };
 
-  const compose = () => setComposing({});
+  const compose = () => openComposer();
   const search = () => setPaletteOpen(true);
   const openSettings = () => setSettingsOpen(true);
   const shortcutsEnabled =
@@ -190,7 +195,7 @@ export function App() {
   };
 
   useAppMenu({ settings: openSettings, compose, sync: mailbox.sync, search });
-  useMailtoLinks((url) => setComposing({ saved: parseMailto(url) }));
+  useMailtoLinks((url) => openComposer(parseMailto(url)));
 
   const hotkeys: Hotkeys = {
     "mod+k": () => setPaletteOpen((open) => !open),
@@ -310,6 +315,7 @@ export function App() {
           )}
           {composing && (
             <Composer
+              key={composing.key}
               saved={composing.saved}
               from={composing.from}
               onClose={() => setComposing(null)}
