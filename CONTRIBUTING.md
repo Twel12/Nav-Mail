@@ -1,10 +1,41 @@
 # Contributing
 
-Thanks for helping out. Bug reports, ideas and pull requests are all welcome.
+Thanks for helping out. Bug reports, ideas and pull requests are all welcome. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Reporting bugs and asking for features
+
+Open an issue with the **Bug report** or **Feature request** form. For a bug, say which platform and account type (Gmail or IMAP) you were on, and what you expected to happen.
+
+Found a security problem? Don't open an issue. Follow [SECURITY.md](SECURITY.md) instead.
+
+For anything bigger than a small fix, open an issue first so we can agree on the approach before you write the code.
 
 ## Setup
 
 Follow [Getting started](README.md#getting-started), then run the app with `npm run tauri dev` or `npm run dev`.
+
+`npm run dev` runs the interface in the browser on demo data, which is the quickest way to work on UI. Gmail needs your own OAuth client in `.env`; IMAP accounts work without one.
+
+## Making a change
+
+1. Fork the repository and create a branch from `main`, named after the change: `feature/mail-rules`, `fix/unread-count`.
+2. Keep the pull request focused on one change. Unrelated clean-ups go in their own pull request.
+3. Write commit messages as a short, plain sentence saying what changed: `Show invites that arrive only as an .ics file`. Add a second line with the reason if it isn't obvious.
+4. Add or update tests for new logic.
+5. Bump the version as the last commit (see below).
+6. Open the pull request and fill in the template.
+
+## Versions
+
+Every pull request that changes the app bumps the version once, as its last commit, with the message `Bump version to X.Y.Z`. Use a patch bump for fixes and a minor bump for new features. Pull requests that only touch docs or CI don't bump.
+
+The version lives in five places, which must all match:
+
+- `package.json`
+- `package-lock.json` (two places near the top)
+- `src-tauri/Cargo.toml`
+- `src-tauri/Cargo.lock` (the `mail` package)
+- `src-tauri/tauri.conf.json`
 
 ## Before opening a pull request
 
@@ -34,6 +65,8 @@ Then run the test from `src-tauri/`. It wipes the GreenMail server first, so don
 cargo test greenmail -- --ignored
 ```
 
+For UI changes, check them in the app as well as in tests, and add before and after screenshots to the pull request.
+
 Never commit `.env` or real OAuth credentials.
 
 ## Guidelines
@@ -41,8 +74,14 @@ Never commit `.env` or real OAuth credentials.
 - Put new code in the feature folder it belongs to. Shared UI goes in `src/components/`, framework-free helpers in `src/lib/`.
 - Keep components thin. Move logic into pure functions and cover it with tests next to the file (`name.test.ts`).
 - Reuse what exists (`Button`, `IconButton`, `Modal`, `threadActions`, selectors) before adding something new.
-- Use the design tokens in `src/styles/tokens.css` rather than hard-coded colors.
-- Keep pull requests focused on one change, with a short, plain commit message.
+- Use the design tokens in `src/styles/tokens.css` rather than hard-coded colors, and [lucide](https://lucide.dev) line icons rather than emoji.
+- Write code that explains itself. Put the reason for a change in the commit message or pull request, not in a comment.
+- Don't add a dependency without saying why in the pull request. Prefer what the project already uses.
+- Anything that renders email content must keep the sandbox and content security policy intact.
+
+## Review
+
+A maintainer reviews every pull request. CI must pass before it can be merged, and it's merged with a rebase so `main` stays linear. See [MAINTAINERS.md](MAINTAINERS.md) for who reviews and how releases are made.
 
 ## License
 

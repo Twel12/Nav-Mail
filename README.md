@@ -186,7 +186,7 @@ The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). The de
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and how pull requests work, and [MAINTAINERS.md](MAINTAINERS.md) for who reviews and releases. Report security problems privately as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
