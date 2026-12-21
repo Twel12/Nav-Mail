@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
+import { keyLabel } from "@/lib/keys";
 import "./ShortcutSheet.css";
 
 const groups: { title: string; keys: [string[], string][] }[] = [
@@ -9,11 +10,11 @@ const groups: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["J", "↓"], "Next conversation"],
       [["K", "↑"], "Previous conversation"],
-      [["↵", "O"], "Open"],
+      [[keyLabel("enter"), "O"], "Open"],
       [["Esc"], "Close or clear selection"],
       [["/"], "Search"],
-      [["⌘K"], "Command palette"],
-      [["⇧U"], "Show unread only"],
+      [[keyLabel("mod+k")], "Command palette"],
+      [[keyLabel("shift+u")], "Show unread only"],
     ],
   },
   {
@@ -27,7 +28,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
       [["!"], "Report spam"],
       [["#"], "Delete"],
       [["X"], "Select"],
-      [["⌘A"], "Select all"],
+      [[keyLabel("mod+a")], "Select all"],
       [["Z"], "Undo"],
     ],
   },
@@ -38,14 +39,14 @@ const groups: { title: string; keys: [string[], string][] }[] = [
       [["R"], "Reply"],
       [["A"], "Reply all"],
       [["F"], "Forward"],
-      [["⌘↵"], "Send"],
+      [[keyLabel("mod+enter")], "Send"],
     ],
   },
   {
     title: "App",
     keys: [
-      [["⌘P"], "Print or save as PDF"],
-      [["⌘,"], "Settings"],
+      [[keyLabel("mod+p")], "Print or save as PDF"],
+      [[keyLabel("mod+,")], "Settings"],
       [["?"], "Keyboard shortcuts"],
     ],
   },

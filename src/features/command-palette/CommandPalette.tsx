@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import { contacts } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { allViews } from "@/features/mailbox/views";
@@ -126,7 +127,7 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
           <kbd>↑↓</kbd> to navigate
         </span>
         <span>
-          <kbd>↵</kbd> to open
+          <kbd>{keyLabel("enter")}</kbd> to open
         </span>
         <span>
           <kbd>esc</kbd> to close

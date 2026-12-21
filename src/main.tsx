@@ -8,8 +8,9 @@ import "@/styles/base.css";
 import "@/styles/print.css";
 import { Root } from "@/app/Root";
 import { TextMenu } from "@/components/TextMenu";
+import { isMac } from "@/lib/keys";
 
-if (isTauri() && /Macintosh/.test(navigator.userAgent)) {
+if (isTauri() && isMac) {
   document.documentElement.classList.add("mac-titlebar");
 }
 

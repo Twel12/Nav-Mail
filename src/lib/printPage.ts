@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { isMac } from "./keys";
 
 export function printPage() {
-  if (isTauri() && /Macintosh/.test(navigator.userAgent)) invoke("print_page");
+  if (isTauri() && isMac) invoke("print_page");
   else window.print();
 }

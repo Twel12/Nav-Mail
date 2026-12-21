@@ -12,6 +12,7 @@ import { type MouseEvent, useCallback, useRef, useState } from "react";
 import type { Layout } from "@/app/useLayout";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import { groupByDate } from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
@@ -91,7 +92,7 @@ export function ThreadList({
             <IconButton
               icon={allChecked ? SquareCheck : SquareMinus}
               iconSize={17}
-              label={allChecked ? "Deselect all" : "Select all (⌘A)"}
+              label={allChecked ? "Deselect all" : `Select all (${keyLabel("mod+a")})`}
               onClick={allChecked ? selection.clear : selection.selectAll}
             />
             <ThreadActionButtons threads={checked} iconSize={16} onAction={onAction} />
@@ -114,7 +115,7 @@ export function ThreadList({
               type="button"
               className={cx("thread-list__filter", unreadOnly && "is-active")}
               aria-pressed={unreadOnly}
-              title="Show unread only (⇧U)"
+              title={`Show unread only (${keyLabel("shift+u")})`}
               onClick={onToggleUnreadOnly}
             >
               Unread

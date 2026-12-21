@@ -1,6 +1,7 @@
 import { AtSign, Copy, ExternalLink, Link, Scissors, TextSelect } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { checkLink, isExternalLink, type LinkCheck } from "@/lib/emailHtml";
+import { keyLabel } from "@/lib/keys";
 import { openExternal } from "@/lib/openExternal";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { LinkWarning } from "./LinkWarning";
@@ -23,13 +24,25 @@ function fieldSections(field: Field): MenuItem[][] {
     field.setSelectionRange(start, end);
     document.execCommand(command);
   };
-  const cut: MenuItem = { id: "cut", label: "Cut", icon: Scissors, hotkey: "⌘X", run: run("cut") };
-  const copy: MenuItem = { id: "copy", label: "Copy", icon: Copy, hotkey: "⌘C", run: run("copy") };
+  const cut: MenuItem = {
+    id: "cut",
+    label: "Cut",
+    icon: Scissors,
+    hotkey: keyLabel("mod+x"),
+    run: run("cut"),
+  };
+  const copy: MenuItem = {
+    id: "copy",
+    label: "Copy",
+    icon: Copy,
+    hotkey: keyLabel("mod+c"),
+    run: run("copy"),
+  };
   const selectAll: MenuItem = {
     id: "selectAll",
     label: "Select all",
     icon: TextSelect,
-    hotkey: "⌘A",
+    hotkey: keyLabel("mod+a"),
     run: () => {
       field.focus();
       field.select();
@@ -43,7 +56,7 @@ function selectionItems(doc: Document): MenuItem[] {
   const text = doc.getSelection()?.toString() ?? "";
   if (!text) return [];
   const copy = () => navigator.clipboard.writeText(text);
-  return [{ id: "copy", label: "Copy", icon: Copy, hotkey: "⌘C", run: copy }];
+  return [{ id: "copy", label: "Copy", icon: Copy, hotkey: keyLabel("mod+c"), run: copy }];
 }
 
 type Warn = (link: LinkCheck) => void;

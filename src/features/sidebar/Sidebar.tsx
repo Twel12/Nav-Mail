@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import { unreadCount } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { viewSections } from "@/features/mailbox/views";
@@ -56,7 +57,7 @@ export function Sidebar(props: Props) {
 
         <nav className="sidebar__scroll">
           <SidebarItem icon={<Search size={16} />} name="Search" onClick={props.onSearch}>
-            <kbd>⌘K</kbd>
+            <kbd>{keyLabel("mod+k")}</kbd>
           </SidebarItem>
 
           {viewSections(mailbox).map((section) => (

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { ContextMenu, type MenuItem } from "@/components/ContextMenu";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import {
   type Block,
   type Edit,
@@ -129,8 +130,20 @@ export function BlockEditor({ blocks, onChange, placeholder, autoFocus, ref }: P
     return [
       selected
         ? [
-            { id: "cut", label: "Cut", icon: Scissors, hotkey: "⌘X", run: clipboard("cut") },
-            { id: "copy", label: "Copy", icon: Copy, hotkey: "⌘C", run: clipboard("copy") },
+            {
+              id: "cut",
+              label: "Cut",
+              icon: Scissors,
+              hotkey: keyLabel("mod+x"),
+              run: clipboard("cut"),
+            },
+            {
+              id: "copy",
+              label: "Copy",
+              icon: Copy,
+              hotkey: keyLabel("mod+c"),
+              run: clipboard("copy"),
+            },
           ]
         : [],
       blockCommands

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { lastMessage, matchesPerson } from "@/features/mailbox/selectors";
 import type { Person, Thread, View } from "@/types/mail";
+import { keyLabel } from "@/lib/keys";
 
 export interface PaletteItem {
   key: string;
@@ -68,11 +69,17 @@ export function paletteItems(
       handlers.unreadOnly ? "Show all mail" : "Show unread only",
       <ListFilter size={16} />,
       handlers.onToggleUnreadOnly,
-      "⇧U",
+      keyLabel("shift+u"),
     ),
     action("sync", "Sync now", <RefreshCw size={16} />, handlers.onSync),
     action("theme", "Toggle dark mode", <Moon size={16} />, handlers.onToggleTheme),
-    action("settings", "Settings", <Settings size={16} />, handlers.onOpenSettings, "⌘,"),
+    action(
+      "settings",
+      "Settings",
+      <Settings size={16} />,
+      handlers.onOpenSettings,
+      keyLabel("mod+,"),
+    ),
     action(
       "shortcuts",
       "Keyboard shortcuts",

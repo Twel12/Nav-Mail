@@ -11,6 +11,7 @@ import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import type { Draft, Recipients, ResumableDraft } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
@@ -138,7 +139,7 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
               disabled={!canSend}
             />
             <Button variant="primary" onClick={submit} disabled={!canSend}>
-              Send <kbd>⌘↵</kbd>
+              Send <kbd>{keyLabel("mod+enter")}</kbd>
             </Button>
           </div>
         </footer>

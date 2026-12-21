@@ -25,6 +25,7 @@ import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
+import { keyLabel } from "@/lib/keys";
 import type { Draft, ResumableDraft, Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
@@ -148,7 +149,7 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
           disabled={!canSend}
         />
         <Button variant="primary" onClick={submit} disabled={!canSend}>
-          Send <kbd>⌘↵</kbd>
+          Send <kbd>{keyLabel("mod+enter")}</kbd>
         </Button>
       </div>
       {picking && (
