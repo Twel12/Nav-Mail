@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::{
-    connection::{Connection, Login, connect},
+    connection::{Connection, Login, RESPONSE_TIMEOUT, connect},
     watch::{Inbox, wait_for_change},
 };
 use crate::{error::Result, model::Servers, smtp};
@@ -28,6 +28,7 @@ impl Imap {
             &self.servers.imap_host,
             self.servers.imap_port,
             self.login(),
+            RESPONSE_TIMEOUT,
         )
         .await
     }

@@ -1,7 +1,18 @@
-use std::{io, sync::Arc, time::Duration};
+use std::{
+    future::Future,
+    io,
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll},
+    time::Duration,
+};
 
 use async_imap::{Authenticator, Client, Session};
-use tokio::{net::TcpStream, time::timeout};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, ReadBuf},
+    net::TcpStream,
+    time::{Instant, Sleep, sleep, timeout},
+};
 use tokio_rustls::{
     TlsConnector,
     client::TlsStream,
@@ -11,8 +22,79 @@ use tokio_rustls::{
 use crate::error::{Error, Result};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+pub const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub type Connection = Session<TlsStream<TcpStream>>;
+pub type Connection = Session<TlsStream<Deadline<TcpStream>>>;
+
+#[derive(Debug)]
+pub struct Deadline<S> {
+    inner: S,
+    limit: Duration,
+    timer: Pin<Box<Sleep>>,
+    armed: bool,
+}
+
+impl<S> Deadline<S> {
+    fn new(inner: S, limit: Duration) -> Self {
+        Self {
+            inner,
+            limit,
+            timer: Box::pin(sleep(limit)),
+            armed: false,
+        }
+    }
+
+    fn watch<T>(&mut self, cx: &mut Context<'_>, poll: Poll<io::Result<T>>) -> Poll<io::Result<T>> {
+        if poll.is_ready() {
+            self.armed = false;
+            return poll;
+        }
+        if !self.armed {
+            self.timer.as_mut().reset(Instant::now() + self.limit);
+            self.armed = true;
+        }
+        match self.timer.as_mut().poll(cx) {
+            Poll::Ready(()) => Poll::Ready(Err(io::ErrorKind::TimedOut.into())),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Deadline<S> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let poll = Pin::new(&mut this.inner).poll_read(cx, buf);
+        this.watch(cx, poll)
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Deadline<S> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.get_mut();
+        let poll = Pin::new(&mut this.inner).poll_write(cx, buf);
+        this.watch(cx, poll)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let poll = Pin::new(&mut this.inner).poll_flush(cx);
+        this.watch(cx, poll)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        let poll = Pin::new(&mut this.inner).poll_shutdown(cx);
+        this.watch(cx, poll)
+    }
+}
 
 pub enum Login<'a> {
     OAuth { user: &'a str, token: &'a str },
@@ -36,16 +118,22 @@ fn xoauth2(user: &str, token: &str) -> String {
     format!("user={user}\x01auth=Bearer {token}\x01\x01")
 }
 
-pub async fn connect(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
-    timeout(CONNECT_TIMEOUT, open(host, port, login))
+pub async fn connect(
+    host: &str,
+    port: u16,
+    login: Login<'_>,
+    stall: Duration,
+) -> Result<Connection> {
+    timeout(CONNECT_TIMEOUT, open(host, port, login, stall))
         .await
         .map_err(|_| Error::Unreachable(io::ErrorKind::TimedOut.into()))?
 }
 
-async fn open(host: &str, port: u16, login: Login<'_>) -> Result<Connection> {
+async fn open(host: &str, port: u16, login: Login<'_>, stall: Duration) -> Result<Connection> {
     let tcp = TcpStream::connect((host, port))
         .await
         .map_err(Error::Unreachable)?;
+    let tcp = Deadline::new(tcp, stall);
     let config = tls_config()?;
     let name = ServerName::try_from(host.to_string()).map_err(io::Error::other)?;
     let tls = TlsConnector::from(Arc::new(config))
@@ -139,6 +227,31 @@ mod test_server {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+
+    #[tokio::test]
+    async fn gives_up_on_a_stalled_read() {
+        let (near, _far) = duplex(64);
+        let mut stream = Deadline::new(near, Duration::from_millis(50));
+        let error = stream.read_u8().await.unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    }
+
+    #[tokio::test]
+    async fn keeps_waiting_while_data_arrives() {
+        let (near, mut far) = duplex(64);
+        let mut stream = Deadline::new(near, Duration::from_millis(80));
+        tokio::spawn(async move {
+            for byte in 0..4 {
+                tokio::time::sleep(Duration::from_millis(40)).await;
+                far.write_u8(byte).await.unwrap();
+            }
+        });
+        for byte in 0..4 {
+            assert_eq!(stream.read_u8().await.unwrap(), byte);
+        }
+    }
 
     #[test]
     fn builds_the_xoauth2_string() {

@@ -1,12 +1,10 @@
-use std::{io, time::Duration};
+use std::time::Duration;
 
 use async_imap::extensions::idle::IdleResponse;
 use tokio::time::timeout;
 
-use super::connection::{Login, connect};
-use crate::error::{Error, Result};
-
-const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
+use super::connection::{Login, RESPONSE_TIMEOUT, connect};
+use crate::error::Result;
 
 pub struct Inbox {
     pub changed: bool,
@@ -20,22 +18,7 @@ pub async fn wait_for_change(
     seen_uid_next: Option<u32>,
     idle_for: Duration,
 ) -> Result<Inbox> {
-    timeout(
-        idle_for + RESPONSE_TIMEOUT,
-        watch(host, port, login, seen_uid_next, idle_for),
-    )
-    .await
-    .map_err(|_| Error::Unreachable(io::ErrorKind::TimedOut.into()))?
-}
-
-async fn watch(
-    host: &str,
-    port: u16,
-    login: Login<'_>,
-    seen_uid_next: Option<u32>,
-    idle_for: Duration,
-) -> Result<Inbox> {
-    let mut session = connect(host, port, login).await?;
+    let mut session = connect(host, port, login, idle_for + RESPONSE_TIMEOUT).await?;
     let uid_next = session.select("INBOX").await?.uid_next;
     if seen_uid_next.is_some() && seen_uid_next != uid_next {
         session.logout().await.ok();
@@ -48,7 +31,9 @@ async fn watch(
     idle.init().await?;
     let response = {
         let (wait, _stop) = idle.wait_with_timeout(idle_for);
-        wait.await?
+        timeout(idle_for, wait)
+            .await
+            .unwrap_or(Ok(IdleResponse::Timeout))?
     };
     let mut session = idle.done().await?;
     let uid_next = session.select("INBOX").await?.uid_next;
