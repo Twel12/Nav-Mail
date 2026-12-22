@@ -160,7 +160,7 @@ export function App() {
 
   const resume = async (message: Unsent) => {
     const { from, draft, threadId } = message;
-    const id = message.draftId ?? (await mailbox.saveDraft(from, draft, threadId));
+    const id = (await mailbox.saveDraft(from, draft, threadId, message.draftId)) ?? message.draftId;
     const saved: ResumableDraft = {
       id,
       to: parseAddresses(draft.to),
