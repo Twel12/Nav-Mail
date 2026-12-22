@@ -100,6 +100,7 @@ pub fn run() {
             commands::remove_account,
             commands::list_labels,
             commands::list_threads,
+            commands::list_threads_by_id,
             commands::sync_now,
             commands::search,
             commands::load_thread,

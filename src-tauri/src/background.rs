@@ -12,7 +12,7 @@ use tokio::task::JoinSet;
 use crate::{
     error::{Error, Result},
     notifications,
-    remote::{self, NewMail},
+    remote::{self, Changes, NewMail},
     scheduled, session,
     settings::SettingsStore,
     snooze,
@@ -155,7 +155,7 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
                 {
                     notify(app, &synced.new_mail);
                 }
-                finished(app, mailbox, synced.changed)?;
+                finished(app, mailbox, &synced.changes)?;
             }
             Err(error) => {
                 eprintln!("sync failed for {account}: {error:?}");
@@ -168,7 +168,7 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
         return Ok(());
     };
     match remote::backfill(mailbox).await {
-        Ok(true) => finished(app, mailbox, true)?,
+        Ok(true) => finished(app, mailbox, &Changes::All)?,
         Ok(false) => {}
         Err(error) => eprintln!("backfill failed for {account}: {error:?}"),
     }
@@ -186,7 +186,7 @@ async fn send_scheduled(app: &AppHandle, mailbox: &Mailbox, now: i64) {
     match scheduled::send_due(mailbox, now).await {
         Ok(0) => {}
         Ok(_) => {
-            if let Err(error) = finished(app, mailbox, true) {
+            if let Err(error) = finished(app, mailbox, &Changes::All) {
                 eprintln!("could not report scheduled mail: {error}");
             }
         }
@@ -204,7 +204,7 @@ async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
             if app.state::<SettingsStore>().get().notify {
                 notifications::show(app, "Back from snooze", &woken.join("\n"));
             }
-            if let Err(error) = finished(app, mailbox, true) {
+            if let Err(error) = finished(app, mailbox, &Changes::All) {
                 eprintln!("could not report snoozed mail: {error}");
             }
         }
@@ -215,10 +215,10 @@ async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
     }
 }
 
-fn finished(app: &AppHandle, mailbox: &Mailbox, changed: bool) -> tauri::Result<()> {
+fn finished(app: &AppHandle, mailbox: &Mailbox, changes: &Changes) -> tauri::Result<()> {
     app.emit(
         "sync-finished",
-        json!({ "account": mailbox.account.id, "changed": changed }),
+        json!({ "account": mailbox.account.id, "changes": changes }),
     )
 }
 

@@ -17,7 +17,7 @@ import { addImapAccount, removeAccount, type Session, signIn } from "./session";
 
 interface SyncFinished {
   account: string;
-  changed: boolean;
+  changes: { kind: "nothing" } | { kind: "threads"; ids: string[] } | { kind: "all" };
 }
 
 interface SyncFailed {
@@ -48,6 +48,20 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
           threads.map((thread) => tagThread(id, thread)),
         ),
       ),
+    listThreadsById: (threadIds) => {
+      const byAccount = new Map<string, string[]>();
+      for (const threadId of threadIds) {
+        const { account, id } = splitId(threadId);
+        byAccount.set(account, [...(byAccount.get(account) ?? []), id]);
+      }
+      return Promise.all(
+        [...byAccount].map(([account, ids]) =>
+          invoke<StoredThread[]>("list_threads_by_id", { account, ids }).then((threads) =>
+            threads.map((thread) => tagThread(account, thread)),
+          ),
+        ),
+      ).then((lists) => lists.flat());
+    },
     search: (query) =>
       perAccount(({ id }) =>
         invoke<StoredThread[]>("search", { account: id, query }).then((threads) =>
@@ -177,8 +191,12 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         }),
         listen<SyncFinished>("sync-finished", ({ payload }) => {
           if (!accountWith(payload.account)) return;
-          settle(payload.account, { state: "idle" });
-          if (payload.changed) listener.onChanged();
+          const { account, changes } = payload;
+          settle(account, { state: "idle" });
+          if (changes.kind === "all") listener.onChanged();
+          if (changes.kind === "threads") {
+            listener.onChanged(changes.ids.map((id) => tagId(account, id)));
+          }
         }),
         listen<SyncFailed>("sync-failed", ({ payload }) => {
           const account = accountWith(payload.account);

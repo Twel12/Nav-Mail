@@ -12,7 +12,7 @@ use super::{
 use crate::{
     error::Result,
     model::{Category, Folder, Message, Thread, ThreadChange},
-    remote::{KEEP_UNOPENED, NewMail, Synced},
+    remote::{Changes, KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
 
@@ -46,7 +46,7 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
     let walked = walk(imap, store, &mut pass).await;
     let threads = finish(store, &pass)?;
     walked?;
-    let changed = !pass.touched.is_empty();
+    let changes = Changes::from(pass.touched.iter().cloned().collect::<Vec<_>>());
     let junk = from_blocked(&pass.new_inbox, &threads, &store.blocked_senders()?);
     let to_spam = ThreadChange {
         folder: Some(Folder::Spam),
@@ -61,7 +61,7 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
         .collect();
     let new_mail = notable(&pass.new_inbox, &wanted, me);
     store.prune_bodies(KEEP_UNOPENED)?;
-    Ok(Synced { changed, new_mail })
+    Ok(Synced { changes, new_mail })
 }
 
 async fn walk(imap: &Imap, store: &Store, pass: &mut Pass) -> Result<()> {

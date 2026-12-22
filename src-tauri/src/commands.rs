@@ -75,6 +75,18 @@ pub fn list_threads(state: AppStateRef, account: String) -> Result<Vec<Thread>> 
 }
 
 #[tauri::command]
+pub fn list_threads_by_id(
+    state: AppStateRef,
+    account: String,
+    ids: Vec<String>,
+) -> Result<Vec<Thread>> {
+    let store = &state.mailbox(&account)?.store;
+    ids.iter()
+        .filter_map(|id| store.thread_without_bodies(id).transpose())
+        .collect()
+}
+
+#[tauri::command]
 pub async fn sync_now(app: AppHandle) -> Result<()> {
     background::sync_all(&app).await
 }

@@ -30,6 +30,21 @@ describe("mailboxReducer", () => {
     expect(mailboxReducer(state, { type: "upsert", thread: added }).threads[0]).toBe(added);
   });
 
+  it("replaces only the changed threads and drops the ones that are gone", () => {
+    const third = makeThread();
+    const start: MailboxState = { threads: [thread, other, third], opened: [] };
+    const arrived = makeThread();
+    const renamed = { ...withoutBodies(thread), subject: "Renamed" };
+    const next = mailboxReducer(start, {
+      type: "replace",
+      ids: [thread.id, other.id, arrived.id],
+      threads: [renamed, arrived],
+    });
+    expect(next.threads.map((t) => t.id)).toEqual([arrived.id, thread.id, third.id]);
+    expect(next.threads[1]).toEqual({ ...thread, subject: "Renamed" });
+    expect(next.threads[2]).toBe(third);
+  });
+
   it("adds found threads and refreshes known ones without dropping bodies", () => {
     const found = makeThread();
     const renamed = { ...withoutBodies(thread), subject: "Renamed" };

@@ -10,7 +10,7 @@ use crate::{
     error::{Error, Result},
     mime::{embed_image, is_calendar_file, references_image},
     model::{Attachment, Body, Folder, Thread},
-    remote::{KEEP_UNOPENED, NewMail, Synced},
+    remote::{Changes, KEEP_UNOPENED, NewMail, Synced},
     store::Store,
 };
 
@@ -27,28 +27,27 @@ pub async fn sync(gmail: &Arc<Gmail>, store: &Store) -> Result<Synced> {
     let profile = gmail.profile().await?;
     store.replace_labels(&user_labels(gmail.labels().await?.labels))?;
     let mut new_mail = Vec::new();
-    let changed = match store.history_id()? {
+    let changes = match store.history_id()? {
         Some(start) => match gmail.changes_since(&start).await {
             Ok(changes) => {
-                let changed = !changes.thread_ids.is_empty();
-                let threads = refresh(gmail, store, changes.thread_ids).await?;
+                let threads = refresh(gmail, store, changes.thread_ids.clone()).await?;
                 new_mail = notable(&changes.added, &threads);
-                changed
+                Changes::from(changes.thread_ids)
             }
             Err(Error::HistoryExpired) => {
                 full_sync(gmail, store).await?;
-                true
+                Changes::All
             }
             Err(error) => return Err(error),
         },
         None => {
             full_sync(gmail, store).await?;
-            true
+            Changes::All
         }
     };
     store.set_history_id(&profile.history_id)?;
     store.prune_bodies(KEEP_UNOPENED)?;
-    Ok(Synced { changed, new_mail })
+    Ok(Synced { changes, new_mail })
 }
 
 fn notable(added: &[AddedMessage], threads: &[Thread]) -> Vec<NewMail> {

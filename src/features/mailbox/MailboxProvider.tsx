@@ -20,7 +20,7 @@ import {
   ThreadOperationsContext,
   type Unsent,
 } from "./mailboxContext";
-import { mailboxReducer } from "./mailboxReducer";
+import { type MailboxAction, mailboxReducer } from "./mailboxReducer";
 import { canReportSpam, unreadCount } from "./selectors";
 import { scheduledThread } from "./scheduled";
 import { setGmailSignature, signatureFor, signed, unsigned } from "./signatures";
@@ -56,20 +56,20 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [unsent, setUnsent] = useState<Unsent | null>(null);
   const pending = useRef<{ message: Unsent; timer: ReturnType<typeof setTimeout> } | null>(null);
 
-  const refresh = useCallback(
-    () =>
+  const reload = useCallback(
+    (threads: () => Promise<MailboxAction>) =>
       idle()
         .then(() =>
           Promise.all([
-            backend.listThreads(),
+            threads(),
             backend.listLabels(),
             backend.listSnoozes(),
             backend.listScheduled(),
             backend.listMuted(),
           ]),
         )
-        .then(([nextThreads, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
-          dispatch({ type: "load", threads: nextThreads });
+        .then(([action, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
+          dispatch(action);
           setLabels(unlessSame(nextLabels));
           setSnoozes(unlessSame(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until]))));
           setScheduled(unlessSame(nextScheduled));
@@ -81,6 +81,19 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
           setLoaded(true);
         }),
     [backend, idle],
+  );
+
+  const refresh = useCallback(
+    () => reload(() => backend.listThreads().then((threads) => ({ type: "load", threads }))),
+    [backend, reload],
+  );
+
+  const refreshThreads = useCallback(
+    (ids: string[]) =>
+      reload(() =>
+        backend.listThreadsById(ids).then((threads) => ({ type: "replace", ids, threads })),
+      ),
+    [backend, reload],
   );
 
   const fail = useCallback(
@@ -95,9 +108,9 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     refresh().catch(fail);
     return backend.subscribe({
       onStatus: statusStore.set,
-      onChanged: () => refresh().catch(fail),
+      onChanged: (ids) => (ids ? refreshThreads(ids) : refresh()).catch(fail),
     });
-  }, [backend, refresh, fail, statusStore]);
+  }, [backend, refresh, refreshThreads, fail, statusStore]);
 
   useEffect(() => {
     for (const account of backend.accounts) {

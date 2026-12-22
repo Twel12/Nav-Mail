@@ -1,5 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
+use serde::Serialize;
+
 use crate::{
     error::{Error, Result},
     gmail::{self, Gmail},
@@ -27,8 +29,36 @@ pub struct NewMail {
     pub snippet: String,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "ids")]
+pub enum Changes {
+    Nothing,
+    Threads(Vec<String>),
+    All,
+}
+
+impl Changes {
+    pub fn add(&mut self, id: &str) {
+        match self {
+            Changes::Nothing => *self = Changes::Threads(vec![id.to_string()]),
+            Changes::Threads(ids) => ids.push(id.to_string()),
+            Changes::All => {}
+        }
+    }
+}
+
+impl From<Vec<String>> for Changes {
+    fn from(ids: Vec<String>) -> Self {
+        if ids.is_empty() {
+            Changes::Nothing
+        } else {
+            Changes::Threads(ids)
+        }
+    }
+}
+
 pub struct Synced {
-    pub changed: bool,
+    pub changes: Changes,
     pub new_mail: Vec<NewMail>,
 }
 
@@ -51,7 +81,7 @@ pub async fn sync(mailbox: &Mailbox) -> Result<Synced> {
         };
         if thread.folder == Folder::Inbox {
             apply(mailbox, id, &archive).await?;
-            synced.changed = true;
+            synced.changes.add(id);
         }
     }
     Ok(synced)
@@ -235,5 +265,36 @@ pub async fn unblock(mailbox: &Mailbox, email: &str) -> Result<()> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail.unblock_sender(email).await,
         Remote::Imap(_) => mailbox.store.unblock_sender(email),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn collects_changed_threads() {
+        let mut changes = Changes::from(Vec::new());
+        assert_eq!(changes, Changes::Nothing);
+        changes.add("a");
+        changes.add("b");
+        assert_eq!(changes, Changes::Threads(vec!["a".into(), "b".into()]));
+        let mut all = Changes::All;
+        all.add("a");
+        assert_eq!(all, Changes::All);
+    }
+
+    #[test]
+    fn tells_the_window_which_threads_changed() {
+        let json = |changes: Changes| serde_json::to_value(changes).unwrap();
+        assert_eq!(
+            json(Changes::Nothing),
+            serde_json::json!({ "kind": "nothing" })
+        );
+        assert_eq!(
+            json(Changes::Threads(vec!["a".into()])),
+            serde_json::json!({ "kind": "threads", "ids": ["a"] })
+        );
+        assert_eq!(json(Changes::All), serde_json::json!({ "kind": "all" }));
     }
 }

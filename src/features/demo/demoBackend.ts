@@ -48,6 +48,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     categories: demoCategories,
     listLabels: async () => demoLabels,
     listThreads: async () => threads,
+    listThreadsById: async (ids) => threads.filter((thread) => ids.includes(thread.id)),
     loadThread: async (id) => find(id),
     search: async (query) => {
       const q = query.toLowerCase();

@@ -20,7 +20,7 @@ export type SyncStatus =
 
 export interface SyncListener {
   onStatus: (status: SyncStatus) => void;
-  onChanged: () => void;
+  onChanged: (threadIds?: string[]) => void;
 }
 
 export interface MailBackend {
@@ -31,6 +31,7 @@ export interface MailBackend {
   categories: Category[];
   listLabels: () => Promise<Label[]>;
   listThreads: () => Promise<Thread[]>;
+  listThreadsById: (threadIds: string[]) => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
   search: (query: string) => Promise<Thread[]>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
