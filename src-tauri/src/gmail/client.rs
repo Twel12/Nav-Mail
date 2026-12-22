@@ -16,7 +16,7 @@ use crate::{
     auth::{self, Tokens, token_store},
     config::GoogleConfig,
     error::{Error, Result},
-    model::{Attachment, Category},
+    model::{Attachment, Category, Signature},
 };
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
@@ -274,7 +274,7 @@ impl Gmail {
         Ok(draft.message)
     }
 
-    pub async fn signature(&self) -> Result<String> {
+    pub async fn signature(&self) -> Result<Signature> {
         let list: SendAsList = self.get("/settings/sendAs", &()).await?;
         Ok(list.signature())
     }

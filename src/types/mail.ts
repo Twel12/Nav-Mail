@@ -100,6 +100,11 @@ export interface ScheduledMessage {
   sendAt: number;
 }
 
+export interface Signature {
+  text: string;
+  html: string;
+}
+
 export interface Snooze {
   threadId: string;
   until: number;

@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
-import type { Account, Label, SavedDraft, Snooze } from "@/types/mail";
+import type { Account, Label, SavedDraft, Signature, Snooze } from "@/types/mail";
 import { gmailCategories, gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import {
   type StoredScheduled,
@@ -138,7 +138,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         onProgress: channel,
       });
     },
-    gmailSignature: (account) => invoke<string>("gmail_signature", { account }),
+    gmailSignature: (account) => invoke<Signature>("gmail_signature", { account }),
     listBlocked: () =>
       perAccount(({ id }) =>
         invoke<string[]>("list_blocked", { account: id }).then((emails) =>

@@ -9,6 +9,7 @@ import type {
   ImapLogin,
   Label,
   SavedDraft,
+  Signature,
   Thread,
   ThreadChange,
   View,
@@ -59,7 +60,7 @@ export interface MailBackend {
     attachment: Attachment,
     onProgress: (downloaded: number) => void,
   ) => Promise<ArrayBuffer>;
-  gmailSignature: (account: string) => Promise<string>;
+  gmailSignature: (account: string) => Promise<Signature>;
   listBlocked: () => Promise<BlockedSender[]>;
   block: (account: string, email: string) => Promise<void>;
   unblock: (account: string, email: string) => Promise<void>;

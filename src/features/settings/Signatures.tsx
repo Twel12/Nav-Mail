@@ -1,29 +1,41 @@
 import { useState } from "react";
 import { Button } from "@/components/Button";
-import { setSignature, signatureFor } from "@/features/mailbox/signatures";
+import {
+  followGmailSignature,
+  ownSignature,
+  setGmailSignature,
+  setSignature,
+  useSignature,
+} from "@/features/mailbox/signatures";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { toCommandError } from "@/lib/errors";
 import type { Account } from "@/types/mail";
 
 function SignatureField({ account }: { account: Account }) {
   const { gmailSignature } = useMailbox();
-  const [signature, setValue] = useState(() => signatureFor(account.id));
-  const [importing, setImporting] = useState(false);
+  const { text } = useSignature(account.id);
+  const own = ownSignature(account.id);
+  const gmail = account.kind.type === "gmail";
+  const [loading, setLoading] = useState(false);
   const [note, setNote] = useState("");
 
-  const change = (value: string) => {
-    setSignature(account.id, value);
-    setValue(value);
-  };
-
-  const importFromGmail = () => {
-    setImporting(true);
+  const switchToGmail = () => {
+    setLoading(true);
     setNote("");
     gmailSignature(account.id)
       .then(
-        (found) => (found ? change(found) : setNote("Gmail has no signature for this account.")),
-        () => setNote("Couldn't load the signature from Gmail."),
+        (signature) => {
+          setGmailSignature(account.id, signature);
+          followGmailSignature(account.id);
+        },
+        (error) =>
+          setNote(
+            toCommandError(error).kind === "permission"
+              ? "Mail isn't allowed to read your Gmail settings. Remove this account and add it again to allow it."
+              : "Couldn't load the signature from Gmail.",
+          ),
       )
-      .finally(() => setImporting(false));
+      .finally(() => setLoading(false));
   };
 
   return (
@@ -32,8 +44,8 @@ function SignatureField({ account }: { account: Account }) {
         <label className="settings__title" htmlFor={`signature-${account.id}`}>
           {account.email}
         </label>
-        {account.kind.type === "gmail" && (
-          <Button onClick={importFromGmail} disabled={importing}>
+        {gmail && own !== undefined && (
+          <Button onClick={switchToGmail} disabled={loading}>
             Use Gmail signature
           </Button>
         )}
@@ -42,11 +54,23 @@ function SignatureField({ account }: { account: Account }) {
         id={`signature-${account.id}`}
         className="settings__input settings__textarea"
         rows={3}
-        placeholder="No signature"
-        value={signature}
-        onChange={(e) => change(e.target.value)}
+        placeholder={gmail && own === undefined ? "No signature in Gmail" : "No signature"}
+        value={own ?? text}
+        onChange={(e) => {
+          setNote("");
+          setSignature(account.id, e.target.value);
+        }}
       />
-      {note && <p className="settings__empty">{note}</p>}
+      {note ? (
+        <p className="settings__empty">{note}</p>
+      ) : (
+        gmail &&
+        own === undefined && (
+          <p className="settings__empty">
+            Synced from Gmail. Typing here replaces it with your own.
+          </p>
+        )
+      )}
     </div>
   );
 }

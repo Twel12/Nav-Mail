@@ -16,7 +16,7 @@ import { type Mailbox, MailboxContext, type ScheduledNotice, type Unsent } from 
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam, unreadCount } from "./selectors";
 import { scheduledThread } from "./scheduled";
-import { signatureFor, signed, unsigned } from "./signatures";
+import { setGmailSignature, signatureFor, signed, unsigned } from "./signatures";
 import { changeBack, sentBy, withCategory } from "./threads";
 import { undoSendSeconds } from "./undoSend";
 
@@ -81,6 +81,16 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       onChanged: () => refresh().catch(fail),
     });
   }, [backend, refresh, fail]);
+
+  useEffect(() => {
+    for (const account of backend.accounts) {
+      if (account.kind.type !== "gmail") continue;
+      backend.gmailSignature(account.id).then(
+        (signature) => setGmailSignature(account.id, signature),
+        () => {},
+      );
+    }
+  }, [backend]);
 
   useEffect(() => {
     backend.listBlocked().then(setBlocked, (error) => {

@@ -10,7 +10,7 @@ use crate::{
     mailto::PendingLinks,
     model::{
         Account, Attachment, Category, Draft, Folder, Label, SavedDraft, Scheduled, Servers,
-        Session, Snooze, Thread, ThreadChange,
+        Session, Signature, Snooze, Thread, ThreadChange,
     },
     remote, session,
     settings::{Settings, SettingsStore},
@@ -266,7 +266,7 @@ pub async fn read_attachment(
 }
 
 #[tauri::command]
-pub async fn gmail_signature(state: AppStateRef<'_>, account: String) -> Result<String> {
+pub async fn gmail_signature(state: AppStateRef<'_>, account: String) -> Result<Signature> {
     let mailbox = state.mailbox(&account)?;
     remote::signature(&mailbox).await
 }

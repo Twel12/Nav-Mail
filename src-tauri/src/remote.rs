@@ -5,7 +5,9 @@ use crate::{
     gmail::{self, Gmail},
     imap::{self, Imap, Inbox, Login},
     mime::Outgoing,
-    model::{Attachment, Category, Draft, Folder, Person, SavedDraft, Thread, ThreadChange},
+    model::{
+        Attachment, Category, Draft, Folder, Person, SavedDraft, Signature, Thread, ThreadChange,
+    },
     state::Mailbox,
 };
 
@@ -197,7 +199,7 @@ fn gmail_only(mailbox: &Mailbox) -> Result<&Gmail> {
     }
 }
 
-pub async fn signature(mailbox: &Mailbox) -> Result<String> {
+pub async fn signature(mailbox: &Mailbox) -> Result<Signature> {
     gmail_only(mailbox)?.signature().await
 }
 

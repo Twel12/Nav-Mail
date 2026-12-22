@@ -2,7 +2,7 @@ use mail_parser::decoders::html::html_to_text;
 use serde::Deserialize;
 
 use super::labels::{SPAM, TRASH};
-use crate::model::Category;
+use crate::model::{Category, Signature};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -181,12 +181,17 @@ pub struct SendAs {
 }
 
 impl SendAsList {
-    pub fn signature(&self) -> String {
-        self.send_as
+    pub fn signature(&self) -> Signature {
+        let html = self
+            .send_as
             .iter()
             .find(|send_as| send_as.is_primary)
-            .map(|send_as| html_to_text(&send_as.signature).trim().to_string())
-            .unwrap_or_default()
+            .map(|send_as| send_as.signature.trim().to_string())
+            .unwrap_or_default();
+        Signature {
+            text: html_to_text(&html).trim().to_string(),
+            html,
+        }
     }
 }
 
@@ -258,7 +263,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_primary_signature_as_text() {
+    fn reads_the_primary_signature() {
         let list: SendAsList = serde_json::from_str(
             r#"{"sendAs":[
                 {"sendAsEmail":"alias@example.com","signature":"<b>Alias</b>"},
@@ -266,13 +271,26 @@ mod tests {
             ]}"#,
         )
         .unwrap();
-        assert_eq!(list.signature(), "Alex Morgan\nDesigner, Example");
+        assert_eq!(
+            list.signature(),
+            Signature {
+                text: "Alex Morgan\nDesigner, Example".into(),
+                html: "<div dir=\"ltr\">Alex Morgan<div>Designer, <b>Example</b></div></div>"
+                    .into(),
+            }
+        );
     }
 
     #[test]
     fn has_no_signature_when_gmail_has_none() {
         let list: SendAsList = serde_json::from_str(r#"{"sendAs":[{"isPrimary":true}]}"#).unwrap();
-        assert_eq!(list.signature(), "");
+        assert_eq!(
+            list.signature(),
+            Signature {
+                text: String::new(),
+                html: String::new()
+            }
+        );
     }
 
     fn filter(json: &str) -> Filter {

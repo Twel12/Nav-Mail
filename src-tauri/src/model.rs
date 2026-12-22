@@ -138,6 +138,12 @@ pub struct Scheduled {
     pub send_at: i64,
 }
 
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Signature {
+    pub text: String,
+    pub html: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snooze {

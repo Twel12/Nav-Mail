@@ -134,7 +134,10 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       onProgress(attachment.size);
       return demoFile(attachment);
     },
-    gmailSignature: async () => "Alex Morgan\nProduct designer",
+    gmailSignature: async () => ({
+      text: "Alex Morgan\nProduct designer",
+      html: "<div>Alex Morgan</div><div>Product designer</div>",
+    }),
     listBlocked: async () => blocked,
     block: async (account, email) => {
       blocked = [...blocked, { account, email: email.toLowerCase() }];
