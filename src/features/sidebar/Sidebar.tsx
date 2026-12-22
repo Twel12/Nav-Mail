@@ -1,4 +1,4 @@
-import { Moon, Search, Settings, SquarePen, Sun } from "lucide-react";
+import { Search, Settings, SquarePen } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
@@ -7,7 +7,6 @@ import { keyLabel } from "@/lib/keys";
 import { unreadCount } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { viewSections } from "@/features/mailbox/views";
-import type { Theme } from "@/features/theme/useTheme";
 import type { View } from "@/types/mail";
 import { SidebarItem } from "./SidebarItem";
 import { SidebarResizer } from "./SidebarResizer";
@@ -18,17 +17,15 @@ import "./Sidebar.css";
 interface Props {
   activeView: View;
   open: boolean;
-  theme: Theme;
   onSelectView: (view: View) => void;
   onCompose: () => void;
   onSearch: () => void;
-  onToggleTheme: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
 
 export function Sidebar(props: Props) {
-  const { activeView, open, theme, onSelectView } = props;
+  const { activeView, open, onSelectView } = props;
   const mailbox = useMailbox();
   const { accounts, threads } = mailbox;
   const [width, setWidth] = useSidebarWidth();
@@ -83,11 +80,6 @@ export function Sidebar(props: Props) {
 
         <div className="sidebar__footer">
           <SyncStatusItem />
-          <SidebarItem
-            icon={theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-            name={theme === "dark" ? "Light mode" : "Dark mode"}
-            onClick={props.onToggleTheme}
-          />
           <SidebarItem
             icon={<Settings size={16} />}
             name="Settings"

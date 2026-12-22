@@ -236,11 +236,9 @@ export function App() {
           <Sidebar
             activeView={view}
             open={sidebarOpen}
-            theme={theme}
             onSelectView={selectView}
             onCompose={compose}
             onSearch={search}
-            onToggleTheme={toggleTheme}
             onOpenSettings={openSettings}
             onClose={() => setSidebarOpen(false)}
           />
