@@ -181,6 +181,13 @@ export function App() {
     if (message) resume(message);
   };
 
+  const openNotSent = () => {
+    const message = mailbox.notSent;
+    if (!message) return;
+    mailbox.dismissNotSent();
+    resume(message);
+  };
+
   const undoSchedule = () => {
     const notice = mailbox.scheduledNotice;
     if (!notice) return;
@@ -290,6 +297,14 @@ export function App() {
               duration={undoSendSeconds() * 1000}
               onAction={undoSend}
               onDismiss={noop}
+            />
+          ) : mailbox.notSent ? (
+            <Toast
+              key={mailbox.notSent.key}
+              message="Couldn't send your message."
+              action="Open"
+              onAction={openNotSent}
+              onDismiss={mailbox.dismissNotSent}
             />
           ) : mailbox.scheduledNotice ? (
             <Toast

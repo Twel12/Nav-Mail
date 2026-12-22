@@ -65,6 +65,8 @@ export interface Mailbox {
   ) => void;
   scheduledNotice: ScheduledNotice | null;
   dismissScheduled: () => void;
+  notSent: Unsent | null;
+  dismissNotSent: () => void;
   editScheduled: (id: string) => Promise<Unsent | undefined>;
   unschedule: (id: string) => void;
   saveDraft: (

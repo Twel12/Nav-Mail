@@ -48,6 +48,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [muted, setMuted] = useState<Set<string>>(new Set());
   const [scheduled, setScheduled] = useState<ScheduledMessage[]>([]);
   const [scheduledNotice, setScheduledNotice] = useState<ScheduledNotice | null>(null);
+  const [notSent, setNotSent] = useState<Unsent | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [statusStore] = useState(createStatusStore);
@@ -219,15 +220,28 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     [backend, fail],
   );
 
-  const schedule = (message: Unsent, sendAt: number, offline: boolean) => {
+  const keepUnsent = (message: Unsent, error: unknown) => {
+    fail(error);
     const { from, draft, threadId, draftId } = message;
-    const scheduling = backend.schedule(from, signed(draft, signatureFor(from)), threadId, sendAt);
-    Promise.all([scheduling, draftId && backend.deleteDraft(draftId)])
-      .then(([item]) => {
-        setScheduledNotice({ key: Date.now(), id: item.id, sendAt, offline });
+    backend
+      .saveDraft(from, draft, threadId, draftId)
+      .catch(() => draftId)
+      .then((id) => {
+        setNotSent({ ...message, key: Date.now(), draftId: id });
         return refresh();
       })
       .catch(fail);
+  };
+
+  const schedule = (message: Unsent, sendAt: number, offline: boolean) => {
+    const { from, draft, threadId, draftId } = message;
+    backend.schedule(from, signed(draft, signatureFor(from)), threadId, sendAt).then(
+      (item) => {
+        setScheduledNotice({ key: Date.now(), id: item.id, sendAt, offline });
+        (draftId ? backend.deleteDraft(draftId) : Promise.resolve()).then(refresh).catch(fail);
+      },
+      (error) => keepUnsent(message, error),
+    );
   };
 
   const sendNow = (message: Unsent) => {
@@ -243,7 +257,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         (thread) => {
           if (thread) dispatch({ type: "upsert", thread });
         },
-        (error) => (navigator.onLine ? fail(error) : schedule(message, Date.now(), true)),
+        (error) =>
+          navigator.onLine ? keepUnsent(message, error) : schedule(message, Date.now(), true),
       );
   };
 
@@ -254,6 +269,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   }, [backend, fail]);
 
   const dismissScheduled = useCallback(() => setScheduledNotice(null), []);
+  const dismissNotSent = useCallback(() => setNotSent(null), []);
 
   const editScheduled = useCallback(
     (id: string) =>
@@ -397,6 +413,8 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       schedule({ key: Date.now(), from, draft, threadId, draftId }, sendAt, false),
     scheduledNotice,
     dismissScheduled,
+    notSent,
+    dismissNotSent,
     editScheduled,
     unsent,
     undoSend: () => {
