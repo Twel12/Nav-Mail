@@ -77,7 +77,7 @@ export interface Mailbox {
   ) => Promise<string | undefined>;
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft | undefined>;
-  loadThread: (id: string) => void;
+  loadThread: (id: string) => Promise<void>;
   search: (query: string) => Promise<string[]>;
   saveAttachment: MailBackend["saveAttachment"];
   readAttachment: MailBackend["readAttachment"];

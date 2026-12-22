@@ -288,6 +288,13 @@
   color: var(--text-3);
 }
 
+.message__body--failed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-3);
+}
+
 .email-frame {
   margin: 0 0 24px;
 }

@@ -10,6 +10,7 @@ interface Props {
   account: Account;
   expanded: boolean;
   onToggle: () => void;
+  onRetry?: () => void;
   theme: Theme;
 }
 
@@ -33,7 +34,7 @@ function recipientTitle({ to, cc, bcc }: Message) {
     .join("\n");
 }
 
-export function MessageItem({ message, account, expanded, onToggle, theme }: Props) {
+export function MessageItem({ message, account, expanded, onToggle, onRetry, theme }: Props) {
   return (
     <div className="message">
       <button type="button" className="message__header" aria-expanded={expanded} onClick={onToggle}>
@@ -50,7 +51,9 @@ export function MessageItem({ message, account, expanded, onToggle, theme }: Pro
         </span>
         <span className="message__date">{formatFullDate(message.date)}</span>
       </button>
-      {expanded && <MessageBody message={message} account={account} theme={theme} />}
+      {expanded && (
+        <MessageBody message={message} account={account} onRetry={onRetry} theme={theme} />
+      )}
     </div>
   );
 }

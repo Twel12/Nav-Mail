@@ -44,6 +44,7 @@ export function ThreadView({
   const [toggled, setToggled] = useState<Set<string>>(() => new Set());
   const [replyMode, setReplyMode] = useState<ReplyMode | null>(resume ? "reply" : null);
   const [saved, setSaved] = useState(resume);
+  const [loadFailed, setLoadFailed] = useState(false);
   const draft = latestDraft(thread);
   const modes = (Object.keys(replyModes) as ReplyMode[]).filter(
     (mode) => mode !== "replyAll" || canReplyAll(thread, accountOf(accounts, thread)),
@@ -56,8 +57,8 @@ export function ThreadView({
   const missingBodies = needsBodies(thread);
 
   useEffect(() => {
-    if (missingBodies) loadThread(thread.id);
-  }, [thread.id, missingBodies, loadThread]);
+    if (missingBodies && !loadFailed) loadThread(thread.id).catch(() => setLoadFailed(true));
+  }, [thread.id, missingBodies, loadThread, loadFailed]);
 
   const lastId = lastMessage(thread).id;
   const isExpanded = (id: string) => (id === lastId) !== toggled.has(id);
@@ -138,6 +139,7 @@ export function ThreadView({
                 account={accountOf(accounts, thread)}
                 expanded={isExpanded(message.id)}
                 onToggle={() => toggle(message.id)}
+                onRetry={loadFailed ? () => setLoadFailed(false) : undefined}
                 theme={theme}
               />
             ))}

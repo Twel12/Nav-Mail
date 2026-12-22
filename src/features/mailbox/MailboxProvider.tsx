@@ -10,7 +10,7 @@ import {
 import { toCommandError } from "@/lib/errors";
 import { openExternal } from "@/lib/openExternal";
 import { keyedQueue } from "@/lib/keyedQueue";
-import type { BlockedSender, Label, ScheduledMessage, Thread, ThreadChange } from "@/types/mail";
+import type { BlockedSender, Label, ScheduledMessage, ThreadChange } from "@/types/mail";
 import type { MailBackend } from "./backend";
 import {
   type Mailbox,
@@ -196,14 +196,17 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     return filter;
   };
 
-  const upsert = useCallback(
-    (request: Promise<Thread>) => {
-      request.then((thread) => dispatch({ type: "upsert", thread })).catch(fail);
-    },
-    [fail],
+  const loadThread = useCallback(
+    (id: string) =>
+      backend.loadThread(id).then(
+        (thread) => dispatch({ type: "upsert", thread }),
+        (error) => {
+          fail(error);
+          throw error;
+        },
+      ),
+    [backend, fail],
   );
-
-  const loadThread = useCallback((id: string) => upsert(backend.loadThread(id)), [backend, upsert]);
 
   const search = useCallback(
     (query: string) =>
