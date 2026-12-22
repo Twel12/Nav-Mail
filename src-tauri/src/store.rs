@@ -303,6 +303,23 @@ impl Store {
         })
     }
 
+    pub fn add_threads(&self, threads: &[Thread]) -> Result<()> {
+        let rows = threads
+            .iter()
+            .map(|thread| Ok((thread, serde_json::to_string(thread)?)))
+            .collect::<Result<Vec<_>>>()?;
+        self.with(|db| {
+            let tx = db.transaction()?;
+            for (thread, data) in &rows {
+                tx.execute(
+                    "INSERT OR IGNORE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
+                    params![thread.id, thread.last_date(), data],
+                )?;
+            }
+            tx.commit()
+        })
+    }
+
     pub fn delete_threads(&self, ids: &[String]) -> Result<()> {
         self.with(|db| {
             let tx = db.transaction()?;
@@ -786,6 +803,22 @@ mod tests {
         let updated = store.thread("t").unwrap().unwrap();
         assert_eq!(updated.folder, Folder::Archive);
         assert!(!updated.unread);
+    }
+
+    #[test]
+    fn adding_threads_keeps_the_ones_already_stored() {
+        let store = Store::in_memory().unwrap();
+        store.upsert_threads(&[thread("t", 1, None)]).unwrap();
+        let change = ThreadChange {
+            folder: Some(Folder::Archive),
+            ..Default::default()
+        };
+        store.update_thread("t", &change).unwrap();
+        store
+            .add_threads(&[thread("t", 1, None), thread("new", 2, None)])
+            .unwrap();
+        assert_eq!(store.thread("t").unwrap().unwrap().folder, Folder::Archive);
+        assert!(store.thread("new").unwrap().is_some());
     }
 
     #[test]

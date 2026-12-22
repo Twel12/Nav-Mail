@@ -143,12 +143,16 @@ async fn read_attached_invites(gmail: &Gmail, thread: &mut Thread) -> Result<()>
 
 pub async fn search(gmail: &Arc<Gmail>, store: &Store, query: &str) -> Result<Vec<Thread>> {
     let ids = gmail.search_threads(query, SEARCH_LIMIT).await?;
-    let mut threads: Vec<Thread> = fetch(gmail, ids)
+    let found: Vec<Thread> = fetch(gmail, ids)
         .await?
         .into_iter()
         .flat_map(|(_, thread)| thread)
         .collect();
-    store.upsert_threads(&threads)?;
+    store.add_threads(&found)?;
+    let mut threads = Vec::new();
+    for thread in &found {
+        threads.extend(store.thread_without_bodies(&thread.id)?);
+    }
     threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
     Ok(threads)
 }
@@ -186,7 +190,7 @@ pub async fn backfill(gmail: &Arc<Gmail>, store: &Store) -> Result<bool> {
         .into_iter()
         .flat_map(|(_, t)| t)
         .collect::<Vec<_>>();
-    store.upsert_threads(&threads)?;
+    store.add_threads(&threads)?;
     let next = page.next_page_token.filter(|_| walked < BACKFILL_LIMIT);
     store.set_backfill(next.as_deref(), walked)?;
     Ok(!threads.is_empty())
