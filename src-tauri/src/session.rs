@@ -48,7 +48,7 @@ pub fn restore(state: &AppState) -> Result<Vec<Arc<Mailbox>>> {
                 eprintln!("keychain unavailable for {}: {error}", account.id);
                 waiting.push(account);
             }
-            Err(error) => return Err(error),
+            Err(error) => eprintln!("could not open {}: {error:?}", account.id),
         }
     }
     state.set_waiting(waiting);
