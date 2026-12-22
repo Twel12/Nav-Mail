@@ -38,32 +38,15 @@ struct Pass {
     touched: HashSet<String>,
     fetched: HashMap<String, Vec<Incoming>>,
     new_inbox: Vec<String>,
+    walked: Vec<(String, Option<Role>, MailboxState)>,
 }
 
 pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
-    let mut session = imap.connect().await?;
-    let listed = ops::list(&mut session).await?;
-    let roles = folders::detect(&listed);
-    let custom = folders::custom(&listed, &roles);
     let mut pass = Pass::default();
-    let kept = roles.values().chain(custom.iter().map(|label| &label.id));
-    for name in store.imap_mailbox_names()? {
-        if !kept.clone().any(|listed| *listed == name) {
-            pass.touched.extend(store.imap_forget_mailbox(&name)?);
-        }
-    }
-    for role in SYNCED {
-        if let Some(name) = roles.get(&role) {
-            sync_mailbox(&mut session, store, Some(role), name, &mut pass).await?;
-        }
-    }
-    for label in &custom {
-        sync_mailbox(&mut session, store, None, &label.id, &mut pass).await?;
-    }
-    store.replace_labels(&custom)?;
-    session.logout().await.ok();
+    let walked = walk(imap, store, &mut pass).await;
+    let threads = finish(store, &pass)?;
+    walked?;
     let changed = !pass.touched.is_empty();
-    let threads = rebuild(store, &pass)?;
     let junk = from_blocked(&pass.new_inbox, &threads, &store.blocked_senders()?);
     let to_spam = ThreadChange {
         folder: Some(Folder::Spam),
@@ -79,6 +62,38 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
     let new_mail = notable(&pass.new_inbox, &wanted, me);
     store.prune_bodies(KEEP_UNOPENED)?;
     Ok(Synced { changed, new_mail })
+}
+
+async fn walk(imap: &Imap, store: &Store, pass: &mut Pass) -> Result<()> {
+    let mut session = imap.connect().await?;
+    let listed = ops::list(&mut session).await?;
+    let roles = folders::detect(&listed);
+    let custom = folders::custom(&listed, &roles);
+    let kept = roles.values().chain(custom.iter().map(|label| &label.id));
+    for name in store.imap_mailbox_names()? {
+        if !kept.clone().any(|listed| *listed == name) {
+            pass.touched.extend(store.imap_forget_mailbox(&name)?);
+        }
+    }
+    for role in SYNCED {
+        if let Some(name) = roles.get(&role) {
+            sync_mailbox(&mut session, store, Some(role), name, pass).await?;
+        }
+    }
+    for label in &custom {
+        sync_mailbox(&mut session, store, None, &label.id, pass).await?;
+    }
+    store.replace_labels(&custom)?;
+    session.logout().await.ok();
+    Ok(())
+}
+
+fn finish(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
+    let threads = rebuild(store, pass)?;
+    for (name, role, state) in &pass.walked {
+        store.imap_save_mailbox(name, *role, *state)?;
+    }
+    Ok(threads)
 }
 
 async fn sync_mailbox(
@@ -135,7 +150,8 @@ async fn sync_mailbox(
         uid_next: selected.uid_next.unwrap_or(0).max(highest + 1),
         ..state
     };
-    store.imap_save_mailbox(name, role, state)
+    pass.walked.push((name.to_string(), role, state));
+    Ok(())
 }
 
 async fn refresh_flags(
@@ -381,8 +397,20 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
     if pending.is_empty() {
         return Ok(false);
     }
-    let mut session = imap.connect().await?;
     let mut pass = Pass::default();
+    let walked = walk_back(imap, store, pending, &mut pass).await;
+    finish(store, &pass)?;
+    walked?;
+    Ok(!pass.touched.is_empty())
+}
+
+async fn walk_back(
+    imap: &Imap,
+    store: &Store,
+    pending: Vec<(String, Role, MailboxState)>,
+    pass: &mut Pass,
+) -> Result<()> {
+    let mut session = imap.connect().await?;
     for (name, role, state) in pending {
         let selected = session.select(&name).await?;
         if selected.uid_validity != Some(state.uid_validity) {
@@ -390,15 +418,7 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
         }
         let older = ops::search(&mut session, &format!("UID 1:{}", state.oldest_uid - 1)).await?;
         let uids = &older[older.len().saturating_sub(BACKFILL_PAGE)..];
-        ingest(
-            &mut session,
-            store,
-            &name,
-            state.uid_validity,
-            uids,
-            &mut pass,
-        )
-        .await?;
+        ingest(&mut session, store, &name, state.uid_validity, uids, pass).await?;
         let state = MailboxState {
             oldest_uid: if older.len() > BACKFILL_PAGE {
                 uids[0]
@@ -408,11 +428,10 @@ pub async fn backfill(imap: &Imap, store: &Store) -> Result<bool> {
             walked: state.walked + uids.len() as u32,
             ..state
         };
-        store.imap_save_mailbox(&name, Some(role), state)?;
+        pass.walked.push((name, Some(role), state));
     }
     session.logout().await.ok();
-    rebuild(store, &pass)?;
-    Ok(!pass.touched.is_empty())
+    Ok(())
 }
 
 fn text_search(query: &str, literal: bool) -> String {
@@ -426,12 +445,30 @@ fn text_search(query: &str, literal: bool) -> String {
 }
 
 pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Thread>> {
+    let mut pass = Pass::default();
+    let mut found = HashSet::new();
+    let searched = search_mailboxes(imap, store, query, &mut pass, &mut found).await;
+    rebuild(store, &pass)?;
+    searched?;
+    let mut threads = Vec::new();
+    for id in found {
+        threads.extend(store.thread_without_bodies(&id)?);
+    }
+    threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
+    Ok(threads)
+}
+
+async fn search_mailboxes(
+    imap: &Imap,
+    store: &Store,
+    query: &str,
+    pass: &mut Pass,
+    found: &mut HashSet<String>,
+) -> Result<()> {
     let mut session = imap.connect().await?;
     let capabilities = session.capabilities().await?;
     let literal = capabilities.has_str("LITERAL+") || capabilities.has_str("LITERAL-");
     let criteria = text_search(query, literal);
-    let mut pass = Pass::default();
-    let mut found = HashSet::new();
     for (name, role) in store.imap_roles()? {
         let Some(state) = store.imap_mailbox(&name)? else {
             continue;
@@ -457,7 +494,7 @@ pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Threa
             &name,
             state.uid_validity,
             &missing,
-            &mut pass,
+            pass,
         )
         .await?;
         found.extend(
@@ -469,13 +506,7 @@ pub async fn search(imap: &Imap, store: &Store, query: &str) -> Result<Vec<Threa
         );
     }
     session.logout().await.ok();
-    rebuild(store, &pass)?;
-    let mut threads = Vec::new();
-    for id in found {
-        threads.extend(store.thread_without_bodies(&id)?);
-    }
-    threads.sort_by_key(|thread| std::cmp::Reverse(thread.last_date()));
-    Ok(threads)
+    Ok(())
 }
 
 #[cfg(test)]
