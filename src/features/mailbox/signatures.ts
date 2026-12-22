@@ -30,7 +30,9 @@ export function signatureFor(account: string): Signature {
     return { text, html: text && `<div>${escapeHtml(text).replaceAll("\n", "<br>")}</div>` };
   }
   const gmail = saved<Signature>(gmailKey)[account];
-  return gmail ? { text: gmail.text, html: `<div>${gmail.html}</div>` } : { text: "", html: "" };
+  return gmail?.html
+    ? { text: gmail.text, html: `<div>${gmail.html}</div>` }
+    : { text: "", html: "" };
 }
 
 export function setSignature(account: string, signature: string) {
@@ -67,16 +69,22 @@ function strip(content: string, before: string, marker: string, after: string) {
   return content.endsWith(after) ? content.slice(0, -after.length) : content;
 }
 
+function signedBody(body: string, text: string) {
+  if (!text) return body;
+  return insert(body, forwardMarker, `${text}\n\n`, body ? `${body}\n\n${text}` : text);
+}
+
+function unsignedBody(body: string, text: string) {
+  if (!text) return body;
+  if (body === text) return "";
+  return strip(body, `${text}\n\n`, forwardMarker, `\n\n${text}`);
+}
+
 export function signed(draft: Draft, { text, html }: Signature): Draft {
-  if (!text) return draft;
+  if (!html) return draft;
   return {
     ...draft,
-    body: insert(
-      draft.body,
-      forwardMarker,
-      `${text}\n\n`,
-      draft.body ? `${draft.body}\n\n${text}` : text,
-    ),
+    body: signedBody(draft.body, text),
     html:
       draft.html &&
       insert(draft.html, `<div>${forwardMarker}`, `${html}<br>`, `${draft.html}<br>${html}`),
@@ -84,10 +92,10 @@ export function signed(draft: Draft, { text, html }: Signature): Draft {
 }
 
 export function unsigned(draft: Draft, { text, html }: Signature): Draft {
-  if (!text) return draft;
+  if (!html) return draft;
   return {
     ...draft,
-    body: draft.body === text ? "" : strip(draft.body, `${text}\n\n`, forwardMarker, `\n\n${text}`),
+    body: unsignedBody(draft.body, text),
     html: draft.html && strip(draft.html, `${html}<br>`, `<div>${forwardMarker}`, `<br>${html}`),
   };
 }

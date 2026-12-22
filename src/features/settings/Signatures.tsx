@@ -13,7 +13,7 @@ import type { Account } from "@/types/mail";
 
 function SignatureField({ account }: { account: Account }) {
   const { gmailSignature } = useMailbox();
-  const { text } = useSignature(account.id);
+  const { text, html } = useSignature(account.id);
   const own = ownSignature(account.id);
   const gmail = account.kind.type === "gmail";
   const [loading, setLoading] = useState(false);
@@ -54,7 +54,13 @@ function SignatureField({ account }: { account: Account }) {
         id={`signature-${account.id}`}
         className="settings__input settings__textarea"
         rows={3}
-        placeholder={gmail && own === undefined ? "No signature in Gmail" : "No signature"}
+        placeholder={
+          gmail && own === undefined
+            ? html
+              ? "Your Gmail signature is an image"
+              : "No signature in Gmail"
+            : "No signature"
+        }
         value={own ?? text}
         onChange={(e) => {
           setNote("");

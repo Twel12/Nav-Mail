@@ -105,6 +105,22 @@ describe("signatures", () => {
     });
   });
 
+  it("sends a Gmail signature that is only a logo", () => {
+    const logo = '<img src="https://example.com/logo.png">';
+    setGmailSignature("a", { text: "", html: logo });
+    const result = signed(draft, signatureFor("a"));
+    expect(result).toMatchObject({
+      body: "See you soon",
+      html: `<p>See you soon</p><br><div>${logo}</div>`,
+    });
+    expect(unsigned(result, signatureFor("a"))).toEqual(draft);
+  });
+
+  it("has no signature when Gmail's is empty", () => {
+    setGmailSignature("a", { text: "", html: "" });
+    expect(signatureFor("a")).toEqual({ text: "", html: "" });
+  });
+
   it("puts the signature above a forward without a note", () => {
     const original = makeMessage();
     const body = forwardBody("", original, "Plans");
