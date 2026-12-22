@@ -90,7 +90,7 @@ export function App() {
   );
   const nav = useThreadNavigation(threads, (id) => {
     if (unreadOnly) setReadHere((ids) => [...ids, id]);
-    mailbox.setUnread(id, false);
+    if (mailbox.threads.find((thread) => thread.id === id)?.unread) mailbox.setUnread(id, false);
   });
   const selection = useSelection(threads);
   if (resumed && nav.openId !== resumed.threadId) setResumed(null);
