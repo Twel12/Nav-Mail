@@ -41,6 +41,20 @@ export function EmailFrame({ html, theme }: { html: string; theme: Theme }) {
         }),
       );
     });
+    doc.addEventListener("keydown", (event) => {
+      const forwarded = new KeyboardEvent("keydown", {
+        key: event.key,
+        code: event.code,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      frame.current!.dispatchEvent(forwarded);
+      if (forwarded.defaultPrevented) event.preventDefault();
+    });
     const { body, documentElement } = doc;
     const fit = () => {
       const needed = documentElement.clientWidth / body.scrollWidth;

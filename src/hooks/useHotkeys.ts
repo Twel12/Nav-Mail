@@ -11,6 +11,10 @@ function isTyping(target: EventTarget | null) {
   );
 }
 
+function holdsText(target: EventTarget | null) {
+  return isTyping(target) || target instanceof HTMLIFrameElement;
+}
+
 export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
@@ -18,7 +22,7 @@ export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
       if (e.metaKey || e.ctrlKey) {
         const key = e.key.toLowerCase();
         const handler = hotkeys[`mod+${key}`];
-        if (!handler || (textEditingKeys.has(key) && isTyping(e.target))) return;
+        if (!handler || (textEditingKeys.has(key) && holdsText(e.target))) return;
         e.preventDefault();
         handler();
         return;
