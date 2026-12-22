@@ -1,5 +1,5 @@
 import { Paperclip, Square, SquareCheck, Star } from "lucide-react";
-import { type MouseEvent, useEffect, useRef } from "react";
+import { memo, type MouseEvent, useEffect, useRef } from "react";
 import { LabelTag } from "@/components/LabelTag";
 import { cx } from "@/lib/cx";
 import { formatListDate, formatLaterTime } from "@/lib/format";
@@ -13,33 +13,36 @@ import {
 } from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
-import { useMailbox } from "@/features/mailbox/useMailbox";
-import type { Thread } from "@/types/mail";
+import type { Account, Label, Thread } from "@/types/mail";
+
+export interface RowHandlers {
+  click: (event: MouseEvent, id: string) => void;
+  check: (event: MouseEvent, id: string) => void;
+  menu: (event: MouseEvent, id: string) => void;
+  action: (threads: Thread[], action: ThreadAction) => void;
+}
 
 interface Props {
   thread: Thread;
+  accounts: Account[];
+  labels: Label[];
   selected: boolean;
   checked: boolean;
   open: boolean;
   menuOpen: boolean;
-  onClick: (event: MouseEvent) => void;
-  onCheck: (event: MouseEvent) => void;
-  onAction: (threads: Thread[], action: ThreadAction) => void;
-  onContextMenu: (event: MouseEvent) => void;
+  handlers: RowHandlers;
 }
 
-export function ThreadRow({
+export const ThreadRow = memo(function ThreadRow({
   thread,
+  accounts,
+  labels,
   selected,
   checked,
   open,
   menuOpen,
-  onClick,
-  onCheck,
-  onAction,
-  onContextMenu,
+  handlers,
 }: Props) {
-  const { accounts, labels } = useMailbox();
   const ref = useRef<HTMLDivElement>(null);
   const last = lastMessage(thread);
   const sentCount = thread.messages.filter((message) => !message.draft).length;
@@ -61,8 +64,8 @@ export function ThreadRow({
         open && "is-open",
         menuOpen && "is-menu-open",
       )}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
+      onClick={(e) => handlers.click(e, thread.id)}
+      onContextMenu={(e) => handlers.menu(e, thread.id)}
     >
       <span className="thread-row__lead">
         <span className="thread-row__dot" />
@@ -74,7 +77,7 @@ export function ThreadRow({
           className="thread-row__check"
           onClick={(e) => {
             e.stopPropagation();
-            onCheck(e);
+            handlers.check(e, thread.id);
           }}
         >
           {checked ? <SquareCheck size={16} /> : <Square size={16} />}
@@ -111,8 +114,8 @@ export function ThreadRow({
         threads={[thread]}
         iconSize={15}
         className="thread-row__actions"
-        onAction={onAction}
+        onAction={handlers.action}
       />
     </div>
   );
-}
+});

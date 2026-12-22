@@ -80,7 +80,11 @@ export function recipientSuggestions(people: Person[], value: string) {
 }
 
 export function threadsInView(threads: Thread[], view: View) {
-  return threads.filter(view.matches).sort((a, b) => lastMessage(b).date - lastMessage(a).date);
+  return threads
+    .filter(view.matches)
+    .map((thread) => ({ thread, date: lastMessage(thread).date }))
+    .sort((a, b) => b.date - a.date)
+    .map(({ thread }) => thread);
 }
 
 export function unreadCount(threads: Thread[], view: View) {
@@ -91,7 +95,9 @@ export function groupByDate(threads: Thread[]) {
   const groups = new Map<string, Thread[]>();
   for (const thread of threads) {
     const group = dateGroup(lastMessage(thread).date);
-    groups.set(group, [...(groups.get(group) ?? []), thread]);
+    const items = groups.get(group);
+    if (items) items.push(thread);
+    else groups.set(group, [thread]);
   }
   return [...groups];
 }

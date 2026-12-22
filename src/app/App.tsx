@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Toast } from "@/components/Toast";
 import { type Hotkeys, useHotkeys } from "@/hooks/useHotkeys";
 import { CommandPalette } from "@/features/command-palette/CommandPalette";
@@ -80,8 +80,13 @@ export function App() {
   const [readHere, setReadHere] = useState<string[]>([]);
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  const threads = threadsInView(mailbox.threads, view).filter(
-    (thread) => !unreadOnly || thread.unread || readHere.includes(thread.id),
+  const inView = useMemo(() => threadsInView(mailbox.threads, view), [mailbox.threads, view]);
+  const threads = useMemo(
+    () =>
+      unreadOnly
+        ? inView.filter((thread) => thread.unread || readHere.includes(thread.id))
+        : inView,
+    [inView, unreadOnly, readHere],
   );
   const nav = useThreadNavigation(threads, (id) => {
     if (unreadOnly) setReadHere((ids) => [...ids, id]);

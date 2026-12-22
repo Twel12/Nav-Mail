@@ -1,5 +1,5 @@
 import { Search, Settings, SquarePen } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
@@ -27,8 +27,19 @@ interface Props {
 export function Sidebar(props: Props) {
   const { activeView, open, onSelectView } = props;
   const mailbox = useMailbox();
-  const { accounts, threads } = mailbox;
+  const { accounts } = mailbox;
   const [width, setWidth] = useSidebarWidth();
+  const sections = useMemo(
+    () =>
+      viewSections(mailbox).map((section) => ({
+        title: section.title,
+        views: section.views.map((view) => ({
+          view,
+          unread: section.showUnread ? unreadCount(mailbox.threads, view) : 0,
+        })),
+      })),
+    [mailbox],
+  );
 
   return (
     <>
@@ -57,23 +68,20 @@ export function Sidebar(props: Props) {
             <kbd>{keyLabel("mod+k")}</kbd>
           </SidebarItem>
 
-          {viewSections(mailbox).map((section) => (
+          {sections.map((section) => (
             <section key={section.title}>
               <h2 className="sidebar__section">{section.title}</h2>
-              {section.views.map((view) => {
-                const unread = section.showUnread ? unreadCount(threads, view) : 0;
-                return (
-                  <SidebarItem
-                    key={view.id}
-                    icon={view.icon}
-                    name={view.name}
-                    active={view.id === activeView.id}
-                    onClick={() => onSelectView(view)}
-                  >
-                    {unread > 0 && <span className="sidebar-item__count">{unread}</span>}
-                  </SidebarItem>
-                );
-              })}
+              {section.views.map(({ view, unread }) => (
+                <SidebarItem
+                  key={view.id}
+                  icon={view.icon}
+                  name={view.name}
+                  active={view.id === activeView.id}
+                  onClick={() => onSelectView(view)}
+                >
+                  {unread > 0 && <span className="sidebar-item__count">{unread}</span>}
+                </SidebarItem>
+              ))}
             </section>
           ))}
         </nav>

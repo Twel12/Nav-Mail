@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { formatLaterTime } from "@/lib/format";
 import type { Account, Thread } from "@/types/mail";
-import type { Mailbox } from "./mailboxContext";
+import type { Mailbox, ThreadOperations } from "./mailboxContext";
 import { accountOf, canReportSpam, correspondent } from "./selectors";
 
 export interface ThreadAction {
@@ -52,10 +52,7 @@ export interface ThreadAction {
 const conversations = (count: number) =>
   `${count} ${count === 1 ? "conversation" : "conversations"}`;
 
-type Operations = Pick<
-  Mailbox,
-  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred" | "unschedule"
-> & { pickSnooze: (threads: Thread[]) => void };
+type Operations = ThreadOperations & { pickSnooze: (threads: Thread[]) => void };
 
 const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>> = {
   trash: ["Restore", Undo2],

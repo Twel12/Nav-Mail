@@ -10,7 +10,7 @@ import type {
   Thread,
   View,
 } from "@/types/mail";
-import type { MailBackend, SyncStatus } from "./backend";
+import type { MailBackend } from "./backend";
 import type { ThreadState } from "./threads";
 
 export interface Unsent {
@@ -37,7 +37,6 @@ export interface Mailbox {
   categories: Category[];
   threads: Thread[];
   loaded: boolean;
-  status: SyncStatus;
   blocked: BlockedSender[];
   archive: (id: string) => void;
   trash: (id: string) => void;
@@ -87,4 +86,10 @@ export interface Mailbox {
   removeAccount?: (account: string) => void;
 }
 
+export type ThreadOperations = Pick<
+  Mailbox,
+  "archive" | "trash" | "reportSpam" | "moveToInbox" | "setUnread" | "setStarred" | "unschedule"
+>;
+
 export const MailboxContext = createContext<Mailbox | null>(null);
+export const ThreadOperationsContext = createContext<ThreadOperations | null>(null);

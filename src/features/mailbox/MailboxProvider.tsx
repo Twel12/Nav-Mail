@@ -11,14 +11,27 @@ import { toCommandError } from "@/lib/errors";
 import { openExternal } from "@/lib/openExternal";
 import { keyedQueue } from "@/lib/keyedQueue";
 import type { BlockedSender, Label, ScheduledMessage, Thread, ThreadChange } from "@/types/mail";
-import type { MailBackend, SyncStatus } from "./backend";
-import { type Mailbox, MailboxContext, type ScheduledNotice, type Unsent } from "./mailboxContext";
+import type { MailBackend } from "./backend";
+import {
+  type Mailbox,
+  MailboxContext,
+  type ScheduledNotice,
+  type ThreadOperations,
+  ThreadOperationsContext,
+  type Unsent,
+} from "./mailboxContext";
 import { mailboxReducer } from "./mailboxReducer";
 import { canReportSpam, unreadCount } from "./selectors";
 import { scheduledThread } from "./scheduled";
 import { setGmailSignature, signatureFor, signed, unsigned } from "./signatures";
 import { changeBack, sentBy, withCategory } from "./threads";
+import { createStatusStore, SyncStatusContext } from "./syncStatus";
 import { undoSendSeconds } from "./undoSend";
+
+const unlessSame =
+  <T,>(next: T) =>
+  (current: T) =>
+    JSON.stringify(current) === JSON.stringify(next) ? current : next;
 
 interface Props {
   backend: MailBackend;
@@ -37,7 +50,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [scheduledNotice, setScheduledNotice] = useState<ScheduledNotice | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<SyncStatus>({ state: "idle" });
+  const [statusStore] = useState(createStatusStore);
   const [blocked, setBlocked] = useState<BlockedSender[]>([]);
   const [{ enqueue, idle }] = useState(keyedQueue);
   const [unsent, setUnsent] = useState<Unsent | null>(null);
@@ -57,10 +70,14 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         )
         .then(([nextThreads, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
           dispatch({ type: "load", threads: nextThreads });
-          setLabels(nextLabels);
-          setSnoozes(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until])));
-          setScheduled(nextScheduled);
-          setMuted(new Set(nextMuted));
+          setLabels(unlessSame(nextLabels));
+          setSnoozes(unlessSame(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until]))));
+          setScheduled(unlessSame(nextScheduled));
+          setMuted((current) =>
+            current.size === nextMuted.length && nextMuted.every((id) => current.has(id))
+              ? current
+              : new Set(nextMuted),
+          );
           setLoaded(true);
         }),
     [backend, idle],
@@ -68,19 +85,19 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const fail = useCallback(
     (error: unknown) => {
-      setStatus({ state: "error", ...toCommandError(error) });
+      statusStore.set({ state: "error", ...toCommandError(error) });
       refresh().catch(() => {});
     },
-    [refresh],
+    [refresh, statusStore],
   );
 
   useEffect(() => {
     refresh().catch(fail);
     return backend.subscribe({
-      onStatus: setStatus,
+      onStatus: statusStore.set,
       onChanged: () => refresh().catch(fail),
     });
-  }, [backend, refresh, fail]);
+  }, [backend, refresh, fail, statusStore]);
 
   useEffect(() => {
     for (const account of backend.accounts) {
@@ -117,28 +134,37 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const inboxUnread = unreadCount(threads, inbox);
   useEffect(() => backend.showUnread(inboxUnread), [backend, inboxUnread]);
 
-  const setSnooze = (id: string, until?: number) =>
-    setSnoozes((current) => {
-      const next = { ...current };
-      if (until) next[id] = until;
-      else delete next[id];
-      return next;
-    });
+  const setSnooze = useCallback(
+    (id: string, until?: number) =>
+      setSnoozes((current) => {
+        const next = { ...current };
+        if (until) next[id] = until;
+        else delete next[id];
+        return next;
+      }),
+    [],
+  );
 
-  const setMutedFlag = (id: string, flag: boolean) =>
-    setMuted((current) => {
-      const next = new Set(current);
-      if (flag) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const setMutedFlag = useCallback(
+    (id: string, flag: boolean) =>
+      setMuted((current) => {
+        const next = new Set(current);
+        if (flag) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
 
-  const modify = (id: string, change: ThreadChange) => {
-    if (change.folder) setSnooze(id);
-    if (change.folder === "inbox") setMutedFlag(id, false);
-    dispatch({ type: "patch", id, change });
-    enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
-  };
+  const modify = useCallback(
+    (id: string, change: ThreadChange) => {
+      if (change.folder) setSnooze(id);
+      if (change.folder === "inbox") setMutedFlag(id, false);
+      dispatch({ type: "patch", id, change });
+      enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
+    },
+    [backend, enqueue, fail, setSnooze, setMutedFlag],
+  );
 
   const setBlockedFlag = (account: string, email: string, flag: boolean) => {
     const sender = { account, email: email.toLowerCase() };
@@ -218,22 +244,46 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const dismissScheduled = useCallback(() => setScheduledNotice(null), []);
 
-  const editScheduled = (id: string) =>
-    backend.cancelScheduled(id).then(
-      (item): Unsent => {
-        setScheduled((list) => list.filter((s) => s.id !== id));
-        return {
-          key: Date.now(),
-          from: item.account,
-          draft: unsigned(item.draft, signatureFor(item.account)),
-          threadId: item.threadId,
-        };
+  const editScheduled = useCallback(
+    (id: string) =>
+      backend.cancelScheduled(id).then(
+        (item): Unsent => {
+          setScheduled((list) => list.filter((s) => s.id !== id));
+          return {
+            key: Date.now(),
+            from: item.account,
+            draft: unsigned(item.draft, signatureFor(item.account)),
+            threadId: item.threadId,
+          };
+        },
+        (error) => {
+          fail(error);
+          return undefined;
+        },
+      ),
+    [backend, fail],
+  );
+
+  const operations = useMemo<ThreadOperations>(
+    () => ({
+      archive: (id) => modify(id, { folder: "archive" }),
+      trash: (id) => modify(id, { folder: "trash" }),
+      reportSpam: (id) => modify(id, { folder: "spam" }),
+      moveToInbox: (id) => modify(id, { folder: "inbox" }),
+      setUnread: (id, unread) => modify(id, { unread }),
+      setStarred: (id, starred) => modify(id, { starred }),
+      unschedule: (id) => {
+        editScheduled(id)
+          .then(
+            (message) =>
+              message && backend.saveDraft(message.from, message.draft, message.threadId),
+          )
+          .then(refresh)
+          .catch(fail);
       },
-      (error) => {
-        fail(error);
-        return undefined;
-      },
-    );
+    }),
+    [backend, modify, editScheduled, refresh, fail],
+  );
 
   const sendPending = () => {
     const held = pending.current;
@@ -253,13 +303,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     labels,
     threads,
     loaded,
-    status,
-    archive: (id) => modify(id, { folder: "archive" }),
-    trash: (id) => modify(id, { folder: "trash" }),
-    reportSpam: (id) => modify(id, { folder: "spam" }),
-    moveToInbox: (id) => modify(id, { folder: "inbox" }),
-    setUnread: (id, unread) => modify(id, { unread }),
-    setStarred: (id, starred) => modify(id, { starred }),
+    ...operations,
     snooze: (id, until) => {
       setSnooze(id, until);
       dispatch({ type: "patch", id, change: { folder: "archive" } });
@@ -343,14 +387,6 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     scheduledNotice,
     dismissScheduled,
     editScheduled,
-    unschedule: (id) => {
-      editScheduled(id)
-        .then(
-          (message) => message && backend.saveDraft(message.from, message.draft, message.threadId),
-        )
-        .then(refresh)
-        .catch(fail);
-    },
     unsent,
     undoSend: () => {
       const held = pending.current;
@@ -387,5 +423,11 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       }),
   };
 
-  return <MailboxContext.Provider value={mailbox}>{children}</MailboxContext.Provider>;
+  return (
+    <MailboxContext.Provider value={mailbox}>
+      <ThreadOperationsContext.Provider value={operations}>
+        <SyncStatusContext.Provider value={statusStore}>{children}</SyncStatusContext.Provider>
+      </ThreadOperationsContext.Provider>
+    </MailboxContext.Provider>
+  );
 }

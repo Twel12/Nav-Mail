@@ -8,7 +8,7 @@ import {
   SquarePen,
   X,
 } from "lucide-react";
-import { type MouseEvent, useCallback, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Layout } from "@/app/useLayout";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
@@ -20,7 +20,7 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Selection } from "@/features/mailbox/useSelection";
 import type { Thread, View } from "@/types/mail";
 import { ThreadContextMenu } from "./ThreadContextMenu";
-import { ThreadRow } from "./ThreadRow";
+import { type RowHandlers, ThreadRow } from "./ThreadRow";
 import { useRenderLimit } from "./useRenderLimit";
 import "./ThreadList.css";
 
@@ -55,7 +55,7 @@ export function ThreadList({
   unreadOnly,
   onToggleUnreadOnly,
 }: Props) {
-  const { loaded } = useMailbox();
+  const { loaded, accounts, labels } = useMailbox();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const menuThread = menu && threads.find((thread) => thread.id === menu.id);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -76,6 +76,26 @@ export function ThreadList({
     if (event.shiftKey) selection.extend(id);
     else selection.toggle(id);
   };
+
+  const latest = useRef({ onOpen, onAction, select });
+  useLayoutEffect(() => {
+    latest.current = { onOpen, onAction, select };
+  });
+  const handlers = useMemo<RowHandlers>(
+    () => ({
+      click: (event, id) => {
+        if (event.shiftKey || event.metaKey || event.ctrlKey) latest.current.select(event, id);
+        else latest.current.onOpen(id);
+      },
+      check: (event, id) => latest.current.select(event, id),
+      menu: (event, id) => {
+        event.preventDefault();
+        setMenu({ id, x: event.clientX, y: event.clientY });
+      },
+      action: (threads, action) => latest.current.onAction(threads, action),
+    }),
+    [],
+  );
 
   return (
     <section className={cx("thread-list", selecting && "is-selecting")}>
@@ -151,20 +171,13 @@ export function ThreadList({
               <ThreadRow
                 key={thread.id}
                 thread={thread}
+                accounts={accounts}
+                labels={labels}
                 selected={thread.id === selectedId}
                 checked={selection.isChecked(thread.id)}
                 open={thread.id === openId}
                 menuOpen={thread.id === menuThread?.id}
-                onClick={(event) => {
-                  if (event.shiftKey || event.metaKey || event.ctrlKey) select(event, thread.id);
-                  else onOpen(thread.id);
-                }}
-                onCheck={(event) => select(event, thread.id)}
-                onAction={onAction}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  setMenu({ id: thread.id, x: event.clientX, y: event.clientY });
-                }}
+                handlers={handlers}
               />
             ))}
           </div>

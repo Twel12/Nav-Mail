@@ -3,7 +3,7 @@ import { usePickSnooze } from "@/features/snooze/snoozeContext";
 import { cx } from "@/lib/cx";
 import type { Thread } from "@/types/mail";
 import { type ThreadAction, threadActions } from "./threadActions";
-import { useMailbox } from "./useMailbox";
+import { useThreadOperations } from "./useMailbox";
 import "./ThreadActionButtons.css";
 
 interface Props {
@@ -15,12 +15,12 @@ interface Props {
 }
 
 export function ThreadActionButtons({ threads, iconSize, className, hide = [], onAction }: Props) {
-  const mailbox = useMailbox();
+  const operations = useThreadOperations();
   const pickSnooze = usePickSnooze();
 
   return (
     <div className={cx("thread-actions", className)}>
-      {threadActions(threads, { ...mailbox, pickSnooze })
+      {threadActions(threads, { ...operations, pickSnooze })
         .filter((action) => !hide.includes(action.id))
         .map((action) => (
           <IconButton

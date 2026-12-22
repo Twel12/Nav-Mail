@@ -1,4 +1,5 @@
 import { CircleAlert, RefreshCw, WifiOff } from "lucide-react";
+import { useSyncStatus } from "@/features/mailbox/syncStatus";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useOnline } from "@/hooks/useOnline";
 import { cx } from "@/lib/cx";
@@ -14,7 +15,8 @@ const labels = {
 const icons = { idle: RefreshCw, syncing: RefreshCw, error: CircleAlert, offline: WifiOff };
 
 export function SyncStatusItem() {
-  const { status, sync } = useMailbox();
+  const { sync } = useMailbox();
+  const status = useSyncStatus();
   const online = useOnline();
   const unreachable = status.state === "error" && status.kind === "network";
   const state = !online || unreachable ? "offline" : status.state;
