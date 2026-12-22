@@ -27,7 +27,13 @@ Follow [Getting started](README.md#getting-started), then run the app with `npm 
 
 ## Versions
 
-Every pull request that changes the app bumps the version once, as its last commit, with the message `Bump version to X.Y.Z`. Use a patch bump for fixes and a minor bump for new features. Pull requests that only touch docs or CI don't bump.
+Every pull request that changes the app bumps the version once, as its last commit, with the message `Bump version to X.Y.Z`. Pick the size of the bump from the change:
+
+- **Patch** (0.7.1 → 0.7.2) for fixes and small tweaks.
+- **Minor** (0.7.2 → 0.8.0) for a new feature.
+- **Major** (0.8.0 → 1.0.0) only for a very large change, and only when the maintainer decides.
+
+Pull requests that only touch docs or CI don't bump.
 
 The version lives in six places, which must all match:
 
