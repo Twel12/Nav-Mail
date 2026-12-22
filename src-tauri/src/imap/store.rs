@@ -11,6 +11,7 @@ pub struct MailboxState {
     pub uid_next: u32,
     pub oldest_uid: u32,
     pub walked: u32,
+    pub modseq: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,7 +41,7 @@ impl Store {
     pub fn imap_mailbox(&self, name: &str) -> Result<Option<MailboxState>> {
         self.with(|db| {
             db.query_row(
-                "SELECT uid_validity, uid_next, oldest_uid, walked FROM imap_mailboxes WHERE name = ?1",
+                "SELECT uid_validity, uid_next, oldest_uid, walked, modseq FROM imap_mailboxes WHERE name = ?1",
                 [name],
                 |row| {
                     Ok(MailboxState {
@@ -48,6 +49,7 @@ impl Store {
                         uid_next: row.get(1)?,
                         oldest_uid: row.get(2)?,
                         walked: row.get(3)?,
+                        modseq: row.get::<_, i64>(4)? as u64,
                     })
                 },
             )
@@ -63,15 +65,16 @@ impl Store {
     ) -> Result<()> {
         self.with(|db| {
             db.execute(
-                "INSERT OR REPLACE INTO imap_mailboxes (name, role, uid_validity, uid_next, oldest_uid, walked)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT OR REPLACE INTO imap_mailboxes (name, role, uid_validity, uid_next, oldest_uid, walked, modseq)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     name,
                     role.map(Role::as_str),
                     state.uid_validity,
                     state.uid_next,
                     state.oldest_uid,
-                    state.walked
+                    state.walked,
+                    state.modseq as i64
                 ],
             )
             .map(drop)
@@ -197,6 +200,7 @@ mod tests {
             uid_next: 120,
             oldest_uid: 40,
             walked: 80,
+            modseq: 9_006_011_520_554_535,
         };
         store
             .imap_save_mailbox("Sent Messages", Some(Role::Sent), state)

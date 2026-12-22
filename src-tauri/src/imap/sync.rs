@@ -67,6 +67,7 @@ pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
 async fn walk(imap: &Imap, store: &Store, pass: &mut Pass) -> Result<()> {
     let mut session = imap.connect().await?;
     let listed = ops::list(&mut session).await?;
+    let condstore = session.capabilities().await?.has_str("CONDSTORE");
     let roles = folders::detect(&listed);
     let custom = folders::custom(&listed, &roles);
     let kept = roles.values().chain(custom.iter().map(|label| &label.id));
@@ -77,11 +78,11 @@ async fn walk(imap: &Imap, store: &Store, pass: &mut Pass) -> Result<()> {
     }
     for role in SYNCED {
         if let Some(name) = roles.get(&role) {
-            sync_mailbox(&mut session, store, Some(role), name, pass).await?;
+            sync_mailbox(&mut session, store, Some(role), name, condstore, pass).await?;
         }
     }
     for label in &custom {
-        sync_mailbox(&mut session, store, None, &label.id, pass).await?;
+        sync_mailbox(&mut session, store, None, &label.id, condstore, pass).await?;
     }
     store.replace_labels(&custom)?;
     session.logout().await.ok();
@@ -101,9 +102,14 @@ async fn sync_mailbox(
     store: &Store,
     role: Option<Role>,
     name: &str,
+    condstore: bool,
     pass: &mut Pass,
 ) -> Result<()> {
-    let selected = session.select(name).await?;
+    let selected = if condstore {
+        session.select_condstore(name).await?
+    } else {
+        session.select(name).await?
+    };
     let validity = selected.uid_validity.unwrap_or(0);
     let known = match store.imap_mailbox(name)? {
         Some(state) if state.uid_validity == validity => Some(state),
@@ -115,7 +121,8 @@ async fn sync_mailbox(
     };
     let state = match known {
         Some(state) => {
-            refresh_flags(session, store, name, pass).await?;
+            let since = (condstore && state.modseq > 0).then_some(state.modseq);
+            refresh_flags(session, store, name, since, pass).await?;
             let uids: Vec<u32> = ops::search(session, &format!("UID {}:*", state.uid_next))
                 .await?
                 .into_iter()
@@ -137,6 +144,7 @@ async fn sync_mailbox(
                 uid_next: 0,
                 oldest_uid: if all.len() > take { uids[0] } else { 1 },
                 walked: uids.len() as u32,
+                modseq: 0,
             }
         }
     };
@@ -148,6 +156,7 @@ async fn sync_mailbox(
         .unwrap_or(0);
     let state = MailboxState {
         uid_next: selected.uid_next.unwrap_or(0).max(highest + 1),
+        modseq: selected.highest_modseq.unwrap_or(0),
         ..state
     };
     pass.walked.push((name.to_string(), role, state));
@@ -158,26 +167,48 @@ async fn refresh_flags(
     session: &mut Connection,
     store: &Store,
     name: &str,
+    since: Option<u64>,
     pass: &mut Pass,
 ) -> Result<()> {
     let rows = store.imap_rows(name)?;
     let uids: Vec<u32> = rows.iter().map(|row| row.uid).collect();
+    let mut present = HashSet::new();
     let mut current: HashMap<u32, Fetched> = HashMap::new();
     for chunk in uids.chunks(FLAG_BATCH) {
-        let fetched = ops::fetch(session, &ops::uid_set(chunk), "(UID FLAGS)").await?;
+        let set = ops::uid_set(chunk);
+        let fetched = match since {
+            Some(modseq) => {
+                present.extend(ops::search(session, &format!("UID {set}")).await?);
+                ops::fetch(
+                    session,
+                    &set,
+                    &format!("(UID FLAGS) (CHANGEDSINCE {modseq})"),
+                )
+                .await?
+            }
+            None => {
+                let fetched = ops::fetch(session, &set, "(UID FLAGS)").await?;
+                present.extend(fetched.iter().map(|fetched| fetched.uid));
+                fetched
+            }
+        };
         current.extend(fetched.into_iter().map(|fetched| (fetched.uid, fetched)));
     }
     let mut gone = Vec::new();
     let mut changed = Vec::new();
     for row in rows {
-        match current.get(&row.uid) {
-            None => gone.push(row),
-            Some(now) if now.seen != row.seen || now.flagged != row.flagged => changed.push(Row {
+        if !present.contains(&row.uid) {
+            gone.push(row);
+            continue;
+        }
+        if let Some(now) = current.get(&row.uid)
+            && (now.seen != row.seen || now.flagged != row.flagged)
+        {
+            changed.push(Row {
                 seen: now.seen,
                 flagged: now.flagged,
                 ..row
-            }),
-            Some(_) => {}
+            });
         }
     }
     pass.touched

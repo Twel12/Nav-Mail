@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS imap_mailboxes (
     uid_validity INTEGER NOT NULL,
     uid_next INTEGER NOT NULL,
     oldest_uid INTEGER NOT NULL,
-    walked INTEGER NOT NULL
+    walked INTEGER NOT NULL,
+    modseq INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS imap_messages (
     mailbox TEXT NOT NULL,
@@ -104,6 +105,14 @@ impl Store {
 
     fn init(connection: Connection) -> Result<Self> {
         connection.execute_batch(SCHEMA)?;
+        if connection
+            .prepare("SELECT modseq FROM imap_mailboxes")
+            .is_err()
+        {
+            connection.execute_batch(
+                "ALTER TABLE imap_mailboxes ADD COLUMN modseq INTEGER NOT NULL DEFAULT 0",
+            )?;
+        }
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CACHE_VERSION {
             connection.execute_batch(&format!(
@@ -865,6 +874,20 @@ mod tests {
         assert_eq!(store.threads().unwrap().len(), 1);
         assert!(store.history_id().unwrap().is_none());
         assert!(store.account().unwrap().is_some());
+    }
+
+    #[test]
+    fn adds_the_change_counter_to_an_older_cache() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE imap_mailboxes (name TEXT PRIMARY KEY, role TEXT, uid_validity INTEGER NOT NULL,
+                 uid_next INTEGER NOT NULL, oldest_uid INTEGER NOT NULL, walked INTEGER NOT NULL);
+                 INSERT INTO imap_mailboxes VALUES ('INBOX', 'inbox', 7, 120, 40, 80);",
+            )
+            .unwrap();
+        let store = Store::init(connection).unwrap();
+        assert_eq!(store.imap_mailbox("INBOX").unwrap().unwrap().modseq, 0);
     }
 
     #[test]
