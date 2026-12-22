@@ -132,10 +132,10 @@ pub async fn send(
     draft: &Draft,
     thread_id: Option<&str>,
     draft_id: Option<&str>,
-) -> Result<Thread> {
+) -> Result<Option<Thread>> {
     let from = mailbox.account.person();
     let outgoing = outgoing(mailbox, &from, draft, thread_id)?;
-    match &mailbox.remote {
+    let filed = match &mailbox.remote {
         Remote::Gmail(gmail) => {
             let raw = outgoing.build()?;
             let sent = match draft_id {
@@ -144,8 +144,14 @@ pub async fn send(
             };
             gmail::load_full_thread(gmail, &mailbox.store, &sent.thread_id).await
         }
-        Remote::Imap(imap) => imap::send(imap, &mailbox.store, &outgoing, draft_id).await,
-    }
+        Remote::Imap(imap) => {
+            let raw = imap::send(imap, &outgoing).await?;
+            imap::file_sent(imap, &mailbox.store, &outgoing, &raw, draft_id).await
+        }
+    };
+    Ok(filed
+        .inspect_err(|error| eprintln!("sent, but could not file the message: {error:?}"))
+        .ok())
 }
 
 pub async fn save_draft(

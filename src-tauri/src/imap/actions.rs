@@ -278,12 +278,7 @@ pub async fn delete_draft(imap: &Imap, store: &Store, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn send(
-    imap: &Imap,
-    store: &Store,
-    outgoing: &Outgoing<'_>,
-    draft: Option<&str>,
-) -> Result<Thread> {
+pub async fn send(imap: &Imap, outgoing: &Outgoing<'_>) -> Result<String> {
     let raw = outgoing.build()?;
     imap.send(
         &outgoing.from.email,
@@ -291,6 +286,16 @@ pub async fn send(
         outgoing.build_without_bcc()?.as_bytes(),
     )
     .await?;
+    Ok(raw)
+}
+
+pub async fn file_sent(
+    imap: &Imap,
+    store: &Store,
+    outgoing: &Outgoing<'_>,
+    raw: &str,
+    draft: Option<&str>,
+) -> Result<Thread> {
     let roles = store.imap_roles()?;
     let mut session = imap.connect().await?;
     let sent = ensure(&mut session, &roles, Role::Sent).await?;
@@ -298,7 +303,7 @@ pub async fn send(
         .await?
         .is_empty()
     {
-        session.append(&sent, Some("(\\Seen)"), None, &raw).await?;
+        session.append(&sent, Some("(\\Seen)"), None, raw).await?;
     }
     if let (Some(old), Some(drafts)) = (draft, named(&roles, Role::Drafts)) {
         delete_by_id(&mut session, &drafts, old).await?;

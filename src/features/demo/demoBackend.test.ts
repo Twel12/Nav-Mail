@@ -31,11 +31,11 @@ describe("createDemoBackend", () => {
   it("appends replies to the thread", async () => {
     const thread = makeThread();
     const backend = createDemoBackend([thread]);
-    const replied = await backend.send(
+    const replied = (await backend.send(
       "demo",
       { ...draft, to: "Maya Chen <maya@example.com>" },
       thread.id,
-    );
+    ))!;
     const reply = replied.messages.at(-1)!;
     expect(replied.messages).toHaveLength(2);
     expect(reply.body?.text).toBe("Thanks!");
@@ -53,7 +53,7 @@ describe("demo drafts", () => {
     expect(thread.subject).toBe("Hello");
     expect(thread.messages).toHaveLength(1);
     expect((await backend.openDraft(thread.messages[0].id)).subject).toBe("Hello");
-    const sent = await backend.send("demo", { ...draft, to: "sam@example.com" }, undefined, id);
+    const sent = (await backend.send("demo", { ...draft, to: "sam@example.com" }, undefined, id))!;
     const threads = await backend.listThreads();
     expect(threads).toHaveLength(1);
     expect(sent.id).toBe(thread.id);

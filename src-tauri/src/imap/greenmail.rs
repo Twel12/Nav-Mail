@@ -418,7 +418,8 @@ async fn sends_replies(server: &mut Server) {
     let kickoff = server.thread("Project kickoff");
     let answer = draft("Re: Project kickoff", "See you Monday");
     let outgoing = Outgoing::new(&server.me, &answer).in_thread(&kickoff);
-    let sent = imap::send(&alex(), server.store(), &outgoing, None)
+    let raw = imap::send(&alex(), &outgoing).await.unwrap();
+    let sent = imap::file_sent(&alex(), server.store(), &outgoing, &raw, None)
         .await
         .unwrap();
     assert_eq!(sent.id, kickoff.id);

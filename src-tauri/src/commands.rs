@@ -186,7 +186,7 @@ pub async fn send_message(
     draft: Draft,
     thread_id: Option<String>,
     draft_id: Option<String>,
-) -> Result<Thread> {
+) -> Result<Option<Thread>> {
     let mailbox = state.mailbox(&account)?;
     remote::send(&mailbox, &draft, thread_id.as_deref(), draft_id.as_deref()).await
 }

@@ -46,7 +46,7 @@ export interface MailBackend {
     sendAt: number,
   ) => Promise<ScheduledMessage>;
   cancelScheduled: (id: string) => Promise<ScheduledMessage>;
-  send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread>;
+  send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread | null>;
   saveDraft: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft>;

@@ -203,7 +203,9 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
         message.draftId,
       )
       .then(
-        (thread) => dispatch({ type: "upsert", thread }),
+        (thread) => {
+          if (thread) dispatch({ type: "upsert", thread });
+        },
         (error) => (navigator.onLine ? fail(error) : schedule(message, Date.now(), true)),
       );
   };
@@ -328,7 +330,9 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     },
     respondToInvite: (from, draft) =>
       backend.send(from, draft).then(
-        (thread) => dispatch({ type: "upsert", thread }),
+        (thread) => {
+          if (thread) dispatch({ type: "upsert", thread });
+        },
         (error) => {
           fail(error);
           throw error;

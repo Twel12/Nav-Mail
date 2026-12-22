@@ -95,12 +95,12 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       );
     },
     send: (from, draft, threadId, draftId) =>
-      invoke<StoredThread>("send_message", {
+      invoke<StoredThread | null>("send_message", {
         account: from,
         draft,
         threadId: threadId && splitId(threadId).id,
         draftId: draftId && splitId(draftId).id,
-      }).then((thread) => tagThread(from, thread)),
+      }).then((thread) => thread && tagThread(from, thread)),
     saveDraft: (from, draft, threadId, draftId) =>
       invoke<string>("save_draft", {
         account: from,
