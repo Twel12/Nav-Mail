@@ -113,6 +113,10 @@ describe("neighbor", () => {
     expect(neighbor([a, b, c], c.id)).toBe(b);
   });
 
+  it("has no neighbor for a thread that is no longer in the list", () => {
+    expect(neighbor([a, b], c.id)).toBeUndefined();
+  });
+
   it("returns undefined for the only thread", () => {
     expect(neighbor([a], a.id)).toBeUndefined();
   });

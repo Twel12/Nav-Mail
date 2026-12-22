@@ -104,6 +104,7 @@ export function groupByDate(threads: Thread[]) {
 
 export function neighbor(threads: Thread[], id: string, leaving: Set<string> = new Set([id])) {
   const index = threads.findIndex((thread) => thread.id === id);
+  if (index === -1) return undefined;
   const staying = (thread: Thread) => !leaving.has(thread.id);
   return threads.slice(index + 1).find(staying) ?? threads.slice(0, index).reverse().find(staying);
 }
