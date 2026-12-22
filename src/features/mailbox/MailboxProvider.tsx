@@ -52,35 +52,33 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const [loaded, setLoaded] = useState(false);
   const [statusStore] = useState(createStatusStore);
   const [blocked, setBlocked] = useState<BlockedSender[]>([]);
-  const [{ enqueue, idle }] = useState(keyedQueue);
+  const [{ enqueue, settled }] = useState(keyedQueue);
   const [unsent, setUnsent] = useState<Unsent | null>(null);
   const pending = useRef<{ message: Unsent; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   const reload = useCallback(
     (threads: () => Promise<MailboxAction>) =>
-      idle()
-        .then(() =>
-          Promise.all([
-            threads(),
-            backend.listLabels(),
-            backend.listSnoozes(),
-            backend.listScheduled(),
-            backend.listMuted(),
-          ]),
-        )
-        .then(([action, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
-          dispatch(action);
-          setLabels(unlessSame(nextLabels));
-          setSnoozes(unlessSame(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until]))));
-          setScheduled(unlessSame(nextScheduled));
-          setMuted((current) =>
-            current.size === nextMuted.length && nextMuted.every((id) => current.has(id))
-              ? current
-              : new Set(nextMuted),
-          );
-          setLoaded(true);
-        }),
-    [backend, idle],
+      settled(() =>
+        Promise.all([
+          threads(),
+          backend.listLabels(),
+          backend.listSnoozes(),
+          backend.listScheduled(),
+          backend.listMuted(),
+        ]),
+      ).then(([action, nextLabels, nextSnoozes, nextScheduled, nextMuted]) => {
+        dispatch(action);
+        setLabels(unlessSame(nextLabels));
+        setSnoozes(unlessSame(Object.fromEntries(nextSnoozes.map((s) => [s.threadId, s.until]))));
+        setScheduled(unlessSame(nextScheduled));
+        setMuted((current) =>
+          current.size === nextMuted.length && nextMuted.every((id) => current.has(id))
+            ? current
+            : new Set(nextMuted),
+        );
+        setLoaded(true);
+      }),
+    [backend, settled],
   );
 
   const refresh = useCallback(

@@ -60,4 +60,18 @@ describe("keyedQueue", () => {
   it("is idle straight away when nothing is queued", async () => {
     await expect(keyedQueue().idle()).resolves.toBeUndefined();
   });
+
+  it("reads again when a task is queued while reading", async () => {
+    const { enqueue, settled } = keyedQueue();
+    let state = "inbox";
+    let reads = 0;
+    const read = () => {
+      reads++;
+      const seen = state;
+      if (reads === 1) enqueue("t1", async () => void (state = "archive"));
+      return Promise.resolve(seen);
+    };
+    await expect(settled(read)).resolves.toBe("archive");
+    expect(reads).toBe(2);
+  });
 });
