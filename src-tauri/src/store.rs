@@ -79,6 +79,13 @@ CREATE TABLE IF NOT EXISTS bodies (
 );
 ";
 
+const INDEXES: &str = "
+CREATE INDEX IF NOT EXISTS bodies_thread ON bodies (thread_id);
+CREATE INDEX IF NOT EXISTS bodies_opened ON bodies (opened);
+CREATE INDEX IF NOT EXISTS imap_messages_thread ON imap_messages (thread_id);
+CREATE INDEX IF NOT EXISTS imap_messages_message ON imap_messages (message_id);
+";
+
 const CACHE_VERSION: i64 = 13;
 
 pub struct Store {
@@ -104,6 +111,7 @@ impl Store {
             ))?;
             connection.execute_batch(SCHEMA)?;
         }
+        connection.execute_batch(INDEXES)?;
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -231,33 +239,29 @@ impl Store {
         let Some(mut thread) = self.thread_without_bodies(id)? else {
             return Ok(None);
         };
+        let rows: Vec<(String, String, Body)> = self.with(|db| {
+            db.prepare(
+                "SELECT message_id, attachments, text, html, calendar, unverified FROM bodies WHERE thread_id = ?1",
+            )?
+            .query_map([id], |row| {
+                let body = Body {
+                    text: row.get(2)?,
+                    html: row.get(3)?,
+                    attachments: Vec::new(),
+                    calendar: row.get(4)?,
+                    unverified: row.get(5)?,
+                };
+                Ok((row.get(0)?, row.get(1)?, body))
+            })?
+            .collect()
+        })?;
+        let mut bodies = HashMap::new();
+        for (message_id, attachments, mut body) in rows {
+            body.attachments = serde_json::from_str(&attachments)?;
+            bodies.insert(message_id, body);
+        }
         for message in &mut thread.messages {
-            let row = self.with(|db| {
-                db.query_row(
-                    "SELECT text, html, attachments, calendar, unverified FROM bodies WHERE message_id = ?1",
-                    [&message.id],
-                    |row| {
-                        Ok((
-                            row.get(0)?,
-                            row.get(1)?,
-                            row.get::<_, String>(2)?,
-                            row.get(3)?,
-                            row.get(4)?,
-                        ))
-                    },
-                )
-                .optional()
-            })?;
-            message.body = match row {
-                Some((text, html, attachments, calendar, unverified)) => Some(Body {
-                    text,
-                    html,
-                    attachments: serde_json::from_str(&attachments)?,
-                    calendar,
-                    unverified,
-                }),
-                None => None,
-            };
+            message.body = bodies.remove(&message.id);
         }
         Ok(Some(thread))
     }
@@ -323,16 +327,19 @@ impl Store {
     pub fn prune_bodies(&self, unopened_for: Duration) -> Result<()> {
         self.with(|db| {
             db.execute(
-                "DELETE FROM bodies WHERE opened < unixepoch() - ?1
-                 OR thread_id NOT IN (SELECT id FROM threads)",
+                "DELETE FROM bodies WHERE opened < unixepoch() - ?1",
                 [unopened_for.as_secs() as i64],
+            )?;
+            db.execute(
+                "DELETE FROM bodies WHERE thread_id NOT IN (SELECT id FROM threads)",
+                [],
             )
             .map(drop)
         })
     }
 
     pub fn update_thread(&self, id: &str, change: &ThreadChange) -> Result<()> {
-        if let Some(mut thread) = self.thread(id)? {
+        if let Some(mut thread) = self.thread_without_bodies(id)? {
             thread.apply(change);
             self.upsert_threads(&[thread])?;
         }
@@ -476,9 +483,23 @@ impl Store {
     }
 
     pub fn unschedule(&self, id: &str) -> Result<Option<Scheduled>> {
-        let found = self.scheduled()?.into_iter().find(|s| s.id == id);
-        self.with(|db| db.execute("DELETE FROM scheduled WHERE id = ?1", [id]))?;
-        Ok(found)
+        let row: Option<(Option<String>, String, i64)> = self.with(|db| {
+            db.query_row(
+                "DELETE FROM scheduled WHERE id = ?1 RETURNING thread_id, draft, send_at",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()
+        })?;
+        row.map(|(thread_id, draft, send_at)| {
+            Ok(Scheduled {
+                id: id.into(),
+                thread_id,
+                draft: serde_json::from_str(&draft)?,
+                send_at,
+            })
+        })
+        .transpose()
     }
 
     pub fn clear(&self) -> Result<()> {
@@ -765,6 +786,16 @@ mod tests {
         let updated = store.thread("t").unwrap().unwrap();
         assert_eq!(updated.folder, Folder::Archive);
         assert!(!updated.unread);
+    }
+
+    #[test]
+    fn changing_a_thread_does_not_count_as_opening_it() {
+        let store = Store::in_memory().unwrap();
+        store.upsert_threads(&[thread("t", 1, Some("a"))]).unwrap();
+        age_bodies(&store, 100);
+        store.update_thread("t", &ThreadChange::default()).unwrap();
+        store.prune_bodies(Duration::from_secs(50)).unwrap();
+        assert!(!store.thread("t").unwrap().unwrap().has_bodies());
     }
 
     #[test]
