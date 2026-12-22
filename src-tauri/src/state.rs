@@ -4,6 +4,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
+    time::Duration,
 };
 
 use reqwest::Client;
@@ -15,6 +16,8 @@ use crate::{
     remote::Remote,
     store::Store,
 };
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct Mailbox {
     pub account: Account,
@@ -59,7 +62,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(dir: PathBuf) -> Result<Self> {
         Ok(Self {
-            http: Client::new(),
+            http: Client::builder().connect_timeout(CONNECT_TIMEOUT).build()?,
             accounts: Accounts::open(dir.join("accounts.json"))?,
             dir,
             mailboxes: Mutex::new(Vec::new()),

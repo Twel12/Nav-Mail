@@ -21,6 +21,7 @@ use crate::{
 
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
 const UPLOAD: &str = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
+const API_TIMEOUT: Duration = Duration::from_secs(60);
 const METADATA_HEADERS: [&str; 11] = [
     "Subject",
     "From",
@@ -368,13 +369,23 @@ impl Gmail {
         path: &str,
         query: &(impl Serialize + ?Sized),
     ) -> Result<T> {
-        self.execute(self.http.get(format!("{API}{path}")).query(query))
-            .await
+        self.execute(
+            self.http
+                .get(format!("{API}{path}"))
+                .query(query)
+                .timeout(API_TIMEOUT),
+        )
+        .await
     }
 
     async fn post<T: DeserializeOwned>(&self, path: &str, body: &serde_json::Value) -> Result<T> {
-        self.execute(self.http.post(format!("{API}{path}")).json(body))
-            .await
+        self.execute(
+            self.http
+                .post(format!("{API}{path}"))
+                .json(body)
+                .timeout(API_TIMEOUT),
+        )
+        .await
     }
 
     async fn execute<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T> {

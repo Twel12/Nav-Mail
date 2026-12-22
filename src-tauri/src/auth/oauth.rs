@@ -1,4 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,7 @@ const USERINFO_URL: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 pub const MAIL_SCOPE: &str = "https://mail.google.com/";
 const SCOPES: &str = "openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic";
 const EXPIRY_MARGIN_SECS: i64 = 60;
+const TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Tokens {
@@ -133,6 +134,7 @@ pub async fn fetch_user(http: &Client, tokens: &Tokens) -> Result<Person> {
     let user: UserInfo = http
         .get(USERINFO_URL)
         .bearer_auth(&tokens.access_token)
+        .timeout(TIMEOUT)
         .send()
         .await?
         .error_for_status()?
@@ -145,7 +147,12 @@ pub async fn fetch_user(http: &Client, tokens: &Tokens) -> Result<Person> {
 }
 
 async fn request_token(http: &Client, form: &[(&str, &str)]) -> Result<TokenResponse> {
-    let response = http.post(TOKEN_URL).form(form).send().await?;
+    let response = http
+        .post(TOKEN_URL)
+        .form(form)
+        .timeout(TIMEOUT)
+        .send()
+        .await?;
     if response.status().is_success() {
         return Ok(response.json().await?);
     }

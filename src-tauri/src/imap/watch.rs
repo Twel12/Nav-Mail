@@ -1,9 +1,12 @@
-use std::time::Duration;
+use std::{io, time::Duration};
 
 use async_imap::extensions::idle::IdleResponse;
+use tokio::time::timeout;
 
 use super::connection::{Login, connect};
-use crate::error::Result;
+use crate::error::{Error, Result};
+
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct Inbox {
     pub changed: bool,
@@ -11,6 +14,21 @@ pub struct Inbox {
 }
 
 pub async fn wait_for_change(
+    host: &str,
+    port: u16,
+    login: Login<'_>,
+    seen_uid_next: Option<u32>,
+    idle_for: Duration,
+) -> Result<Inbox> {
+    timeout(
+        idle_for + RESPONSE_TIMEOUT,
+        watch(host, port, login, seen_uid_next, idle_for),
+    )
+    .await
+    .map_err(|_| Error::Unreachable(io::ErrorKind::TimedOut.into()))?
+}
+
+async fn watch(
     host: &str,
     port: u16,
     login: Login<'_>,
