@@ -88,7 +88,7 @@ export function App() {
         : inView,
     [inView, unreadOnly, readHere],
   );
-  const nav = useThreadNavigation(threads, (id) => {
+  const nav = useThreadNavigation(threads, mailbox.threads, (id) => {
     if (unreadOnly) setReadHere((ids) => [...ids, id]);
     if (mailbox.threads.find((thread) => thread.id === id)?.unread) mailbox.setUnread(id, false);
   });

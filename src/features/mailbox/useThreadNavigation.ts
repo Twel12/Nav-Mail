@@ -3,11 +3,15 @@ import type { Thread } from "@/types/mail";
 import { neighbor } from "./selectors";
 import type { ThreadAction } from "./threadActions";
 
-export function useThreadNavigation(threads: Thread[], markRead: (id: string) => void) {
+export function useThreadNavigation(
+  threads: Thread[],
+  all: Thread[],
+  markRead: (id: string) => void,
+) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const openThread = threads.find((thread) => thread.id === openId);
+  const openThread = all.find((thread) => thread.id === openId);
   const current = openThread ?? threads.find((thread) => thread.id === selectedId);
 
   const open = (id: string) => {
