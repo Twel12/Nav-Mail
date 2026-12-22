@@ -209,9 +209,15 @@ export function App() {
   useAppMenu({ settings: openSettings, compose, sync: mailbox.sync, search });
   useMailtoLinks((url) => openComposer(parseMailto(url)));
 
+  useHotkeys(
+    {
+      "mod+k": () => setPaletteOpen((open) => !open),
+      "mod+,": openSettings,
+    },
+    true,
+  );
+
   const hotkeys: Hotkeys = {
-    "mod+k": () => setPaletteOpen((open) => !open),
-    "mod+,": openSettings,
     j: () => nav.step(1),
     k: () => nav.step(-1),
     ArrowDown: () => nav.step(1),

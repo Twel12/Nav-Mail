@@ -13,6 +13,7 @@ function isTyping(target: EventTarget | null) {
 
 export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey) {
         const key = e.key.toLowerCase();
@@ -22,7 +23,7 @@ export function useHotkeys(hotkeys: Hotkeys, enabled: boolean) {
         handler();
         return;
       }
-      if (!enabled || e.altKey || isTyping(e.target)) return;
+      if (e.altKey || isTyping(e.target)) return;
       const handler = hotkeys[e.key];
       if (!handler) return;
       e.preventDefault();
