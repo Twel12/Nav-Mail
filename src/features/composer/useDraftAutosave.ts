@@ -22,7 +22,7 @@ export function useDraftAutosave(
     );
   const [current, setCurrent] = useState(() => ({
     account,
-    saver: create(account, savedId, content),
+    saver: create(account, savedId, savedId ? content : null),
   }));
   if (current.account !== account) setCurrent({ account, saver: create(account) });
   const { saver } = current;
