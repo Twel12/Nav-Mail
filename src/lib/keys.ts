@@ -1,3 +1,5 @@
+import type { KeyboardEvent } from "react";
+
 export const isMac = /Macintosh/.test(navigator.userAgent);
 
 const macNames: Record<string, string> = { mod: "⌘", shift: "⇧", enter: "↵" };
@@ -9,4 +11,8 @@ export function keyLabel(combo: string) {
     .split("+")
     .map((key) => names[key] ?? key.toUpperCase())
     .join(isMac ? "" : "+");
+}
+
+export function isComposing(event: KeyboardEvent) {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
 }

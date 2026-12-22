@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
-import { keyLabel } from "@/lib/keys";
+import { isComposing, keyLabel } from "@/lib/keys";
 import { contacts } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { allViews } from "@/features/mailbox/views";
@@ -83,6 +83,7 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
             setActive(0);
           }}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               const step = e.key === "ArrowDown" ? 1 : -1;

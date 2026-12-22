@@ -11,7 +11,7 @@ import {
 } from "react";
 import { ContextMenu, type MenuItem } from "@/components/ContextMenu";
 import { cx } from "@/lib/cx";
-import { keyLabel } from "@/lib/keys";
+import { isComposing, keyLabel } from "@/lib/keys";
 import {
   type Block,
   type Edit,
@@ -226,6 +226,7 @@ export function BlockEditor({ blocks, onChange, placeholder, autoFocus, ref }: P
   };
 
   const handleKeyDown = (index: number, e: KeyboardEvent<HTMLDivElement>) => {
+    if (isComposing(e)) return;
     const block = blocks[index];
     const el = e.currentTarget;
 

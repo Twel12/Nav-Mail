@@ -3,6 +3,7 @@ import { Avatar } from "@/components/Avatar";
 import { recipientSuggestions } from "@/features/mailbox/selectors";
 import { completeAddress } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
+import { isComposing } from "@/lib/keys";
 import type { Person } from "@/types/mail";
 
 interface Props {
@@ -28,7 +29,7 @@ export function RecipientInput({ id, value, people, autoFocus, onChange }: Props
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!options.length || e.metaKey || e.ctrlKey) return;
+    if (isComposing(e) || !options.length || e.metaKey || e.ctrlKey) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;

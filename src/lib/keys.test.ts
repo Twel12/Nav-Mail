@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 async function keyLabelOn(userAgent: string) {
@@ -29,5 +30,17 @@ describe("keyLabel", () => {
   ])("shows %s as %s on Windows and Linux", async (combo, label) => {
     const keyLabel = await keyLabelOn("Mozilla/5.0 (X11; Linux x86_64)");
     expect(keyLabel(combo)).toBe(label);
+  });
+});
+
+describe("isComposing", () => {
+  const press = (isComposing: boolean, keyCode: number) =>
+    ({ nativeEvent: { isComposing }, keyCode }) as unknown as KeyboardEvent;
+
+  it("is true while an input method is composing, including WebKit's confirming Enter", async () => {
+    const { isComposing } = await import("./keys");
+    expect(isComposing(press(true, 13))).toBe(true);
+    expect(isComposing(press(false, 229))).toBe(true);
+    expect(isComposing(press(false, 13))).toBe(false);
   });
 });
