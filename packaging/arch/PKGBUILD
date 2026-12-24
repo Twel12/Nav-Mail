@@ -1,5 +1,5 @@
 pkgname=nav-mail
-pkgver=0.7.5
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="Email for Gmail and IMAP accounts"
 arch=('x86_64')
