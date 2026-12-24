@@ -15,12 +15,28 @@ pub enum Sound {
     Off,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppIcon {
+    #[default]
+    Classic,
+    Glance,
+    Ginger,
+    Buns,
+    Minimal,
+    Curls,
+    Glasses,
+    Night,
+    Letter,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub close_to_tray: bool,
     pub notify: bool,
     pub sound: Sound,
+    pub icon: AppIcon,
 }
 
 impl Default for Settings {
@@ -29,6 +45,7 @@ impl Default for Settings {
             close_to_tray: true,
             notify: true,
             sound: Sound::default(),
+            icon: AppIcon::default(),
         }
     }
 }
@@ -90,12 +107,14 @@ mod tests {
                 close_to_tray: false,
                 notify: false,
                 sound: Sound::Mail,
+                icon: AppIcon::Night,
             })
             .unwrap();
         let saved = SettingsStore::open(path).get();
         assert!(!saved.close_to_tray);
         assert!(!saved.notify);
         assert_eq!(saved.sound, Sound::Mail);
+        assert_eq!(saved.icon, AppIcon::Night);
     }
 
     #[test]
@@ -106,6 +125,7 @@ mod tests {
         assert!(!saved.close_to_tray);
         assert!(saved.notify);
         assert_eq!(saved.sound, Sound::Subtle);
+        assert_eq!(saved.icon, AppIcon::Classic);
     }
 
     #[test]

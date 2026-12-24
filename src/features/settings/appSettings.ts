@@ -3,10 +3,14 @@ import { useEffect, useState } from "react";
 
 export type NotificationSound = "subtle" | "chime" | "mail" | "system" | "off";
 
+export type AppIcon =
+  "classic" | "glance" | "ginger" | "buns" | "minimal" | "curls" | "glasses" | "night" | "letter";
+
 export interface AppSettings {
   closeToTray: boolean;
   notify: boolean;
   sound: NotificationSound;
+  icon: AppIcon;
 }
 
 export function useAppSettings() {

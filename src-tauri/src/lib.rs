@@ -1,4 +1,6 @@
 mod accounts;
+#[cfg(any(target_os = "macos", windows))]
+mod app_icon;
 mod attachments;
 mod auth;
 mod background;
@@ -65,6 +67,8 @@ pub fn run() {
             fs::create_dir_all(&config_dir)?;
             app.manage(SettingsStore::open(config_dir.join("settings.json")));
             tray::create(app)?;
+            #[cfg(any(target_os = "macos", windows))]
+            app_icon::apply(app.handle(), app.state::<SettingsStore>().get().icon)?;
             #[cfg(target_os = "macos")]
             menu::create(app)?;
             mailto::open(app.handle(), std::env::args());

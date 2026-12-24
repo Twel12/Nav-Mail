@@ -47,6 +47,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Notifications for new mail (only the Personal category on Gmail), with a choice of sounds
 - Unread count on the Dock icon on macOS
 - Keeps running in the tray (the menu bar on macOS) when the window is closed
+- Nine app icons to choose from on macOS and Windows
 - Remembers the window size and position
 - Light and dark themes that follow the system, and a single-pane layout on narrow windows
 

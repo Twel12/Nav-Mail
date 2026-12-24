@@ -7,9 +7,11 @@ import {
   type UndoSendSeconds,
 } from "@/features/mailbox/undoSend";
 import type { ThemeChoice } from "@/features/theme/useTheme";
+import { isLinux } from "@/lib/keys";
 import chime from "@/assets/sounds/chime.wav";
 import mail from "@/assets/sounds/mail.wav";
 import subtle from "@/assets/sounds/subtle.wav";
+import { AppIconPicker } from "./AppIconPicker";
 import { type NotificationSound, useAppSettings } from "./appSettings";
 import { Choice, Row, Switch } from "./controls";
 import { DefaultMailApp } from "./DefaultMailApp";
@@ -65,6 +67,9 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
             onChange={onLayout}
           />
         </Row>
+        {app && !isLinux && (
+          <AppIconPicker value={app.icon} onChange={(icon) => updateApp({ icon })} />
+        )}
       </section>
 
       <section>

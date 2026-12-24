@@ -191,6 +191,37 @@
   box-shadow: 0 1px 2px rgba(15, 15, 15, 0.12);
 }
 
+.settings__icons {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings__icon-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0 -4px;
+}
+
+.settings__icon-list button {
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.settings__icon-list button:hover {
+  background: var(--hover);
+}
+
+.settings__icon-list button.is-active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.settings__icon-list img {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
 .settings__switch {
   position: relative;
   width: 32px;
