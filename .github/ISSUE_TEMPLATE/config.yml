@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
-    url: https://github.com/Twel12/Mail-ly/security/advisories/new
+    url: https://github.com/Twel12/nav-mail/security/advisories/new
     about: Report vulnerabilities privately, not as a public issue.
