@@ -1,8 +1,8 @@
-# Mail
+# Nav Mail
 
 A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and Android to follow. Built with [Tauri 2](https://tauri.app) and React.
 
-![Mail inbox with a thread open](docs/screenshot.png)
+![Nav Mail inbox with a thread open](docs/screenshot.png)
 
 > **Status:** early. Gmail and IMAP/SMTP accounts work on macOS, Windows and Linux. Mobile builds are next.
 
@@ -92,9 +92,9 @@ Without Gmail credentials the app still works with IMAP accounts, and the browse
 
 The **Build** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go. Run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately.
 
-On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U mail-ly-*.pkg.tar.zst`.
+On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U nav-mail-*.pkg.tar.zst`.
 
-On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Mail in System Settings → Notifications.
+On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Nav Mail in System Settings → Notifications.
 
 ## Connecting IMAP accounts
 
@@ -102,7 +102,7 @@ Choose **IMAP** on the sign-in screen or under Settings → Accounts. Known prov
 
 ## Connecting Gmail
 
-Mail talks to Gmail directly from your machine with your own Google OAuth client. Nothing goes through a server.
+Nav Mail talks to Gmail directly from your machine with your own Google OAuth client. Nothing goes through a server.
 
 1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
 2. Under **Google Auth Platform**, set the audience to **External**, keep it in **Testing** and add your Gmail address as a test user.
@@ -114,7 +114,7 @@ While the app is in Testing mode, Google asks you to sign in again every 7 days.
 
 How your data is handled:
 
-- Sign-in uses OAuth with PKCE through your browser. Mail never sees your password.
+- Sign-in uses OAuth with PKCE through your browser. Nav Mail never sees your password.
 - Tokens and IMAP passwords are stored in the system keychain (macOS Keychain, Windows Credential Manager or the Secret Service on Linux).
 - Mail is cached in a local SQLite database in the app data folder and removed when you sign out.
 

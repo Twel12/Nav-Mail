@@ -88,7 +88,7 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
           <DefaultMailApp />
           <Row
             title="New mail notifications"
-            detail="Show a notification when mail arrives while Mail is in the background."
+            detail="Show a notification when mail arrives while Nav Mail is in the background."
           >
             <Switch
               label="New mail notifications"
@@ -114,7 +114,7 @@ export function GeneralSection({ themeChoice, layout, onThemeChoice, onLayout }:
           )}
           <Row
             title="Keep running when closed"
-            detail="Mail stays in the menu bar and keeps checking for new mail."
+            detail="Nav Mail stays in the menu bar and keeps checking for new mail."
           >
             <Switch
               label="Keep running when closed"

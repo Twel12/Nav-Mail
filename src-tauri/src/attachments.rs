@@ -58,7 +58,11 @@ fn mark_downloaded(path: &Path) {
         .unwrap_or_default()
         .as_secs();
     let _ = std::process::Command::new("/usr/bin/xattr")
-        .args(["-w", "com.apple.quarantine", &format!("0081;{now:x};Mail;")])
+        .args([
+            "-w",
+            "com.apple.quarantine",
+            &format!("0081;{now:x};Nav Mail;"),
+        ])
         .arg(path)
         .status();
 }
@@ -128,6 +132,6 @@ mod tests {
             .arg(&path)
             .output()
             .unwrap();
-        assert!(String::from_utf8_lossy(&output.stdout).ends_with(";Mail;\n"));
+        assert!(String::from_utf8_lossy(&output.stdout).ends_with(";Nav Mail;\n"));
     }
 }

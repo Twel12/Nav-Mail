@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mail",
+  "productName": "Nav Mail",
   "version": "0.7.5",
   "identifier": "dev.shivansh.mail",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Mail",
+        "title": "Nav Mail",
         "width": 1280,
         "height": 820,
         "minWidth": 360,

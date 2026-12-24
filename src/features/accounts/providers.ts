@@ -107,7 +107,7 @@ export function setupFor(email: string): Setup {
   if (MICROSOFT.test(domain)) {
     return {
       servers,
-      hint: "Outlook needs Microsoft sign-in, which Mail doesn't support yet.",
+      hint: "Outlook needs Microsoft sign-in, which Nav Mail doesn't support yet.",
       unsupported: true,
     };
   }

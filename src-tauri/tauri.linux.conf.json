@@ -1,4 +1,4 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "mainBinaryName": "mail-ly"
+  "mainBinaryName": "nav-mail"
 }

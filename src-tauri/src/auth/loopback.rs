@@ -61,9 +61,9 @@ impl Loopback {
 
 fn page(title: &str) -> String {
     let html = format!(
-        "<!doctype html><meta charset=utf-8><title>Mail</title>\
+        "<!doctype html><meta charset=utf-8><title>Nav Mail</title>\
          <body style=\"font-family:-apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#37352f\">\
-         <div style=\"text-align:center\"><h2>{title}</h2><p>You can close this tab and go back to Mail.</p></div>"
+         <div style=\"text-align:center\"><h2>{title}</h2><p>You can close this tab and go back to Nav Mail.</p></div>"
     );
     format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}",

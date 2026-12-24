@@ -1,4 +1,4 @@
-pkgname=mail-ly
+pkgname=nav-mail
 pkgver=0.7.5
 pkgrel=1
 pkgdesc="Email for Gmail and IMAP accounts"
@@ -7,8 +7,10 @@ url="https://github.com/Twel12/Mail-ly"
 license=('GPL-3.0-or-later')
 depends=('gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator')
 optdepends=('gst-plugins-good: notification sounds')
+conflicts=('mail-ly')
+replaces=('mail-ly')
 options=('!debug')
-source=("Mail_${pkgver}_amd64.deb")
+source=("nav-mail.deb")
 sha256sums=('SKIP')
 
 package() {

@@ -13,20 +13,24 @@ pub fn create(app: &App) -> tauri::Result<()> {
 
     let mail = Submenu::with_items(
         app,
-        "Mail",
+        "Nav Mail",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some("About Mail"), Some(AboutMetadata::default()))?,
+            &PredefinedMenuItem::about(
+                app,
+                Some("About Nav Mail"),
+                Some(AboutMetadata::default()),
+            )?,
             &separator()?,
             &command("settings", "Settings…", "CmdOrCtrl+,")?,
             &separator()?,
             &PredefinedMenuItem::services(app, None)?,
             &separator()?,
-            &PredefinedMenuItem::hide(app, Some("Hide Mail"))?,
+            &PredefinedMenuItem::hide(app, Some("Hide Nav Mail"))?,
             &PredefinedMenuItem::hide_others(app, None)?,
             &PredefinedMenuItem::show_all(app, None)?,
             &separator()?,
-            &PredefinedMenuItem::quit(app, Some("Quit Mail"))?,
+            &PredefinedMenuItem::quit(app, Some("Quit Nav Mail"))?,
         ],
     )?;
     let file = Submenu::with_items(

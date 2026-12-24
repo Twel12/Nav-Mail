@@ -43,7 +43,7 @@ mod tests {
     #[test]
     fn keeps_only_mailto_links() {
         let args = [
-            "C:\\Program Files\\Mail\\mail.exe",
+            "C:\\Program Files\\Nav Mail\\mail.exe",
             "MAILTO:maya@example.com?subject=Hi",
             "--flag",
             "https://example.com",

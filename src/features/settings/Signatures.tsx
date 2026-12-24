@@ -31,7 +31,7 @@ function SignatureField({ account }: { account: Account }) {
         (error) =>
           setNote(
             toCommandError(error).kind === "permission"
-              ? "Mail isn't allowed to read your Gmail settings. Remove this account and add it again to allow it."
+              ? "Nav Mail isn't allowed to read your Gmail settings. Remove this account and add it again to allow it."
               : "Couldn't load the signature from Gmail.",
           ),
       )

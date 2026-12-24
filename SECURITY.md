@@ -1,6 +1,6 @@
 # Security
 
-Mail handles mail account access, so security reports are very welcome.
+Nav Mail handles mail account access, so security reports are very welcome.
 
 ## Reporting a vulnerability
 
@@ -13,7 +13,7 @@ Include what you can of:
 
 - what the problem is and what an attacker could do with it
 - steps or a sample email that shows it
-- the Mail version and your operating system
+- the Nav Mail version and your operating system
 
 A maintainer will reply, keep you posted while it's fixed, and credit you in the fix unless you'd rather not be named.
 
@@ -23,7 +23,7 @@ Only the latest version gets security fixes.
 
 ## What's in scope
 
-- Access to Gmail tokens or IMAP passwords, which Mail keeps in the system keychain
+- Access to Gmail tokens or IMAP passwords, which Nav Mail keeps in the system keychain
 - Email content escaping its sandbox, for example running scripts or reaching the app's commands
 - Ways around the remote image blocking, the sender warnings or the link warnings
 - Attachments saved without the operating system's download protections

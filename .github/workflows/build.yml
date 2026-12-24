@@ -57,11 +57,11 @@ jobs:
       - run: npm run tauri build -- ${{ matrix.args }}
       - if: runner.os == 'Linux'
         run: |
-          cp src-tauri/target/release/bundle/deb/*.deb packaging/arch/
+          cp src-tauri/target/release/bundle/deb/*.deb packaging/arch/nav-mail.deb
           docker run --rm -v "$PWD/packaging/arch:/pkg" archlinux:base-devel bash -c \
             'useradd -m builder && chown -R builder /pkg && su builder -c "cd /pkg && makepkg --nodeps"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mail-${{ matrix.name }}
+          name: nav-mail-${{ matrix.name }}
           path: ${{ matrix.path }}
           retention-days: 7

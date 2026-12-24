@@ -24,8 +24,8 @@ export function DefaultMailApp() {
       title="Default email app"
       detail={
         isDefault
-          ? "Email links from other apps and websites open in Mail."
-          : "Open email links from other apps and websites in Mail."
+          ? "Email links from other apps and websites open in Nav Mail."
+          : "Open email links from other apps and websites in Nav Mail."
       }
     >
       {isDefault ? (

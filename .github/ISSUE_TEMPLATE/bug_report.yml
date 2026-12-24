@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Mail doesn't work as it should
+description: Something in Nav Mail doesn't work as it should
 labels: [bug]
 body:
   - type: textarea
@@ -44,8 +44,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Mail version
-      description: On macOS see Mail → About Mail. Elsewhere it's in the installer's file name.
+      label: Nav Mail version
+      description: On macOS see Nav Mail → About Nav Mail. Elsewhere it's in the installer's file name.
       placeholder: 0.7.0
     validations:
       required: true

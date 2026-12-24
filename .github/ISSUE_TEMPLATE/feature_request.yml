@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Mail should do
+description: Suggest something Nav Mail should do
 labels: [enhancement]
 body:
   - type: textarea

@@ -36,7 +36,7 @@ export function SignIn({ configured, signedOut, onSignedIn, onDemo }: Props) {
     <main className="sign-in" data-tauri-drag-region>
       <div className="sign-in__card">
         <Mail size={44} strokeWidth={1.5} className="sign-in__logo" />
-        <h1>Welcome to Mail</h1>
+        <h1>Welcome to Nav Mail</h1>
         <p className="sign-in__lead">A calm, keyboard-first inbox. Connect your email to start.</p>
 
         {imapForm ? (

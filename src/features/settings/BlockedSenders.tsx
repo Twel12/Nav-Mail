@@ -38,7 +38,7 @@ export function BlockedSenders() {
       <p className="settings__note">
         New mail from blocked senders goes straight to Spam.
         {accounts.some((a) => a.kind.type === "imap") &&
-          " For IMAP accounts, Mail moves it when it syncs."}
+          " For IMAP accounts, Nav Mail moves it when it syncs."}
       </p>
       <form className="settings__add" onSubmit={submit}>
         <input

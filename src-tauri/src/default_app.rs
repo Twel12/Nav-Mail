@@ -84,7 +84,7 @@ mod linux {
 
     use crate::error::Result;
 
-    const DESKTOP_FILE: &str = "Mail.desktop";
+    const DESKTOP_FILE: &str = "Nav Mail.desktop";
     const MAILTO: &str = "x-scheme-handler/mailto";
 
     fn installed() -> bool {

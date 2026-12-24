@@ -12,7 +12,7 @@ pub enum Error {
     Api { status: u16, message: String },
     #[error("Gmail history is too old to sync incrementally")]
     HistoryExpired,
-    #[error("Sign in again to give Mail the Gmail access it needs")]
+    #[error("Sign in again to give Nav Mail the Gmail access it needs")]
     MissingPermission,
     #[error("The attachment could not be decoded")]
     BadAttachment,

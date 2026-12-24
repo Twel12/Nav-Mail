@@ -9,15 +9,15 @@ pub fn create(app: &App) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, "open", "Open Mail", true, None::<&str>)?,
+            &MenuItem::with_id(app, "open", "Open Nav Mail", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit Mail", true, None::<&str>)?,
+            &MenuItem::with_id(app, "quit", "Quit Nav Mail", true, None::<&str>)?,
         ],
     )?;
 
     TrayIconBuilder::with_id("main")
         .icon_templated(icon(app))
-        .tooltip("Mail")
+        .tooltip("Nav Mail")
         .menu(&menu)
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {

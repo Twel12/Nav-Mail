@@ -255,7 +255,7 @@ export function inviteReply(invite: Invite, me: Person, answer: Answer, now = Da
   const attendee = `ATTENDEE;PARTSTAT=${answer};CN="${name.replace(/"/g, "'")}":mailto:${me.email}`;
   const lines = [
     "BEGIN:VCALENDAR",
-    "PRODID:-//Mail//EN",
+    "PRODID:-//Nav Mail//EN",
     "VERSION:2.0",
     "METHOD:REPLY",
     "BEGIN:VEVENT",
