@@ -1,4 +1,4 @@
-name: Build
+name: Release
 
 on:
   workflow_dispatch:
@@ -6,8 +6,29 @@ on:
 permissions:
   contents: read
 
+concurrency: release
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: version
+        run: |
+          tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -qx "refs/tags/$tag" <<< "$tags"; then
+            echo "::error::$tag is already released. Bump the version first."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -65,3 +86,24 @@ jobs:
           name: nav-mail-${{ matrix.name }}
           path: ${{ matrix.path }}
           retention-days: 7
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - run: |
+          mkdir release
+          find artifacts -type f | while read -r file; do
+            name=$(basename "$file")
+            mv "$file" "release/${name// /-}"
+          done
+          gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "Nav Mail ${TAG#v}" --generate-notes

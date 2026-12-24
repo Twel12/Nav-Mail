@@ -91,7 +91,7 @@ npm run dev         # browser only, at http://localhost:1420
 
 Without Gmail credentials the app still works with IMAP accounts, and the browser build runs on built-in demo data. Build a release bundle for your own OS with `npm run tauri build`.
 
-The **Build** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go. Run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately.
+The **Release** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go, then publishes them as a GitHub release tagged with the app version. Bump the version, then run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately and keep the repository private.
 
 On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U nav-mail-*.pkg.tar.zst`.
 
