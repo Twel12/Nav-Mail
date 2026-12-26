@@ -9,7 +9,17 @@ interface Provider {
   appPassword: boolean;
 }
 
+const GMAIL_IMAP = "imap.gmail.com";
+
 const PROVIDERS: Provider[] = [
+  {
+    name: "Gmail",
+    domains: ["gmail.com", "googlemail.com"],
+    imap: GMAIL_IMAP,
+    smtp: "smtp.gmail.com",
+    smtpPort: 587,
+    appPassword: true,
+  },
   {
     name: "iCloud",
     domains: ["icloud.com", "me.com", "mac.com"],
@@ -85,12 +95,16 @@ const PROVIDERS: Provider[] = [
 ];
 
 const MICROSOFT = /^(outlook|hotmail|live|msn)\./;
-const GOOGLE = ["gmail.com", "googlemail.com"];
 
 export interface Setup {
   servers: Servers;
   hint?: string;
+  link?: { label: string; url: string };
   unsupported: boolean;
+}
+
+export function cleanPassword(password: string, { imapHost }: Servers) {
+  return imapHost === GMAIL_IMAP ? password.replace(/\s/g, "") : password;
 }
 
 export function setupFor(email: string): Setup {
@@ -111,8 +125,13 @@ export function setupFor(email: string): Setup {
       unsupported: true,
     };
   }
-  if (GOOGLE.includes(domain)) {
-    return { servers, hint: "Gmail works best with Google sign-in.", unsupported: false };
+  if (servers.imapHost === GMAIL_IMAP) {
+    return {
+      servers,
+      hint: "Use a Google app password, which needs 2-Step Verification. It stays signed in, but categories and Gmail filters aren't available.",
+      link: { label: "Create an app password", url: "https://myaccount.google.com/apppasswords" },
+      unsupported: false,
+    };
   }
   return {
     servers,

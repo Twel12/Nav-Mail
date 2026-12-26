@@ -2,18 +2,20 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { Button } from "@/components/Button";
 import { toCommandError } from "@/lib/errors";
-import type { ImapLogin, Servers } from "@/types/mail";
-import { setupFor } from "./providers";
+import { openExternal } from "@/lib/openExternal";
+import type { ImapLogin, Person, Servers } from "@/types/mail";
+import { cleanPassword, setupFor } from "./providers";
 import "./ImapForm.css";
 
 interface Props {
   onSubmit: (login: ImapLogin) => Promise<unknown>;
   onCancel: () => void;
+  account?: Person;
 }
 
-export function ImapForm({ onSubmit, onCancel }: Props) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+export function ImapForm({ onSubmit, onCancel, account }: Props) {
+  const [name, setName] = useState(account?.name ?? "");
+  const [email, setEmail] = useState(account?.email ?? "");
   const [password, setPassword] = useState("");
   const [custom, setCustom] = useState<Servers>();
   const [showServers, setShowServers] = useState(false);
@@ -33,7 +35,12 @@ export function ImapForm({ onSubmit, onCancel }: Props) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
-    onSubmit({ name: name.trim(), email: email.trim(), password, servers })
+    onSubmit({
+      name: name.trim(),
+      email: email.trim(),
+      password: cleanPassword(password, servers),
+      servers,
+    })
       .catch((e) => setError(toCommandError(e).message))
       .finally(() => setBusy(false));
   };
@@ -70,6 +77,15 @@ export function ImapForm({ onSubmit, onCancel }: Props) {
         />
       </label>
       {setup.hint && <p className="imap-form__hint">{setup.hint}</p>}
+      {setup.link && (
+        <button
+          type="button"
+          className="imap-form__link"
+          onClick={() => openExternal(setup.link!.url)}
+        >
+          {setup.link.label}
+        </button>
+      )}
 
       <button
         type="button"

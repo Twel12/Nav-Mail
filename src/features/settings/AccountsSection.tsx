@@ -23,7 +23,7 @@ export function AccountsSection() {
   const { accounts, signedOut, addAccount, addImapAccount, removeAccount } = useMailbox();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string>();
-  const [imapForm, setImapForm] = useState(false);
+  const [imapForm, setImapForm] = useState<{ account?: Account } | null>(null);
 
   const add = () => {
     setAdding(true);
@@ -57,14 +57,22 @@ export function AccountsSection() {
                 Sign in
               </Button>
             )}
+            {account.kind.type === "gmail" && addImapAccount && (
+              <Button onClick={() => setImapForm({ account })}>Use app password</Button>
+            )}
             {account.kind.type === "imap" && addImapAccount && (
-              <Button onClick={() => setImapForm(true)}>Sign in</Button>
+              <Button onClick={() => setImapForm({ account })}>Sign in</Button>
             )}
           </AccountRow>
         ))}
         {imapForm && addImapAccount ? (
           <div className="settings__actions">
-            <ImapForm onSubmit={addImapAccount} onCancel={() => setImapForm(false)} />
+            <ImapForm
+              key={imapForm.account?.id}
+              account={imapForm.account}
+              onSubmit={addImapAccount}
+              onCancel={() => setImapForm(null)}
+            />
           </div>
         ) : (
           <div className="settings__actions">
@@ -73,7 +81,7 @@ export function AccountsSection() {
                 {adding ? "Finish signing in in your browser…" : "Add Google account"}
               </Button>
             )}
-            {addImapAccount && <Button onClick={() => setImapForm(true)}>Add other account</Button>}
+            {addImapAccount && <Button onClick={() => setImapForm({})}>Add other account</Button>}
           </div>
         )}
       </section>
