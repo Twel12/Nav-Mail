@@ -4,14 +4,16 @@ use futures_util::TryStreamExt;
 
 use super::{Imap, connection::Connection};
 use crate::{
-    imap,
+    changes, imap,
     mime::Outgoing,
     model::{
         Account, AccountKind, Category, Draft, Folder, Person, Scheduled, Servers, Thread,
         ThreadChange,
     },
+    reminders,
     remote::{self, Remote, Synced},
-    scheduled, snooze,
+    scheduled::{self, Sent},
+    snooze,
     state::Mailbox,
     store::Store,
 };
@@ -169,6 +171,13 @@ impl Server {
             .unwrap();
     }
 
+    async fn push(&self) {
+        changes::push(&self.mailbox, |id, error| panic!("{id}: {error}"))
+            .await
+            .unwrap();
+        assert!(self.store().queued_changes().unwrap().is_empty());
+    }
+
     fn thread(&self, subject: &str) -> Thread {
         let mut found: Vec<Thread> = self
             .store()
@@ -230,10 +239,12 @@ async fn works_against_a_real_imap_server() {
     notices_new_mail(&mut server).await;
     snoozes_threads(&mut server).await;
     sends_scheduled_mail(&mut server).await;
+    reminds_and_holds_mail_until_a_reply(&mut server).await;
     blocks_senders(&mut server).await;
     files_senders_into_categories(&mut server).await;
     syncs_custom_folders(&mut server).await;
     keeps_muted_threads_out_of_the_inbox(&mut server).await;
+    queues_changes_until_pushed(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -467,19 +478,14 @@ async fn snoozes_threads(server: &mut Server) {
     let only_late = "HEADER Message-ID \"late@example.com\"";
     server.modify(&late.id, read()).await;
 
-    snooze::snooze(&server.mailbox, &late.id, now() + 1500)
-        .await
-        .unwrap();
+    snooze::snooze(&server.mailbox, &late.id, now() + 1500).unwrap();
+    server.push().await;
     assert!(server.uids("INBOX", only_late).await.is_empty());
     assert_eq!(server.uids("Archive", only_late).await.len(), 1);
-    assert!(
-        snooze::wake(&server.mailbox, now())
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(snooze::wake(&server.mailbox, now()).unwrap().is_empty());
 
-    let woken = snooze::wake(&server.mailbox, now() + 2000).await.unwrap();
+    let woken = snooze::wake(&server.mailbox, now() + 2000).unwrap();
+    server.push().await;
     assert_eq!(woken, ["Late news"]);
     assert_eq!(
         server
@@ -494,9 +500,8 @@ async fn snoozes_threads(server: &mut Server) {
     assert_eq!((back.folder, back.unread), (Folder::Inbox, true));
     assert_eq!(back.messages.len(), 1);
 
-    snooze::snooze(&server.mailbox, &back.id, now() + 3_600_000)
-        .await
-        .unwrap();
+    snooze::snooze(&server.mailbox, &back.id, now() + 3_600_000).unwrap();
+    server.push().await;
     server
         .append(message(
             "Bob <bob@example.com>",
@@ -508,12 +513,7 @@ async fn snoozes_threads(server: &mut Server) {
         ))
         .await;
     server.sync().await;
-    assert!(
-        snooze::wake(&server.mailbox, now())
-            .await
-            .unwrap()
-            .is_empty()
-    );
+    assert!(snooze::wake(&server.mailbox, now()).unwrap().is_empty());
     assert!(server.store().snoozes().unwrap().is_empty());
     assert_eq!(server.thread("Late news").folder, Folder::Inbox);
 }
@@ -525,19 +525,30 @@ async fn sends_scheduled_mail(server: &mut Server) {
         thread_id: Some(kickoff.id.clone()),
         draft: draft("Re: Project kickoff", "Running ten minutes late"),
         send_at: now() - 1000,
+        remind_at: Some(now() + 60_000),
+        unless_after: None,
+        held: false,
     };
     let later = Scheduled {
         id: "later".into(),
         thread_id: None,
         draft: draft("Next quarter", "Let's plan"),
         send_at: now() + 3_600_000,
+        remind_at: None,
+        unless_after: None,
+        held: false,
     };
     server.store().schedule(&due).unwrap();
     server.store().schedule(&later).unwrap();
 
     assert_eq!(
-        scheduled::send_due(&server.mailbox, now()).await.unwrap(),
-        1
+        scheduled::send_due(&server.mailbox, now(), true)
+            .await
+            .unwrap(),
+        Sent {
+            sent: 1,
+            held: vec![]
+        }
     );
     let left: Vec<String> = server
         .store()
@@ -555,6 +566,107 @@ async fn sends_scheduled_mail(server: &mut Server) {
 
     server.sync().await;
     assert_eq!(server.thread("Project kickoff").messages.len(), 4);
+}
+
+async fn queues_changes_until_pushed(server: &mut Server) {
+    let kickoff = server.thread("Project kickoff");
+    let change = |folder, starred| ThreadChange {
+        folder: Some(folder),
+        starred: Some(starred),
+        ..Default::default()
+    };
+    let in_inbox = server.uids("INBOX", "SUBJECT \"Project kickoff\"").await;
+    changes::queue(&server.mailbox, &kickoff.id, &change(Folder::Trash, true)).unwrap();
+    server.sync().await;
+    let shown = server.store().shown_thread(&kickoff.id).unwrap().unwrap();
+    assert_eq!((shown.folder, shown.starred), (Folder::Trash, true));
+    assert_eq!(
+        server.uids("INBOX", "SUBJECT \"Project kickoff\"").await,
+        in_inbox
+    );
+
+    let undo = change(kickoff.folder, kickoff.starred);
+    changes::queue(&server.mailbox, &kickoff.id, &undo).unwrap();
+    server.push().await;
+    assert_eq!(
+        server.uids("INBOX", "SUBJECT \"Project kickoff\"").await,
+        in_inbox
+    );
+
+    changes::queue(
+        &server.mailbox,
+        &kickoff.id,
+        &change(Folder::Archive, false),
+    )
+    .unwrap();
+    server.push().await;
+    assert_eq!(server.thread("Project kickoff").folder, Folder::Archive);
+    assert!(
+        server
+            .uids("INBOX", "SUBJECT \"Project kickoff\"")
+            .await
+            .is_empty()
+    );
+}
+
+async fn reminds_and_holds_mail_until_a_reply(server: &mut Server) {
+    let sent = remote::send(
+        &server.mailbox,
+        &draft("Signed contract", "Could you send it over?"),
+        None,
+        None,
+        Some(now() + 1000),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!reminders::check(&server.mailbox, now()).unwrap().changed);
+    server.sync().await;
+    let due = reminders::check(&server.mailbox, now() + 2000).unwrap().due;
+    assert_eq!(due, ["Signed contract"]);
+
+    let nudge = Scheduled {
+        id: "nudge".into(),
+        thread_id: Some(sent.id.clone()),
+        draft: draft("Re: Signed contract", "Any news?"),
+        send_at: now() - 1000,
+        remind_at: None,
+        unless_after: Some(0),
+        held: false,
+    };
+    server.store().schedule(&nudge).unwrap();
+    let waiting = scheduled::send_due(&server.mailbox, now(), false).await;
+    assert_eq!(waiting.unwrap(), Sent::default());
+
+    let id = sent.messages[0].rfc_message_id.as_deref().unwrap();
+    let id = id.trim_matches(['<', '>']);
+    server
+        .append(message(
+            "Bob <bob@example.com>",
+            "Re: Signed contract",
+            "contract-reply@example.com",
+            &reply_to(id),
+            250,
+            "attached",
+        ))
+        .await;
+    server.sync().await;
+    assert!(reminders::check(&server.mailbox, now()).unwrap().changed);
+    assert!(
+        server
+            .store()
+            .reminders()
+            .unwrap()
+            .iter()
+            .all(|reminder| reminder.thread_id != sent.id)
+    );
+    let done = scheduled::send_due(&server.mailbox, now(), true)
+        .await
+        .unwrap();
+    assert_eq!(done.sent, 0);
+    assert_eq!(done.held, ["Re: Signed contract"]);
+    let kept = server.store().unschedule("nudge").unwrap().unwrap();
+    assert!(kept.held);
 }
 
 async fn blocks_senders(server: &mut Server) {

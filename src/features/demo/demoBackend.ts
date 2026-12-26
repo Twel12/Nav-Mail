@@ -1,4 +1,5 @@
 import type { MailBackend, SyncListener } from "@/features/mailbox/backend";
+import { endsReminder } from "@/features/mailbox/reminders";
 import {
   applyChange,
   createMessage,
@@ -6,7 +7,14 @@ import {
   sentBy,
   withCategory,
 } from "@/features/mailbox/threads";
-import type { BlockedSender, Draft, Message, ScheduledMessage, Thread } from "@/types/mail";
+import type {
+  BlockedSender,
+  Draft,
+  Message,
+  Reminder,
+  ScheduledMessage,
+  Thread,
+} from "@/types/mail";
 import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFile } from "./demoFiles";
 import { demoCategories, demoFolders, demoViews } from "./demoViews";
@@ -16,6 +24,7 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
   let blocked: BlockedSender[] = [];
   const snoozes = new Map<string, number>();
   const muted = new Set<string>();
+  const reminders = new Map<string, Reminder>();
   let scheduled: ScheduledMessage[] = [];
   let listener: SyncListener | undefined;
   const drafts = new Map<string, Draft>();
@@ -31,6 +40,19 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     messages: [...thread.messages.filter((m) => m.id !== id), ...(message ? [message] : [])],
   });
 
+  const matching = (query: string) => {
+    const q = query.toLowerCase();
+    return threads.filter(
+      (thread) =>
+        thread.subject.toLowerCase().includes(q) ||
+        thread.messages.some((message) =>
+          [message.snippet, message.body?.text ?? ""].some((text) =>
+            text.toLowerCase().includes(q),
+          ),
+        ),
+    );
+  };
+
   const deleteDraft = async (id: string) => {
     drafts.delete(id);
     const thread = holding(id);
@@ -38,6 +60,10 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     const next = withDraft(thread, id);
     if (next.messages.length) save(next);
     else threads = threads.filter((t) => t.id !== thread.id);
+  };
+
+  const remind = (threadId: string, at?: number) => {
+    if (at) reminders.set(threadId, { threadId, at, lastReceived: 0, due: false });
   };
 
   return {
@@ -50,20 +76,14 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
     listThreads: async () => threads,
     listThreadsById: async (ids) => threads.filter((thread) => ids.includes(thread.id)),
     loadThread: async (id) => find(id),
-    search: async (query) => {
-      const q = query.toLowerCase();
-      return threads.filter(
-        (thread) =>
-          thread.subject.toLowerCase().includes(q) ||
-          thread.messages.some((message) =>
-            [message.snippet, message.body?.text ?? ""].some((text) =>
-              text.toLowerCase().includes(q),
-            ),
-          ),
-      );
-    },
+    search: async (query) => matching(query),
+    searchCached: async (query) => matching(query).map((thread) => thread.id),
     modifyThread: async (id, change) => {
-      if (change.folder) snoozes.delete(id);
+      if (change.folder) {
+        snoozes.delete(id);
+        const reminder = reminders.get(id);
+        if (reminder && endsReminder(reminder, change.folder)) reminders.delete(id);
+      }
       if (change.folder === "inbox") muted.delete(id);
       save(applyChange(find(id), change));
     },
@@ -73,9 +93,24 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       if (on) muted.add(id);
       else muted.delete(id);
     },
+    listReminders: async () => [...reminders.values()],
+    setReminder: async (reminder) => {
+      reminders.set(reminder.threadId, reminder);
+    },
+    dropReminder: async (id) => {
+      reminders.delete(id);
+    },
     listScheduled: async () => scheduled,
-    schedule: async (_from, draft, threadId, sendAt) => {
-      const item = { id: crypto.randomUUID(), account: demoAccount.id, threadId, draft, sendAt };
+    schedule: async (_from, draft, threadId, sendAt, { remindAt, cancelOnReply }) => {
+      const item = {
+        id: crypto.randomUUID(),
+        account: demoAccount.id,
+        threadId,
+        draft,
+        sendAt,
+        remindAt,
+        unlessAfter: cancelOnReply ? 0 : undefined,
+      };
       scheduled = [...scheduled, item];
       return item;
     },
@@ -88,14 +123,17 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
       snoozes.set(id, until);
       save(applyChange(find(id), { folder: "archive" }));
     },
-    send: async (_from, draft, threadId, draftId) => {
+    send: async (_from, draft, threadId, draftId, remindAt) => {
       const draftThread = draftId ? holding(draftId) : undefined;
       if (draftId) await deleteDraft(draftId);
       if (!threadId) {
         const thread = createSentThread(draft, demoAccount);
-        return save({ ...thread, id: draftThread?.id ?? thread.id });
+        const id = draftThread?.id ?? thread.id;
+        remind(id, remindAt);
+        return save({ ...thread, id });
       }
       const thread = find(threadId);
+      remind(threadId, remindAt);
       return save({ ...thread, messages: [...thread.messages, createMessage(demoAccount, draft)] });
     },
     saveDraft: async (_from, draft, threadId, draftId) => {

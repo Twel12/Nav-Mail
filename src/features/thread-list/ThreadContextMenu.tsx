@@ -5,6 +5,7 @@ import {
   blockAction,
   categoryAction,
   muteAction,
+  reminderAction,
   type ThreadAction,
   threadActions,
   unsubscribeAction,
@@ -31,6 +32,7 @@ export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: 
   const block = single && blockAction(thread, mailbox);
   const category = single && categoryAction(thread, mailbox.accounts, pickCategory);
   const unsubscribe = single && unsubscribeAction(thread, mailbox.unsubscribe);
+  const reminder = single && reminderAction(thread, mailbox.dropReminder);
   const mute = muteAction(threads, mailbox.mute);
   const actions = threadActions(threads, { ...mailbox, pickSnooze }).map(toItem);
   const open: MenuItem = {
@@ -60,7 +62,7 @@ export function ThreadContextMenu({ threads, x, y, onOpen, onAction, onClose }: 
         single ? [open] : [],
         actions.filter((action) => !action.removes),
         actions.filter((action) => action.removes),
-        [mute, unsubscribe, category, block].filter((action) => !!action).map(toItem),
+        [reminder, mute, unsubscribe, category, block].filter((action) => !!action).map(toItem),
       ]}
       onClose={onClose}
     />

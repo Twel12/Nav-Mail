@@ -1,10 +1,16 @@
-use std::{collections::HashMap, path::Path, sync::Mutex, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    sync::Mutex,
+    time::Duration,
+};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
     error::Result,
     model::{Body, Category, Label, Person, Scheduled, Snooze, Thread, ThreadChange},
+    search,
 };
 
 const SCHEMA: &str = "
@@ -56,7 +62,21 @@ CREATE TABLE IF NOT EXISTS scheduled (
     id TEXT PRIMARY KEY,
     thread_id TEXT,
     draft TEXT NOT NULL,
-    send_at INTEGER NOT NULL
+    send_at INTEGER NOT NULL,
+    remind_at INTEGER,
+    unless_after INTEGER,
+    held INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS changes (
+    thread_id TEXT PRIMARY KEY,
+    change TEXT NOT NULL,
+    revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    thread_id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    last_received INTEGER NOT NULL,
+    due INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS blocked (
     email TEXT PRIMARY KEY
@@ -87,7 +107,30 @@ CREATE INDEX IF NOT EXISTS imap_messages_thread ON imap_messages (thread_id);
 CREATE INDEX IF NOT EXISTS imap_messages_message ON imap_messages (message_id);
 ";
 
+const ADDED_COLUMNS: [(&str, &str, &str); 4] = [
+    ("imap_mailboxes", "modseq", "INTEGER NOT NULL DEFAULT 0"),
+    ("scheduled", "remind_at", "INTEGER"),
+    ("scheduled", "unless_after", "INTEGER"),
+    ("scheduled", "held", "INTEGER NOT NULL DEFAULT 0"),
+];
+
 const CACHE_VERSION: i64 = 13;
+
+const SCHEDULED: &str = "id, thread_id, draft, send_at, remind_at, unless_after, held";
+
+fn scheduled_row(row: &Row) -> rusqlite::Result<Scheduled> {
+    let draft: String = row.get(2)?;
+    Ok(Scheduled {
+        id: row.get(0)?,
+        thread_id: row.get(1)?,
+        draft: serde_json::from_str(&draft)
+            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))?,
+        send_at: row.get(3)?,
+        remind_at: row.get(4)?,
+        unless_after: row.get(5)?,
+        held: row.get(6)?,
+    })
+}
 
 pub struct Store {
     connection: Mutex<Connection>,
@@ -103,15 +146,16 @@ impl Store {
         Self::init(Connection::open_in_memory()?)
     }
 
-    fn init(connection: Connection) -> Result<Self> {
+    fn init(mut connection: Connection) -> Result<Self> {
         connection.execute_batch(SCHEMA)?;
-        if connection
-            .prepare("SELECT modseq FROM imap_mailboxes")
-            .is_err()
-        {
-            connection.execute_batch(
-                "ALTER TABLE imap_mailboxes ADD COLUMN modseq INTEGER NOT NULL DEFAULT 0",
-            )?;
+        for (table, column, kind) in ADDED_COLUMNS {
+            if connection
+                .prepare(&format!("SELECT {column} FROM {table}"))
+                .is_err()
+            {
+                connection
+                    .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))?;
+            }
         }
         let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version != CACHE_VERSION {
@@ -121,6 +165,8 @@ impl Store {
             connection.execute_batch(SCHEMA)?;
         }
         connection.execute_batch(INDEXES)?;
+        connection.execute_batch(search::SCHEMA)?;
+        search::index_missing(&mut connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -308,6 +354,9 @@ impl Store {
                     params![message.id, thread.id, body.text, body.html, attachments, body.calendar, body.unverified],
                 )?;
             }
+            for (thread, _) in &thread_rows {
+                search::index(&tx, &thread.id)?;
+            }
             tx.commit()
         })
     }
@@ -320,10 +369,13 @@ impl Store {
         self.with(|db| {
             let tx = db.transaction()?;
             for (thread, data) in &rows {
-                tx.execute(
+                let added = tx.execute(
                     "INSERT OR IGNORE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
                     params![thread.id, thread.last_date(), data],
                 )?;
+                if added > 0 {
+                    search::index(&tx, &thread.id)?;
+                }
             }
             tx.commit()
         })
@@ -335,6 +387,7 @@ impl Store {
             for id in ids {
                 tx.execute("DELETE FROM threads WHERE id = ?1", [id])?;
                 tx.execute("DELETE FROM bodies WHERE thread_id = ?1", [id])?;
+                search::forget(&tx, id)?;
             }
             tx.commit()
         })
@@ -352,15 +405,19 @@ impl Store {
 
     pub fn prune_bodies(&self, unopened_for: Duration) -> Result<()> {
         self.with(|db| {
-            db.execute(
-                "DELETE FROM bodies WHERE opened < unixepoch() - ?1",
-                [unopened_for.as_secs() as i64],
-            )?;
-            db.execute(
+            let tx = db.transaction()?;
+            tx.execute(
                 "DELETE FROM bodies WHERE thread_id NOT IN (SELECT id FROM threads)",
                 [],
-            )
-            .map(drop)
+            )?;
+            let pruned: HashSet<String> = tx
+                .prepare("DELETE FROM bodies WHERE opened < unixepoch() - ?1 RETURNING thread_id")?
+                .query_map([unopened_for.as_secs() as i64], |row| row.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            for id in &pruned {
+                search::index(&tx, id)?;
+            }
+            tx.commit()
         })
     }
 
@@ -481,51 +538,41 @@ impl Store {
         let draft = serde_json::to_string(&scheduled.draft)?;
         self.with(|db| {
             db.execute(
-                "INSERT INTO scheduled (id, thread_id, draft, send_at) VALUES (?1, ?2, ?3, ?4)",
-                params![scheduled.id, scheduled.thread_id, draft, scheduled.send_at],
+                "INSERT INTO scheduled (id, thread_id, draft, send_at, remind_at, unless_after, held)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    scheduled.id,
+                    scheduled.thread_id,
+                    draft,
+                    scheduled.send_at,
+                    scheduled.remind_at,
+                    scheduled.unless_after,
+                    scheduled.held
+                ],
             )
         })?;
         Ok(())
     }
 
     pub fn scheduled(&self) -> Result<Vec<Scheduled>> {
-        let rows: Vec<(String, Option<String>, String, i64)> = self.with(|db| {
-            db.prepare("SELECT id, thread_id, draft, send_at FROM scheduled ORDER BY send_at")?
-                .query_map([], |row| {
-                    Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-                })?
-                .collect()
-        })?;
-        rows.into_iter()
-            .map(|(id, thread_id, draft, send_at)| {
-                Ok(Scheduled {
-                    id,
-                    thread_id,
-                    draft: serde_json::from_str(&draft)?,
-                    send_at,
-                })
-            })
+        self.with(|db| {
+            db.prepare(&format!(
+                "SELECT {SCHEDULED} FROM scheduled ORDER BY send_at"
+            ))?
+            .query_map([], scheduled_row)?
             .collect()
+        })
     }
 
     pub fn unschedule(&self, id: &str) -> Result<Option<Scheduled>> {
-        let row: Option<(Option<String>, String, i64)> = self.with(|db| {
+        self.with(|db| {
             db.query_row(
-                "DELETE FROM scheduled WHERE id = ?1 RETURNING thread_id, draft, send_at",
+                &format!("DELETE FROM scheduled WHERE id = ?1 RETURNING {SCHEDULED}"),
                 [id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                scheduled_row,
             )
             .optional()
-        })?;
-        row.map(|(thread_id, draft, send_at)| {
-            Ok(Scheduled {
-                id: id.into(),
-                thread_id,
-                draft: serde_json::from_str(&draft)?,
-                send_at,
-            })
         })
-        .transpose()
     }
 
     pub fn clear(&self) -> Result<()> {
@@ -534,7 +581,9 @@ impl Store {
                 "DELETE FROM account; DELETE FROM labels; DELETE FROM threads; DELETE FROM bodies;
                  DELETE FROM backfill; DELETE FROM imap_mailboxes; DELETE FROM imap_messages;
                  DELETE FROM snoozes; DELETE FROM scheduled; DELETE FROM blocked;
-                 DELETE FROM sender_categories; DELETE FROM muted;",
+                 DELETE FROM sender_categories; DELETE FROM muted; DELETE FROM changes;
+                 DELETE FROM reminders; DELETE FROM search_docs;
+                 INSERT INTO search_index (search_index) VALUES ('delete-all');",
             )
         })
     }
@@ -563,12 +612,18 @@ mod tests {
             thread_id: Some("t1".into()),
             draft: draft("Later"),
             send_at: 2_000,
+            remind_at: Some(9_000),
+            unless_after: Some(500),
+            held: true,
         };
         let sooner = Scheduled {
             id: "s2".into(),
             thread_id: None,
             draft: draft("Sooner"),
             send_at: 1_000,
+            remind_at: None,
+            unless_after: None,
+            held: false,
         };
         store.schedule(&later).unwrap();
         store.schedule(&sooner).unwrap();
@@ -582,6 +637,10 @@ mod tests {
         let taken = store.unschedule("s1").unwrap().unwrap();
         assert_eq!(taken.thread_id.as_deref(), Some("t1"));
         assert_eq!(taken.draft.html, "<p>See you</p>");
+        assert_eq!(
+            (taken.remind_at, taken.unless_after, taken.held),
+            (Some(9_000), Some(500), true)
+        );
         assert!(store.unschedule("s1").unwrap().is_none());
         store.clear().unwrap();
         assert!(store.scheduled().unwrap().is_empty());
@@ -888,6 +947,24 @@ mod tests {
             .unwrap();
         let store = Store::init(connection).unwrap();
         assert_eq!(store.imap_mailbox("INBOX").unwrap().unwrap().modseq, 0);
+    }
+
+    #[test]
+    fn keeps_mail_scheduled_by_an_older_version() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                r#"CREATE TABLE scheduled (id TEXT PRIMARY KEY, thread_id TEXT, draft TEXT NOT NULL, send_at INTEGER NOT NULL);
+                   INSERT INTO scheduled VALUES ('s1', NULL, '{"to":"maya@example.com","cc":"","bcc":"","subject":"Hi","body":"Hi"}', 5);"#,
+            )
+            .unwrap();
+        let store = Store::init(connection).unwrap();
+        let item = store.scheduled().unwrap().remove(0);
+        assert_eq!(item.draft.subject, "Hi");
+        assert_eq!(
+            (item.remind_at, item.unless_after, item.held),
+            (None, None, false)
+        );
     }
 
     #[test]

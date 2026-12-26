@@ -8,6 +8,7 @@ import {
   hasAttachments,
   lastMessage,
   latestDraft,
+  listDate,
   senders,
   threadLabels,
 } from "@/features/mailbox/selectors";
@@ -90,6 +91,7 @@ export const ThreadRow = memo(function ThreadRow({
           <>
             {senders(thread, accountOf(accounts, thread).email)}
             {latestDraft(thread) && <span className="thread-row__draft">Draft</span>}
+            {thread.reminder?.due && <span className="thread-row__draft">No reply</span>}
           </>
         )}
         {sentCount > 1 && <span className="thread-row__n">{sentCount}</span>}
@@ -108,7 +110,11 @@ export const ThreadRow = memo(function ThreadRow({
           <Paperclip size={13} className="thread-row__clip" aria-label="Has attachments" />
         )}
         {thread.starred && <Star size={13} className="thread-row__star" />}
-        {later ? formatLaterTime(later) : formatListDate(last.date)}
+        {thread.held
+          ? "They replied first"
+          : later
+            ? formatLaterTime(later)
+            : formatListDate(listDate(thread))}
       </span>
       <ThreadActionButtons
         threads={[thread]}

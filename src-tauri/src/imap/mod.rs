@@ -13,6 +13,7 @@ mod watch;
 
 pub use actions::{
     attachment, delete_draft, file_sent, load_thread, modify, open_draft, save_draft, send,
+    thread_id,
 };
 pub use client::Imap;
 pub use connection::Login;

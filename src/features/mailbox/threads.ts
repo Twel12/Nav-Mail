@@ -1,8 +1,17 @@
 import { parseAddresses } from "@/lib/addresses";
 import { snippet } from "@/lib/format";
-import type { Account, Category, Draft, Message, Person, Thread, ThreadChange } from "@/types/mail";
+import type {
+  Account,
+  Category,
+  Draft,
+  Message,
+  Person,
+  Reminder,
+  Thread,
+  ThreadChange,
+} from "@/types/mail";
 
-export type ThreadState = Pick<Thread, "id" | "folder" | "unread" | "starred">;
+export type ThreadState = Pick<Thread, "id" | "folder" | "unread" | "starred" | "reminder">;
 
 export function applyChange(thread: Thread, change: ThreadChange): Thread {
   return { ...thread, ...change };
@@ -25,8 +34,8 @@ export function withCategory(thread: Thread, category: Category, categories: Cat
   };
 }
 
-export function stateOf({ id, folder, unread, starred }: Thread): ThreadState {
-  return { id, folder, unread, starred };
+export function stateOf({ id, folder, unread, starred, reminder }: Thread): ThreadState {
+  return { id, folder, unread, starred, reminder };
 }
 
 export function changeBack(thread: Thread, state: ThreadState): ThreadChange | null {
@@ -35,6 +44,15 @@ export function changeBack(thread: Thread, state: ThreadState): ThreadChange | n
   if (thread.unread !== state.unread) change.unread = state.unread;
   if (thread.starred !== state.starred) change.starred = state.starred;
   return Object.keys(change).length ? change : null;
+}
+
+export function restoreState(
+  thread: Thread,
+  state: ThreadState,
+): { change: ThreadChange | null; reminder?: Reminder } {
+  if (!state.reminder || thread.reminder) return { change: changeBack(thread, state) };
+  const folder = state.reminder.due ? thread.folder : state.folder;
+  return { change: changeBack(thread, { ...state, folder }), reminder: state.reminder };
 }
 
 export function mergeBodies(previous: Thread | undefined, next: Thread): Thread {

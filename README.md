@@ -13,6 +13,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Gmail (OAuth) and any IMAP/SMTP account, with server settings filled in for iCloud, Yahoo, AOL and others
 - Several accounts at once, with a combined "All accounts" inbox
 - Mail is cached locally, so the inbox opens instantly and works offline
+- Archive, star, delete and mark mail while offline; changes are saved and sent when you're back
 - New mail arrives over IMAP IDLE, plus a background sync every minute
 
 **Reading**
@@ -39,11 +40,12 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 - Reply, reply all and forward inline, with Cc, Bcc and Reply-To
 - Attach files by picking, dropping or pasting them
 - Signatures per account, undo send and scheduled send
+- Get reminded when nobody replies, and hold a scheduled reply if they write first
 - Mail sent while offline is queued and goes out when you're back online
 
 **Desktop**
 
-- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere
+- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere, with cached mail found as you type
 - Notifications for new mail (only the Personal category on Gmail), with a choice of sounds
 - Unread count on the Dock icon on macOS
 - Keeps running in the tray (the menu bar on macOS) when the window is closed
@@ -99,7 +101,7 @@ On macOS, notifications only work in the built app, not under `tauri dev`. Run t
 
 ## Connecting IMAP accounts
 
-Choose **IMAP** on the sign-in screen or under Settings → Accounts. Known providers are filled in from your address; for others, enter the IMAP and SMTP servers. iCloud, Yahoo and similar providers need an app password instead of your normal one.
+Choose **Use another email provider** on the sign-in screen, or **Add other account** under Settings → Accounts. Known providers are filled in from your address; for others, enter the IMAP and SMTP servers. iCloud, Yahoo and similar providers need an app password instead of your normal one.
 
 ## Connecting Gmail
 
@@ -111,7 +113,7 @@ Nav Mail talks to Gmail directly from your machine with your own Google OAuth cl
 4. Under **Clients**, create a client of type **Desktop app**.
 5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
 
-While the app is in Testing mode, Google asks you to sign in again every 7 days.
+While the app is in Testing mode, Google asks you to sign in again every 7 days. To avoid that, or to skip the Google Cloud setup, add the account with a [Google app password](https://myaccount.google.com/apppasswords) instead: choose **Use another email provider** and enter your Gmail address. It needs 2-Step Verification. Categories, filters and Gmail signatures only work with Google sign-in, and archived mail goes to an **Archive** label.
 
 How your data is handled:
 
@@ -165,6 +167,9 @@ src-tauri/src/
   remote.rs       Picks Gmail or IMAP for each account
   background.rs   Sync loop, snoozes and scheduled sends
   store.rs        SQLite cache
+  changes.rs      Changes waiting to reach the server
+  search.rs       Full-text index over cached mail
+  reminders.rs    Reminders for mail nobody answered
   commands.rs     Commands the frontend calls
 ```
 

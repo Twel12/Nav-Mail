@@ -136,6 +136,20 @@ pub struct Scheduled {
     pub thread_id: Option<String>,
     pub draft: Draft,
     pub send_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remind_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unless_after: Option<i64>,
+    pub held: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reminder {
+    pub thread_id: String,
+    pub at: i64,
+    pub last_received: i64,
+    pub due: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -151,11 +165,24 @@ pub struct Snooze {
     pub until: i64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ThreadChange {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<Folder>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub unread: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub starred: Option<bool>,
+}
+
+impl ThreadChange {
+    pub fn beyond(&self, thread: &Thread) -> Self {
+        Self {
+            folder: self.folder.filter(|folder| *folder != thread.folder),
+            unread: self.unread.filter(|unread| *unread != thread.unread),
+            starred: self.starred.filter(|starred| *starred != thread.starred),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -306,6 +333,31 @@ impl Thread {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaves_out_changes_the_thread_already_has() {
+        let thread = Thread {
+            id: "t".into(),
+            subject: "Sale".into(),
+            messages: vec![],
+            labels: vec![],
+            folder: Folder::Inbox,
+            unread: true,
+            starred: false,
+        };
+        let change = ThreadChange {
+            folder: Some(Folder::Inbox),
+            unread: Some(false),
+            starred: Some(false),
+        };
+        assert_eq!(
+            change.beyond(&thread),
+            ThreadChange {
+                unread: Some(false),
+                ..Default::default()
+            }
+        );
+    }
 
     #[test]
     fn swaps_the_category_and_keeps_other_labels() {

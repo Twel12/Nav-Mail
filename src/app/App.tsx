@@ -169,6 +169,7 @@ export function App() {
       subject: draft.subject,
       text: draft.body,
       attachments: draft.attachments,
+      options: message.options,
     };
     const thread = threadId && mailbox.threads.find((t) => t.id === threadId);
     if (!thread) return openComposer(saved, from);

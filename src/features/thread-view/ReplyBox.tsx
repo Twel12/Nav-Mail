@@ -1,9 +1,9 @@
-import { CalendarClock, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/Button";
-import { IconButton } from "@/components/IconButton";
 import { AttachButton, DraftAttachmentList } from "@/features/composer/DraftAttachmentList";
 import { RecipientFields } from "@/features/composer/RecipientFields";
+import { SendControls } from "@/features/composer/SendControls";
 import { SignaturePreview } from "@/features/composer/SignaturePreview";
 import { useDraftAttachments } from "@/features/composer/useDraftAttachments";
 import { useDraftAutosave } from "@/features/composer/useDraftAutosave";
@@ -11,7 +11,6 @@ import { useFileDrop } from "@/features/composer/useFileDrop";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
-import { LaterPicker } from "@/features/later/LaterPicker";
 import {
   forwardBody,
   forwardedText,
@@ -25,8 +24,7 @@ import { needsBodies } from "@/features/mailbox/threads";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, recipientSummary, trimRecipients } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
-import { keyLabel } from "@/lib/keys";
-import type { Draft, ResumableDraft, Thread } from "@/types/mail";
+import type { Draft, ResumableDraft, SendOptions, Thread } from "@/types/mail";
 import { replyModes } from "./replyModes";
 
 interface Props {
@@ -38,7 +36,7 @@ interface Props {
 
 export function ReplyBox({ thread, mode, saved, onClose }: Props) {
   const { accounts, send, sendLater } = useMailbox();
-  const [picking, setPicking] = useState(false);
+  const [options, setOptions] = useState<SendOptions>(saved?.options ?? {});
   const [fields, setFields] = useState(() =>
     saved ? savedFields(saved) : replyFields(thread, accountOf(accounts, thread), mode),
   );
@@ -71,13 +69,15 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
 
   const submit = () => {
     if (!canSend || !message) return;
-    draft.take().then((draftId) => send(thread.account, message, thread.id, draftId));
+    draft.take().then((draftId) => send(thread.account, message, options, thread.id, draftId));
     onClose();
   };
 
   const schedule = (sendAt: number) => {
     if (!canSend || !message) return;
-    draft.take().then((draftId) => sendLater(thread.account, message, thread.id, draftId, sendAt));
+    draft
+      .take()
+      .then((draftId) => sendLater(thread.account, message, thread.id, draftId, sendAt, options));
     onClose();
   };
 
@@ -142,24 +142,15 @@ export function ReplyBox({ thread, mode, saved, onClose }: Props) {
         <AttachButton onFiles={files.add} />
         <div className="reply-box__spacer" />
         <Button onClick={discard}>Discard</Button>
-        <IconButton
-          icon={CalendarClock}
-          label="Send later"
-          onClick={() => setPicking(true)}
-          disabled={!canSend}
+        <SendControls
+          options={options}
+          onOptions={setOptions}
+          replying={mode !== "forward"}
+          canSend={canSend}
+          onSend={submit}
+          onSchedule={schedule}
         />
-        <Button variant="primary" onClick={submit} disabled={!canSend}>
-          Send <kbd>{keyLabel("mod+enter")}</kbd>
-        </Button>
       </div>
-      {picking && (
-        <LaterPicker
-          title="Send later…"
-          action="Schedule"
-          onPick={schedule}
-          onClose={() => setPicking(false)}
-        />
-      )}
     </div>
   );
 }

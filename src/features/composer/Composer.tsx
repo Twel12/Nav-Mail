@@ -1,21 +1,19 @@
-import { CalendarClock, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Button } from "@/components/Button";
 import { IconButton } from "@/components/IconButton";
 import { Modal } from "@/components/Modal";
 import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEditor";
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
-import { LaterPicker } from "@/features/later/LaterPicker";
 import { savedFields } from "@/features/mailbox/replies";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
-import { keyLabel } from "@/lib/keys";
-import type { Draft, Recipients, ResumableDraft } from "@/types/mail";
+import type { Draft, Recipients, ResumableDraft, SendOptions } from "@/types/mail";
 import "./Composer.css";
 import { AttachButton, DraftAttachmentList } from "./DraftAttachmentList";
 import { RecipientFields } from "./RecipientFields";
+import { SendControls } from "./SendControls";
 import { SignaturePreview } from "./SignaturePreview";
 import { useDraftAttachments } from "./useDraftAttachments";
 import { useDraftAutosave } from "./useDraftAutosave";
@@ -31,7 +29,7 @@ interface Props {
 
 export function Composer({ saved, from: savedFrom, onClose }: Props) {
   const { accounts, send, sendLater } = useMailbox();
-  const [picking, setPicking] = useState(false);
+  const [options, setOptions] = useState<SendOptions>(saved?.options ?? {});
   const [from, setFrom] = useState(savedFrom ?? accounts[0].id);
   const [{ subject: savedSubject, ...savedRecipients }] = useState(() =>
     saved ? savedFields(saved) : emptyFields,
@@ -60,13 +58,13 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
 
   const submit = () => {
     if (!canSend || !content) return;
-    draft.take().then((draftId) => send(from, content, undefined, draftId));
+    draft.take().then((draftId) => send(from, content, options, undefined, draftId));
     onClose();
   };
 
   const schedule = (sendAt: number) => {
     if (!canSend || !content) return;
-    draft.take().then((draftId) => sendLater(from, content, undefined, draftId, sendAt));
+    draft.take().then((draftId) => sendLater(from, content, undefined, draftId, sendAt, options));
     onClose();
   };
 
@@ -131,26 +129,15 @@ export function Composer({ saved, from: savedFrom, onClose }: Props) {
             <ListButtons editor={editor} />
             <AttachButton onFiles={files.add} />
           </div>
-          <div className="composer__send">
-            <IconButton
-              icon={CalendarClock}
-              label="Send later"
-              onClick={() => setPicking(true)}
-              disabled={!canSend}
-            />
-            <Button variant="primary" onClick={submit} disabled={!canSend}>
-              Send <kbd>{keyLabel("mod+enter")}</kbd>
-            </Button>
-          </div>
-        </footer>
-        {picking && (
-          <LaterPicker
-            title="Send later…"
-            action="Schedule"
-            onPick={schedule}
-            onClose={() => setPicking(false)}
+          <SendControls
+            options={options}
+            onOptions={setOptions}
+            replying={false}
+            canSend={canSend}
+            onSend={submit}
+            onSchedule={schedule}
           />
-        )}
+        </footer>
       </div>
     </Modal>
   );

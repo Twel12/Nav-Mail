@@ -413,7 +413,13 @@ impl Gmail {
             {
                 return Err(Error::MissingPermission);
             }
-            if !is_rate_limited(status, &message) || backoff > MAX_BACKOFF {
+            let limited = is_rate_limited(status, &message);
+            if !limited || backoff > MAX_BACKOFF {
+                let status = if limited {
+                    StatusCode::TOO_MANY_REQUESTS
+                } else {
+                    status
+                };
                 return Err(Error::Api {
                     status: status.as_u16(),
                     message,

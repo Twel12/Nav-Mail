@@ -11,6 +11,11 @@ export function lastMessage(thread: Thread) {
   return (sent.length ? sent : thread.messages).at(-1)!;
 }
 
+export function listDate(thread: Thread) {
+  const { date } = lastMessage(thread);
+  return thread.reminder?.due ? Math.max(thread.reminder.at, date) : date;
+}
+
 export function latestDraft(thread: Thread) {
   return thread.messages.filter((message) => message.draft).at(-1);
 }
@@ -82,7 +87,7 @@ export function recipientSuggestions(people: Person[], value: string) {
 export function threadsInView(threads: Thread[], view: View) {
   return threads
     .filter(view.matches)
-    .map((thread) => ({ thread, date: lastMessage(thread).date }))
+    .map((thread) => ({ thread, date: listDate(thread) }))
     .sort((a, b) => b.date - a.date)
     .map(({ thread }) => thread);
 }
@@ -94,7 +99,7 @@ export function unreadCount(threads: Thread[], view: View) {
 export function groupByDate(threads: Thread[]) {
   const groups = new Map<string, Thread[]>();
   for (const thread of threads) {
-    const group = dateGroup(lastMessage(thread).date);
+    const group = dateGroup(listDate(thread));
     const items = groups.get(group);
     if (items) items.push(thread);
     else groups.set(group, [thread]);

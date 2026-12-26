@@ -3,13 +3,14 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { MailBackend, SyncStatus } from "@/features/mailbox/backend";
 import type { CommandError } from "@/lib/errors";
-import type { Account, Label, SavedDraft, Signature, Snooze } from "@/types/mail";
+import type { Account, Label, Reminder, SavedDraft, Signature, Snooze } from "@/types/mail";
 import { gmailCategories, gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import {
   type StoredScheduled,
   splitId,
   type StoredThread,
   tagId,
+  tagReminder,
   tagScheduled,
   tagThread,
 } from "./ids";
@@ -68,6 +69,12 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
           threads.map((thread) => tagThread(id, thread)),
         ),
       ),
+    searchCached: (query) =>
+      perAccount(({ id }) =>
+        invoke<string[]>("search_cached", { account: id, query }).then((ids) =>
+          ids.map((threadId) => tagId(id, threadId)),
+        ),
+      ),
     loadThread: (threadId) => {
       const { account, id } = splitId(threadId);
       return invoke<StoredThread>("load_thread", { account, id }).then((thread) =>
@@ -89,18 +96,31 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         ),
       ),
     mute: (threadId, muted) => invoke("mute_thread", { ...splitId(threadId), muted }),
+    listReminders: () =>
+      perAccount(({ id }) =>
+        invoke<Reminder[]>("list_reminders", { account: id }).then((reminders) =>
+          reminders.map((reminder) => tagReminder(id, reminder)),
+        ),
+      ),
+    setReminder: (reminder) => {
+      const { account, id } = splitId(reminder.threadId);
+      return invoke("set_reminder", { account, reminder: { ...reminder, threadId: id } });
+    },
+    dropReminder: (threadId) => invoke("drop_reminder", splitId(threadId)),
     listScheduled: () =>
       perAccount(({ id }) =>
         invoke<StoredScheduled[]>("list_scheduled", { account: id }).then((items) =>
           items.map((item) => tagScheduled(id, item)),
         ),
       ),
-    schedule: (from, draft, threadId, sendAt) =>
+    schedule: (from, draft, threadId, sendAt, { remindAt, cancelOnReply = false }) =>
       invoke<StoredScheduled>("schedule_send", {
         account: from,
         draft,
         threadId: threadId && splitId(threadId).id,
         sendAt,
+        remindAt,
+        cancelOnReply,
       }).then((item) => tagScheduled(from, item)),
     cancelScheduled: (scheduledId) => {
       const { account, id } = splitId(scheduledId);
@@ -108,12 +128,13 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
         tagScheduled(account, item),
       );
     },
-    send: (from, draft, threadId, draftId) =>
+    send: (from, draft, threadId, draftId, remindAt) =>
       invoke<StoredThread | null>("send_message", {
         account: from,
         draft,
         threadId: threadId && splitId(threadId).id,
         draftId: draftId && splitId(draftId).id,
+        remindAt,
       }).then((thread) => thread && tagThread(from, thread)),
     saveDraft: (from, draft, threadId, draftId) =>
       invoke<string>("save_draft", {

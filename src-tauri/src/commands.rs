@@ -5,14 +5,14 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    attachments, background, default_app,
+    attachments, background, changes, default_app,
     error::{Error, Result},
     mailto::PendingLinks,
     model::{
-        Account, Attachment, Category, Draft, Folder, Label, SavedDraft, Scheduled, Servers,
-        Session, Signature, Snooze, Thread, ThreadChange,
+        Account, Attachment, Category, Draft, Folder, Label, Reminder, SavedDraft, Scheduled,
+        Servers, Session, Signature, Snooze, Thread, ThreadChange,
     },
-    remote, session,
+    reminders, remote, session,
     settings::{Settings, SettingsStore},
     snooze,
     state::AppState,
@@ -78,7 +78,8 @@ pub fn list_labels(state: AppStateRef, account: String) -> Result<Vec<Label>> {
 
 #[tauri::command]
 pub fn list_threads(state: AppStateRef, account: String) -> Result<Vec<Thread>> {
-    state.mailbox(&account)?.store.threads()
+    let store = &state.mailbox(&account)?.store;
+    store.with_queued(store.threads()?)
 }
 
 #[tauri::command]
@@ -89,7 +90,7 @@ pub fn list_threads_by_id(
 ) -> Result<Vec<Thread>> {
     let store = &state.mailbox(&account)?.store;
     ids.iter()
-        .filter_map(|id| store.thread_without_bodies(id).transpose())
+        .filter_map(|id| store.shown_thread(id).transpose())
         .collect()
 }
 
@@ -108,47 +109,56 @@ pub fn send_queued(state: AppStateRef) {
 #[tauri::command]
 pub async fn search(state: AppStateRef<'_>, account: String, query: String) -> Result<Vec<Thread>> {
     let mailbox = state.mailbox(&account)?;
-    remote::search(&mailbox, &query).await
+    let found = remote::search(&mailbox, &query).await?;
+    mailbox.store.with_queued(found)
+}
+
+#[tauri::command]
+pub async fn search_cached(
+    state: AppStateRef<'_>,
+    account: String,
+    query: String,
+) -> Result<Vec<String>> {
+    state.mailbox(&account)?.store.search(&query)
 }
 
 #[tauri::command]
 pub async fn load_thread(state: AppStateRef<'_>, account: String, id: String) -> Result<Thread> {
     let mailbox = state.mailbox(&account)?;
-    match mailbox.store.thread(&id)? {
+    let thread = match mailbox.store.thread(&id)? {
         Some(thread) if thread.has_bodies() => {
             mailbox.store.mark_opened(&id)?;
-            Ok(thread)
+            thread
         }
-        _ => remote::load_thread(&mailbox, &id).await,
-    }
+        _ => remote::load_thread(&mailbox, &id).await?,
+    };
+    let mut shown = mailbox.store.with_queued(vec![thread])?;
+    Ok(shown.remove(0))
 }
 
 #[tauri::command]
-pub async fn modify_thread(
-    state: AppStateRef<'_>,
+pub fn modify_thread(
+    state: AppStateRef,
     account: String,
     id: String,
     change: ThreadChange,
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
-    if change.folder.is_some() {
+    if let Some(folder) = change.folder {
         mailbox.store.unsnooze(&id)?;
+        mailbox.store.settle_reminder(&id, folder)?;
     }
     if change.folder == Some(Folder::Inbox) {
         mailbox.store.set_muted(&id, false)?;
     }
-    remote::modify(&mailbox, &id, &change).await
+    changes::queue(&mailbox, &id, &change)
 }
 
 #[tauri::command]
-pub async fn snooze_thread(
-    state: AppStateRef<'_>,
-    account: String,
-    id: String,
-    until: i64,
-) -> Result<()> {
+pub fn snooze_thread(state: AppStateRef, account: String, id: String, until: i64) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
-    snooze::snooze(&mailbox, &id, until).await
+    mailbox.store.settle_reminder(&id, Folder::Archive)?;
+    snooze::snooze(&mailbox, &id, until)
 }
 
 #[tauri::command]
@@ -158,14 +168,25 @@ pub fn schedule_send(
     draft: Draft,
     thread_id: Option<String>,
     send_at: i64,
+    remind_at: Option<i64>,
+    cancel_on_reply: bool,
 ) -> Result<Scheduled> {
+    let mailbox = state.mailbox(&account)?;
+    let replying_to = match &thread_id {
+        Some(id) if cancel_on_reply => mailbox.store.thread_without_bodies(id)?,
+        _ => None,
+    };
     let scheduled = Scheduled {
         id: format!("{:016x}", rand::random::<u64>()),
         thread_id,
         draft,
         send_at,
+        remind_at,
+        unless_after: replying_to
+            .map(|thread| reminders::last_received(&thread, &mailbox.account.email)),
+        held: false,
     };
-    state.mailbox(&account)?.store.schedule(&scheduled)?;
+    mailbox.store.schedule(&scheduled)?;
     Ok(scheduled)
 }
 
@@ -199,15 +220,38 @@ pub fn list_snoozes(state: AppStateRef, account: String) -> Result<Vec<Snooze>> 
 }
 
 #[tauri::command]
+pub fn list_reminders(state: AppStateRef, account: String) -> Result<Vec<Reminder>> {
+    state.mailbox(&account)?.store.reminders()
+}
+
+#[tauri::command]
+pub fn set_reminder(state: AppStateRef, account: String, reminder: Reminder) -> Result<()> {
+    state.mailbox(&account)?.store.set_reminder(&reminder)
+}
+
+#[tauri::command]
+pub fn drop_reminder(state: AppStateRef, account: String, id: String) -> Result<()> {
+    state.mailbox(&account)?.store.drop_reminder(&id)
+}
+
+#[tauri::command]
 pub async fn send_message(
     state: AppStateRef<'_>,
     account: String,
     draft: Draft,
     thread_id: Option<String>,
     draft_id: Option<String>,
+    remind_at: Option<i64>,
 ) -> Result<Option<Thread>> {
     let mailbox = state.mailbox(&account)?;
-    remote::send(&mailbox, &draft, thread_id.as_deref(), draft_id.as_deref()).await
+    remote::send(
+        &mailbox,
+        &draft,
+        thread_id.as_deref(),
+        draft_id.as_deref(),
+        remind_at,
+    )
+    .await
 }
 
 #[tauri::command]

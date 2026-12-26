@@ -1,23 +1,23 @@
 use crate::{
+    changes,
     error::Result,
     model::{Folder, ThreadChange},
-    remote,
     state::Mailbox,
 };
 
-pub async fn snooze(mailbox: &Mailbox, id: &str, until: i64) -> Result<()> {
+pub fn snooze(mailbox: &Mailbox, id: &str, until: i64) -> Result<()> {
     let archive = ThreadChange {
         folder: Some(Folder::Archive),
         ..Default::default()
     };
-    remote::modify(mailbox, id, &archive).await?;
+    changes::queue(mailbox, id, &archive)?;
     mailbox.store.snooze(id, until)
 }
 
-pub async fn wake(mailbox: &Mailbox, now: i64) -> Result<Vec<String>> {
+pub fn wake(mailbox: &Mailbox, now: i64) -> Result<Vec<String>> {
     let mut woken = Vec::new();
     for snooze in mailbox.store.snoozes()? {
-        let Some(thread) = mailbox.store.thread_without_bodies(&snooze.thread_id)? else {
+        let Some(thread) = mailbox.store.shown_thread(&snooze.thread_id)? else {
             mailbox.store.unsnooze(&snooze.thread_id)?;
             continue;
         };
@@ -33,7 +33,7 @@ pub async fn wake(mailbox: &Mailbox, now: i64) -> Result<Vec<String>> {
             unread: Some(true),
             starred: None,
         };
-        remote::modify(mailbox, &thread.id, &back).await?;
+        changes::queue(mailbox, &thread.id, &back)?;
         mailbox.store.unsnooze(&thread.id)?;
         woken.push(thread.subject);
     }

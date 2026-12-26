@@ -289,6 +289,10 @@ pub async fn send(imap: &Imap, outgoing: &Outgoing<'_>) -> Result<String> {
     Ok(raw)
 }
 
+pub fn thread_id(outgoing: &Outgoing<'_>, raw: &str) -> Option<String> {
+    parse::read(raw.as_bytes(), &outgoing.message_id, 0, false).map(|sent| sent.thread_id)
+}
+
 pub async fn file_sent(
     imap: &Imap,
     store: &Store,

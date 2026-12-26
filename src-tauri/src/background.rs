@@ -10,8 +10,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::task::JoinSet;
 
 use crate::{
+    changes,
     error::{Error, Result},
-    notifications,
+    notifications, reminders,
     remote::{self, Changes, NewMail},
     scheduled, session,
     settings::SettingsStore,
@@ -58,14 +59,38 @@ pub fn start(app: &AppHandle, mailbox: Arc<Mailbox>) {
     tauri::async_runtime::spawn(async move {
         while polled.is_open() {
             let now = now();
-            send_scheduled(&poller, &polled, now).await;
-            wake_snoozed(&poller, &polled, now).await;
-            sync_now(&poller, &polled).await.ok();
+            send_scheduled(&poller, &polled, now, false).await;
+            wake_snoozed(&poller, &polled, now);
+            if sync_now(&poller, &polled).await.is_ok() {
+                send_scheduled(&poller, &polled, now, true).await;
+                check_reminders(&poller, &polled, now);
+            }
             unless_woken(&polled, tokio::time::sleep(INTERVAL)).await;
         }
     });
+    let pusher = app.clone();
+    let pushed = Arc::clone(&mailbox);
+    tauri::async_runtime::spawn(async move { push_changes(&pusher, &pushed).await });
     let watcher = app.clone();
     tauri::async_runtime::spawn(async move { watch_inbox(&watcher, &mailbox).await });
+}
+
+async fn push_changes(app: &AppHandle, mailbox: &Mailbox) {
+    while mailbox.is_open() {
+        let refused = |id: &str, error: &Error| {
+            eprintln!("could not change {id}: {error:?}");
+            let changes = Changes::Threads(vec![id.to_string()]);
+            if let Err(emit_error) = finished(app, mailbox, &changes) {
+                eprintln!("could not report the refused change: {emit_error}");
+            }
+            failed(app, mailbox, error);
+        };
+        if let Err(error) = changes::push(mailbox, refused).await {
+            eprintln!("changes for {} are waiting: {error:?}", mailbox.account.id);
+        }
+        let queued = tokio::time::timeout(INTERVAL, mailbox.queued.notified());
+        unless_woken(mailbox, queued).await;
+    }
 }
 
 async fn watch_inbox(app: &AppHandle, mailbox: &Mailbox) {
@@ -182,10 +207,14 @@ fn now() -> i64 {
         .as_millis() as i64
 }
 
-async fn send_scheduled(app: &AppHandle, mailbox: &Mailbox, now: i64) {
-    match scheduled::send_due(mailbox, now).await {
-        Ok(0) => {}
-        Ok(_) => {
+async fn send_scheduled(app: &AppHandle, mailbox: &Mailbox, now: i64, synced: bool) {
+    match scheduled::send_due(mailbox, now, synced).await {
+        Ok(done) if done == scheduled::Sent::default() => {}
+        Ok(done) => {
+            if !done.held.is_empty() && app.state::<SettingsStore>().get().notify {
+                let subjects = done.held.join("\n");
+                notifications::show(app, "Not sent, they replied first", &subjects);
+            }
             if let Err(error) = finished(app, mailbox, &Changes::All) {
                 eprintln!("could not report scheduled mail: {error}");
             }
@@ -197,8 +226,8 @@ async fn send_scheduled(app: &AppHandle, mailbox: &Mailbox, now: i64) {
     }
 }
 
-async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
-    match snooze::wake(mailbox, now).await {
+fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
+    match snooze::wake(mailbox, now) {
         Ok(woken) if woken.is_empty() => {}
         Ok(woken) => {
             if app.state::<SettingsStore>().get().notify {
@@ -210,6 +239,25 @@ async fn wake_snoozed(app: &AppHandle, mailbox: &Mailbox, now: i64) {
         }
         Err(error) => eprintln!(
             "could not wake snoozed mail for {}: {error:?}",
+            mailbox.account.id
+        ),
+    }
+}
+
+fn check_reminders(app: &AppHandle, mailbox: &Mailbox, now: i64) {
+    match reminders::check(mailbox, now) {
+        Ok(checked) => {
+            if !checked.due.is_empty() && app.state::<SettingsStore>().get().notify {
+                notifications::show(app, "No reply yet", &checked.due.join("\n"));
+            }
+            if checked.changed
+                && let Err(error) = finished(app, mailbox, &Changes::All)
+            {
+                eprintln!("could not report reminders: {error}");
+            }
+        }
+        Err(error) => eprintln!(
+            "could not check reminders for {}: {error:?}",
             mailbox.account.id
         ),
     }

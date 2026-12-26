@@ -40,7 +40,7 @@ pub async fn unsubscribe(
         return Ok(Unsubscribed { open: None });
     }
     if let Some(draft) = way.mailto.as_deref().and_then(unsubscribe_mail) {
-        remote::send(mailbox, &draft, None, None).await?;
+        remote::send(mailbox, &draft, None, None, None).await?;
         return Ok(Unsubscribed { open: None });
     }
     match way.url {

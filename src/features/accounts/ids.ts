@@ -1,4 +1,4 @@
-import type { Message, ScheduledMessage, Thread } from "@/types/mail";
+import type { Message, Reminder, ScheduledMessage, Thread } from "@/types/mail";
 
 export type StoredThread = Omit<Thread, "account">;
 export type StoredScheduled = Omit<ScheduledMessage, "account">;
@@ -22,6 +22,10 @@ export function tagThread(account: string, thread: StoredThread): Thread {
       id: tagId(account, message.id),
     })),
   };
+}
+
+export function tagReminder(account: string, reminder: Reminder): Reminder {
+  return { ...reminder, threadId: tagId(account, reminder.threadId) };
 }
 
 export function tagScheduled(account: string, item: StoredScheduled): ScheduledMessage {

@@ -8,8 +8,10 @@ use crate::{
     imap::{self, Imap, Inbox, Login},
     mime::Outgoing,
     model::{
-        Attachment, Category, Draft, Folder, Person, SavedDraft, Signature, Thread, ThreadChange,
+        Attachment, Category, Draft, Folder, Person, Reminder, SavedDraft, Signature, Thread,
+        ThreadChange,
     },
+    reminders::last_received,
     state::Mailbox,
 };
 
@@ -128,7 +130,15 @@ pub async fn load_thread(mailbox: &Mailbox, id: &str) -> Result<Thread> {
 
 pub async fn modify(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
     let _syncing = mailbox.sync_lock.lock().await;
-    apply(mailbox, id, change).await
+    let thread = mailbox
+        .store
+        .thread_without_bodies(id)?
+        .ok_or(Error::NotFound("Thread"))?;
+    let change = change.beyond(&thread);
+    if change == ThreadChange::default() {
+        return Ok(());
+    }
+    apply(mailbox, id, &change).await
 }
 
 async fn apply(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
@@ -162,26 +172,51 @@ pub async fn send(
     draft: &Draft,
     thread_id: Option<&str>,
     draft_id: Option<&str>,
+    remind_at: Option<i64>,
 ) -> Result<Option<Thread>> {
     let from = mailbox.account.person();
     let outgoing = outgoing(mailbox, &from, draft, thread_id)?;
-    let filed = match &mailbox.remote {
+    let (sent_in, filed) = match &mailbox.remote {
         Remote::Gmail(gmail) => {
             let raw = outgoing.build()?;
             let sent = match draft_id {
                 Some(id) => gmail.send_draft(id, &raw, thread_id).await?,
                 None => gmail.send(&raw, thread_id).await?,
             };
-            gmail::load_full_thread(gmail, &mailbox.store, &sent.thread_id).await
+            let filed = gmail::load_full_thread(gmail, &mailbox.store, &sent.thread_id).await;
+            (Some(sent.thread_id), filed)
         }
         Remote::Imap(imap) => {
             let raw = imap::send(imap, &outgoing).await?;
-            imap::file_sent(imap, &mailbox.store, &outgoing, &raw, draft_id).await
+            let id = imap::thread_id(&outgoing, &raw);
+            let filed = imap::file_sent(imap, &mailbox.store, &outgoing, &raw, draft_id).await;
+            (id, filed)
         }
     };
+    if let Some(id) = sent_in
+        && let Err(error) = follow_up(mailbox, id, remind_at)
+    {
+        eprintln!("sent, but could not update the reminder: {error:?}");
+    }
     Ok(filed
         .inspect_err(|error| eprintln!("sent, but could not file the message: {error:?}"))
         .ok())
+}
+
+fn follow_up(mailbox: &Mailbox, thread_id: String, remind_at: Option<i64>) -> Result<()> {
+    let Some(at) = remind_at else {
+        return mailbox.store.settle_reminder(&thread_id, Folder::Archive);
+    };
+    let last_received = mailbox
+        .store
+        .thread_without_bodies(&thread_id)?
+        .map_or(0, |thread| last_received(&thread, &mailbox.account.email));
+    mailbox.store.set_reminder(&Reminder {
+        thread_id,
+        at,
+        last_received,
+        due: false,
+    })
 }
 
 pub async fn save_draft(

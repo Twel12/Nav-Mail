@@ -38,6 +38,7 @@ export interface ThreadAction {
     | "categorize"
     | "unsubscribe"
     | "mute"
+    | "dropReminder"
     | "unmute";
   label: string;
   icon: LucideIcon;
@@ -201,6 +202,22 @@ export function muteAction(threads: Thread[], mute: Mailbox["mute"]): ThreadActi
     run: each(true),
     done: (n) => `Muted ${conversations(n)}`,
     undo: each(false),
+  };
+}
+
+export function reminderAction(
+  thread: Thread,
+  dropReminder: (id: string) => void,
+): ThreadAction | undefined {
+  if (!thread.reminder) return undefined;
+  const { at, due } = thread.reminder;
+  return {
+    id: "dropReminder",
+    label: due ? "Dismiss reminder" : `Cancel reminder (${formatLaterTime(at)})`,
+    icon: BellOff,
+    removes: due,
+    run: () => dropReminder(thread.id),
+    done: () => (due ? "Reminder dismissed" : "Reminder cancelled"),
   };
 }
 

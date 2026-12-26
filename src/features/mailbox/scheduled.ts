@@ -13,6 +13,7 @@ export function scheduledThread(item: ScheduledMessage, from: Person): Thread {
     unread: false,
     starred: false,
     scheduledAt: item.sendAt,
+    held: item.held,
     messages: [
       {
         id: item.id,

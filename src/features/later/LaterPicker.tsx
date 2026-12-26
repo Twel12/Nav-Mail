@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/Button";
 import { Modal } from "@/components/Modal";
 import { laterOptions } from "./laterOptions";
@@ -9,6 +9,7 @@ interface Props {
   action: string;
   onPick: (until: number) => void;
   onClose: () => void;
+  children?: ReactNode;
 }
 
 function optionTime(ts: number) {
@@ -19,7 +20,7 @@ function optionTime(ts: number) {
   });
 }
 
-export function LaterPicker({ title, action, onPick, onClose }: Props) {
+export function LaterPicker({ title, action, onPick, onClose, children }: Props) {
   const [now] = useState(() => new Date());
   const [custom, setCustom] = useState("");
   const customUntil = custom ? new Date(custom).getTime() : 0;
@@ -58,6 +59,7 @@ export function LaterPicker({ title, action, onPick, onClose }: Props) {
           {action}
         </Button>
       </form>
+      {children}
     </Modal>
   );
 }

@@ -90,6 +90,20 @@ export interface Thread {
   snoozedUntil?: number;
   muted?: boolean;
   scheduledAt?: number;
+  held?: boolean;
+  reminder?: Reminder;
+}
+
+export interface Reminder {
+  threadId: string;
+  at: number;
+  lastReceived: number;
+  due: boolean;
+}
+
+export interface SendOptions {
+  remindAt?: number;
+  cancelOnReply?: boolean;
 }
 
 export interface ScheduledMessage {
@@ -98,6 +112,9 @@ export interface ScheduledMessage {
   threadId?: string;
   draft: Draft;
   sendAt: number;
+  remindAt?: number;
+  unlessAfter?: number;
+  held?: boolean;
 }
 
 export interface Signature {
@@ -161,4 +178,4 @@ export interface SavedDraft {
   attachments: OutgoingAttachment[];
 }
 
-export type ResumableDraft = Omit<SavedDraft, "id"> & { id?: string };
+export type ResumableDraft = Omit<SavedDraft, "id"> & { id?: string; options?: SendOptions };

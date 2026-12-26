@@ -43,6 +43,20 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn is_busy(status: u16) -> bool {
+        matches!(status, 408 | 429 | 500..)
+    }
+
+    pub fn is_temporary(&self) -> bool {
+        match self {
+            Error::Api { status, .. } => Self::is_busy(*status),
+            Error::Io(_)
+            | Error::Keychain(_)
+            | Error::Imap(async_imap::error::Error::ConnectionLost) => true,
+            _ => matches!(self.kind(), "network" | "auth"),
+        }
+    }
+
     fn kind(&self) -> &'static str {
         match self {
             Error::NotConfigured => "notConfigured",
@@ -80,5 +94,20 @@ mod tests {
         assert_eq!(unreachable.kind(), "network");
         assert_eq!(dropped.kind(), "network");
         assert_eq!(Error::NotSignedIn.kind(), "auth");
+    }
+
+    #[test]
+    fn tells_a_passing_problem_from_a_refusal() {
+        let api = |status| Error::Api {
+            status,
+            message: String::new(),
+        };
+        assert!(api(429).is_temporary());
+        assert!(api(503).is_temporary());
+        assert!(!api(400).is_temporary());
+        assert!(Error::NotSignedIn.is_temporary());
+        assert!(Error::Imap(async_imap::error::Error::ConnectionLost).is_temporary());
+        assert!(!Error::Imap(async_imap::error::Error::No("denied".into())).is_temporary());
+        assert!(!Error::NotFound("Thread").is_temporary());
     }
 }

@@ -1,0 +1,34 @@
+.send-controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.send-controls__reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.send-controls__reminder:hover {
+  color: var(--text);
+}
+
+.send-controls__cancel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}

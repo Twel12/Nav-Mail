@@ -4,6 +4,7 @@ mod app_icon;
 mod attachments;
 mod auth;
 mod background;
+mod changes;
 mod commands;
 mod config;
 mod default_app;
@@ -16,8 +17,10 @@ mod menu;
 mod mime;
 mod model;
 mod notifications;
+mod reminders;
 mod remote;
 mod scheduled;
+mod search;
 mod sender_check;
 mod session;
 mod settings;
@@ -107,6 +110,7 @@ pub fn run() {
             commands::list_threads_by_id,
             commands::sync_now,
             commands::search,
+            commands::search_cached,
             commands::load_thread,
             commands::modify_thread,
             commands::send_message,
@@ -118,6 +122,9 @@ pub fn run() {
             commands::gmail_signature,
             commands::snooze_thread,
             commands::list_snoozes,
+            commands::list_reminders,
+            commands::set_reminder,
+            commands::drop_reminder,
             commands::mute_thread,
             commands::list_muted,
             commands::print_page,

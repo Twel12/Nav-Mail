@@ -7,6 +7,7 @@ import type {
   ImapLogin,
   Label,
   SavedDraft,
+  SendOptions,
   Thread,
   View,
 } from "@/types/mail";
@@ -19,6 +20,7 @@ export interface Unsent {
   draft: Draft;
   threadId?: string;
   draftId?: string;
+  options: SendOptions;
 }
 
 export interface ScheduledNotice {
@@ -46,13 +48,20 @@ export interface Mailbox {
   setStarred: (id: string, starred: boolean) => void;
   snooze: (id: string, until: number) => void;
   mute: (id: string, muted: boolean) => void;
+  dropReminder: (id: string) => void;
   block: (id: string, email: string) => void;
   blockAddress: (account: string, email: string) => void;
   unblock: (account: string, email: string) => void;
   categorize: (account: string, email: string, category: Category) => void;
   unsubscribe: (id: string) => void;
   restore: (states: ThreadState[]) => void;
-  send: (from: string, draft: Draft, threadId?: string, draftId?: string) => void;
+  send: (
+    from: string,
+    draft: Draft,
+    options: SendOptions,
+    threadId?: string,
+    draftId?: string,
+  ) => void;
   respondToInvite: (from: string, draft: Draft) => Promise<void>;
   unsent: Unsent | null;
   undoSend: () => Unsent | undefined;
@@ -62,6 +71,7 @@ export interface Mailbox {
     threadId: string | undefined,
     draftId: string | undefined,
     sendAt: number,
+    options: SendOptions,
   ) => void;
   scheduledNotice: ScheduledNotice | null;
   dismissScheduled: () => void;
@@ -79,6 +89,7 @@ export interface Mailbox {
   openDraft: (messageId: string) => Promise<SavedDraft | undefined>;
   loadThread: (id: string) => Promise<void>;
   search: (query: string) => Promise<string[]>;
+  searchCached: (query: string) => Promise<string[]>;
   saveAttachment: MailBackend["saveAttachment"];
   readAttachment: MailBackend["readAttachment"];
   gmailSignature: MailBackend["gmailSignature"];

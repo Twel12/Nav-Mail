@@ -25,10 +25,22 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
   const mailbox = useMailbox();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [cached, setCached] = useState<Found>({ query: "", ids: [] });
   const [found, setFound] = useState<Found>({ query: "", ids: [] });
   const q = query.trim();
   const searchable = q.length >= SEARCH_MIN;
-  const { search } = mailbox;
+  const { search, searchCached } = mailbox;
+
+  useEffect(() => {
+    if (!searchable) return;
+    let current = true;
+    searchCached(q).then((ids) => {
+      if (current) setCached({ query: q, ids });
+    });
+    return () => {
+      current = false;
+    };
+  }, [q, searchable, searchCached]);
 
   useEffect(() => {
     if (!searchable) return;
@@ -54,7 +66,7 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
       ),
     [mailbox.threads, mailbox.accounts],
   );
-  const ids = found.query === q ? found.ids : [];
+  const ids = [cached, found].flatMap((result) => (result.query === q ? result.ids : []));
   const searching = searchable && found.query !== q;
   const items = paletteItems(query, mailbox.threads, ids, allViews(mailbox), people, {
     ...handlers,

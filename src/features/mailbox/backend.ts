@@ -3,7 +3,9 @@ import type {
   Attachment,
   BlockedSender,
   Category,
+  Reminder,
   ScheduledMessage,
+  SendOptions,
   Snooze,
   Draft,
   ImapLogin,
@@ -34,20 +36,31 @@ export interface MailBackend {
   listThreadsById: (threadIds: string[]) => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
   search: (query: string) => Promise<Thread[]>;
+  searchCached: (query: string) => Promise<string[]>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
   listSnoozes: () => Promise<Snooze[]>;
   snooze: (id: string, until: number) => Promise<void>;
   listMuted: () => Promise<string[]>;
   mute: (id: string, muted: boolean) => Promise<void>;
+  listReminders: () => Promise<Reminder[]>;
+  setReminder: (reminder: Reminder) => Promise<void>;
+  dropReminder: (threadId: string) => Promise<void>;
   listScheduled: () => Promise<ScheduledMessage[]>;
   schedule: (
     from: string,
     draft: Draft,
     threadId: string | undefined,
     sendAt: number,
+    options: SendOptions,
   ) => Promise<ScheduledMessage>;
   cancelScheduled: (id: string) => Promise<ScheduledMessage>;
-  send: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<Thread | null>;
+  send: (
+    from: string,
+    draft: Draft,
+    threadId?: string,
+    draftId?: string,
+    remindAt?: number,
+  ) => Promise<Thread | null>;
   saveDraft: (from: string, draft: Draft, threadId?: string, draftId?: string) => Promise<string>;
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft>;

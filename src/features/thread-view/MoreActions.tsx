@@ -7,6 +7,7 @@ import {
   blockAction,
   categoryAction,
   muteAction,
+  reminderAction,
   type ThreadAction,
   threadActions,
   unsubscribeAction,
@@ -28,6 +29,7 @@ export function MoreActions({ thread, onAction }: Props) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const spam = threadActions([thread], { ...mailbox, pickSnooze }).find((a) => a.id === "spam");
   const actions = [
+    reminderAction(thread, mailbox.dropReminder),
     muteAction([thread], mailbox.mute),
     unsubscribeAction(thread, mailbox.unsubscribe),
     categoryAction(thread, mailbox.accounts, pickCategory),
