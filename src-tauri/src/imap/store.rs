@@ -123,6 +123,19 @@ impl Store {
         self.imap_query(&format!("{ROW} WHERE thread_id = ?1"), thread_id)
     }
 
+    pub fn imap_misfiled(&self) -> Result<Vec<String>> {
+        self.with(|db| {
+            db.prepare(
+                "SELECT id FROM threads WHERE EXISTS (
+                     SELECT 1 FROM json_each(threads.data, '$.labels') AS label
+                     JOIN imap_mailboxes ON imap_mailboxes.name = label.value
+                     WHERE imap_mailboxes.role IS NOT NULL)",
+            )?
+            .query_map([], |row| row.get(0))?
+            .collect()
+        })
+    }
+
     pub fn imap_message_rows(&self, message_id: &str) -> Result<Vec<Row>> {
         self.imap_query(&format!("{ROW} WHERE message_id = ?1"), message_id)
     }

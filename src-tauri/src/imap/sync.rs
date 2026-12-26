@@ -43,6 +43,7 @@ struct Pass {
 
 pub async fn sync(imap: &Imap, store: &Store, me: &str) -> Result<Synced> {
     let mut pass = Pass::default();
+    pass.touched.extend(store.imap_misfiled()?);
     let walked = walk(imap, store, &mut pass).await;
     let threads = finish(store, &pass)?;
     walked?;
@@ -639,6 +640,45 @@ mod tests {
         let threads = finish(&store, &pass).unwrap();
         assert_eq!(threads[0].folder, Folder::Inbox);
         assert!(threads[0].labels.is_empty());
+    }
+
+    #[test]
+    fn refiles_threads_that_carry_a_mailbox_as_a_label() {
+        let store = Store::in_memory().unwrap();
+        let mut thread = arrived("t", Folder::Archive, "maya@example.com");
+        thread.labels = vec!["INBOX".into()];
+        let mut labeled = arrived("work", Folder::Archive, "maya@example.com");
+        labeled.labels = vec!["Work".into()];
+        store.upsert_threads(&[thread, labeled]).unwrap();
+        store
+            .imap_save_rows(&[Row {
+                mailbox: "INBOX".into(),
+                uid: 1,
+                message_id: "t-m".into(),
+                thread_id: "t".into(),
+                seen: false,
+                flagged: false,
+            }])
+            .unwrap();
+        let state = MailboxState {
+            uid_validity: 1,
+            uid_next: 2,
+            oldest_uid: 1,
+            walked: 1,
+            modseq: 0,
+        };
+        store
+            .imap_save_mailbox("INBOX", Some(Role::Inbox), state)
+            .unwrap();
+        store.imap_save_mailbox("Work", None, state).unwrap();
+        assert_eq!(store.imap_misfiled().unwrap(), ["t"]);
+
+        let mut pass = Pass::default();
+        pass.touched.extend(store.imap_misfiled().unwrap());
+        let fixed = finish(&store, &pass).unwrap();
+        assert_eq!(fixed[0].folder, Folder::Inbox);
+        assert_eq!(fixed[0].messages.len(), 1);
+        assert!(store.imap_misfiled().unwrap().is_empty());
     }
 
     #[test]
