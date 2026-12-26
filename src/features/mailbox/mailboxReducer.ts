@@ -13,7 +13,7 @@ export type MailboxAction =
   | { type: "upsert"; thread: Thread }
   | { type: "merge"; threads: Thread[] }
   | { type: "replace"; ids: string[]; threads: Thread[] }
-  | { type: "patch"; id: string; change: ThreadChange };
+  | { type: "patch"; ids: string[]; change: ThreadChange };
 
 export function mailboxReducer(state: MailboxState, action: MailboxAction): MailboxState {
   const { threads, opened } = state;
@@ -71,12 +71,14 @@ export function mailboxReducer(state: MailboxState, action: MailboxAction): Mail
         opened,
       };
     }
-    case "patch":
+    case "patch": {
+      const changed = new Set(action.ids);
       return {
         threads: threads.map((thread) =>
-          thread.id === action.id ? applyChange(thread, action.change) : thread,
+          changed.has(thread.id) ? applyChange(thread, action.change) : thread,
         ),
         opened,
       };
+    }
   }
 }

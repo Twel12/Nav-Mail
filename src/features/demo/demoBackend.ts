@@ -89,14 +89,16 @@ export function createDemoBackend(
     loadThread: async (id) => find(id),
     search: async (query) => ({ threads: matching(query), failed: [], more: false }),
     searchCached: async (query) => matching(query).map((thread) => thread.id),
-    modifyThread: async (id, change) => {
-      if (change.folder) {
-        snoozes.delete(id);
-        const reminder = reminders.get(id);
-        if (reminder && endsReminder(reminder, change.folder)) reminders.delete(id);
+    modifyThreads: async (ids, change) => {
+      for (const id of ids) {
+        if (change.folder) {
+          snoozes.delete(id);
+          const reminder = reminders.get(id);
+          if (reminder && endsReminder(reminder, change.folder)) reminders.delete(id);
+        }
+        if (change.folder === "inbox") muted.delete(id);
+        save(applyChange(find(id), change));
       }
-      if (change.folder === "inbox") muted.delete(id);
-      save(applyChange(find(id), change));
     },
     listSnoozes: async () => [...snoozes].map(([threadId, until]) => ({ threadId, until })),
     listMuted: async () => [...muted],

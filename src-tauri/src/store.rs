@@ -1,7 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
-    sync::Mutex,
+    sync::{Mutex, MutexGuard},
     time::Duration,
 };
 
@@ -135,8 +135,57 @@ fn scheduled_row(row: &Row) -> rusqlite::Result<Scheduled> {
     })
 }
 
+fn json_error(error: serde_json::Error) -> rusqlite::Error {
+    rusqlite::Error::ToSqlConversionFailure(error.into())
+}
+
+fn to_json(value: &impl serde::Serialize) -> rusqlite::Result<String> {
+    serde_json::to_string(value).map_err(json_error)
+}
+
+fn read_thread(db: &Connection, id: &str) -> rusqlite::Result<Option<Thread>> {
+    let data: Option<String> = db
+        .prepare_cached("SELECT data FROM threads WHERE id = ?1")?
+        .query_row([id], |row| row.get(0))
+        .optional()?;
+    data.map(|data| serde_json::from_str(&data).map_err(json_error))
+        .transpose()
+}
+
+fn write_threads(db: &Connection, threads: &[Thread]) -> rusqlite::Result<()> {
+    for thread in threads {
+        let mut stripped = thread.clone();
+        stripped.messages.iter_mut().for_each(|m| m.body = None);
+        db.prepare_cached(
+            "INSERT OR REPLACE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
+        )?
+        .execute(params![thread.id, thread.last_date(), to_json(&stripped)?])?;
+        for message in &thread.messages {
+            let Some(body) = &message.body else {
+                continue;
+            };
+            db.prepare_cached(
+                "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, calendar, unverified, opened)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, unixepoch())",
+            )?
+            .execute(params![
+                message.id,
+                thread.id,
+                body.text,
+                body.html,
+                to_json(&body.attachments)?,
+                body.calendar,
+                body.unverified
+            ])?;
+        }
+        search::index(db, &thread.id)?;
+    }
+    Ok(())
+}
+
 pub struct Store {
     connection: Mutex<Connection>,
+    filing: Mutex<()>,
 }
 
 impl Store {
@@ -172,6 +221,7 @@ impl Store {
         search::index_missing(&mut connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
+            filing: Mutex::new(()),
         })
     }
 
@@ -181,6 +231,10 @@ impl Store {
     ) -> Result<T> {
         let mut connection = self.connection.lock().expect("store lock poisoned");
         Ok(f(&mut connection)?)
+    }
+
+    pub fn filing(&self) -> MutexGuard<'_, ()> {
+        self.filing.lock().expect("filing lock poisoned")
     }
 
     pub fn account(&self) -> Result<Option<Person>> {
@@ -309,14 +363,7 @@ impl Store {
     }
 
     pub fn thread_without_bodies(&self, id: &str) -> Result<Option<Thread>> {
-        let data: Option<String> = self.with(|db| {
-            db.query_row("SELECT data FROM threads WHERE id = ?1", [id], |row| {
-                row.get(0)
-            })
-            .optional()
-        })?;
-        data.map(|data| Ok(serde_json::from_str(&data)?))
-            .transpose()
+        self.with(|db| read_thread(db, id))
     }
 
     pub fn thread(&self, id: &str) -> Result<Option<Thread>> {
@@ -351,41 +398,9 @@ impl Store {
     }
 
     pub fn upsert_threads(&self, threads: &[Thread]) -> Result<()> {
-        let mut thread_rows = Vec::new();
-        let mut body_rows = Vec::new();
-        for thread in threads {
-            let mut stripped = thread.clone();
-            stripped.messages.iter_mut().for_each(|m| m.body = None);
-            thread_rows.push((thread, serde_json::to_string(&stripped)?));
-            for message in &thread.messages {
-                if let Some(body) = &message.body {
-                    body_rows.push((
-                        thread,
-                        message,
-                        body,
-                        serde_json::to_string(&body.attachments)?,
-                    ));
-                }
-            }
-        }
         self.with(|db| {
             let tx = db.transaction()?;
-            for (thread, data) in &thread_rows {
-                tx.execute(
-                    "INSERT OR REPLACE INTO threads (id, last_date, data) VALUES (?1, ?2, ?3)",
-                    params![thread.id, thread.last_date(), data],
-                )?;
-            }
-            for (thread, message, body, attachments) in &body_rows {
-                tx.execute(
-                    "INSERT OR REPLACE INTO bodies (message_id, thread_id, text, html, attachments, calendar, unverified, opened)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, unixepoch())",
-                    params![message.id, thread.id, body.text, body.html, attachments, body.calendar, body.unverified],
-                )?;
-            }
-            for (thread, _) in &thread_rows {
-                search::index(&tx, &thread.id)?;
-            }
+            write_threads(&tx, threads)?;
             tx.commit()
         })
     }
@@ -451,20 +466,35 @@ impl Store {
     }
 
     pub fn update_thread(&self, id: &str, change: &ThreadChange) -> Result<()> {
-        if let Some(mut thread) = self.thread_without_bodies(id)? {
-            thread.apply(change);
-            self.upsert_threads(&[thread])?;
-        }
-        Ok(())
+        self.edit_threads(&[id], |thread| thread.apply(change))
+    }
+
+    pub fn edit_threads(&self, ids: &[&str], edit: impl Fn(&mut Thread)) -> Result<()> {
+        self.with(|db| {
+            let tx = db.transaction()?;
+            for id in ids {
+                let Some(mut thread) = read_thread(&tx, id)? else {
+                    continue;
+                };
+                edit(&mut thread);
+                tx.prepare_cached("UPDATE threads SET data = ?2 WHERE id = ?1")?
+                    .execute(params![id, to_json(&thread)?])?;
+            }
+            tx.commit()
+        })
     }
 
     pub fn save_loaded(&self, thread: &mut Thread) -> Result<()> {
-        if let Some(stored) = self.thread_without_bodies(&thread.id)? {
-            thread.folder = stored.folder;
-            thread.unread = stored.unread;
-            thread.starred = stored.starred;
-        }
-        self.upsert_threads(std::slice::from_ref(thread))
+        self.with(|db| {
+            let tx = db.transaction()?;
+            if let Some(stored) = read_thread(&tx, &thread.id)? {
+                thread.folder = stored.folder;
+                thread.unread = stored.unread;
+                thread.starred = stored.starred;
+            }
+            write_threads(&tx, std::slice::from_ref(thread))?;
+            tx.commit()
+        })
     }
 
     pub fn snooze(&self, id: &str, until: i64) -> Result<()> {
@@ -1033,5 +1063,26 @@ mod tests {
             .upsert_threads(&[thread("t", 1, Some("hello"))])
             .unwrap();
         assert!(store.thread("t").unwrap().unwrap().has_bodies());
+    }
+
+    #[test]
+    fn stays_read_when_marked_while_its_text_is_saved() {
+        let store = Store::in_memory().unwrap();
+        let read = ThreadChange {
+            unread: Some(false),
+            ..Default::default()
+        };
+        for i in 0..500 {
+            let id = format!("t{i}");
+            store.upsert_threads(&[thread(&id, 1, None)]).unwrap();
+            let mut loaded = thread(&id, 1, Some("hello"));
+            std::thread::scope(|scope| {
+                scope.spawn(|| store.save_loaded(&mut loaded).unwrap());
+                scope.spawn(|| store.update_thread(&id, &read).unwrap());
+            });
+            let saved = store.thread(&id).unwrap().unwrap();
+            assert!(!saved.unread, "{id} went back to unread");
+            assert!(saved.has_bodies(), "{id} lost its text");
+        }
     }
 }

@@ -145,12 +145,22 @@ impl Store {
     }
 
     pub fn imap_save_rows(&self, rows: &[Row]) -> Result<()> {
+        self.write_rows("INSERT OR REPLACE", rows)
+    }
+
+    pub fn imap_add_rows(&self, rows: &[Row]) -> Result<()> {
+        self.write_rows("INSERT OR IGNORE", rows)
+    }
+
+    fn write_rows(&self, insert: &str, rows: &[Row]) -> Result<()> {
         self.with(|db| {
             let tx = db.transaction()?;
             for row in rows {
                 tx.execute(
-                    "INSERT OR REPLACE INTO imap_messages (mailbox, uid, message_id, thread_id, seen, flagged)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                    &format!(
+                        "{insert} INTO imap_messages (mailbox, uid, message_id, thread_id, seen, flagged)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+                    ),
                     params![row.mailbox, row.uid, row.message_id, row.thread_id, row.seen, row.flagged],
                 )?;
             }
@@ -203,6 +213,23 @@ mod tests {
         assert_eq!(store.imap_rows("INBOX").unwrap(), [row("INBOX", 2, "t2")]);
         assert_eq!(store.imap_forget_mailbox("INBOX").unwrap(), ["t2"]);
         assert!(store.imap_rows("INBOX").unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_the_read_state_of_mail_fetched_again() {
+        let store = Store::in_memory().unwrap();
+        let read = Row {
+            seen: true,
+            ..row("INBOX", 1, "t1")
+        };
+        store.imap_save_rows(std::slice::from_ref(&read)).unwrap();
+        store
+            .imap_add_rows(&[row("INBOX", 1, "t1"), row("INBOX", 2, "t2")])
+            .unwrap();
+        assert_eq!(
+            store.imap_rows("INBOX").unwrap(),
+            [read, row("INBOX", 2, "t2")]
+        );
     }
 
     #[test]

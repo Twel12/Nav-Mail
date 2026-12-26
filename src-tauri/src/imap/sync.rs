@@ -274,7 +274,7 @@ async fn ingest(
         }
         pass.touched
             .extend(rows.iter().map(|row| row.thread_id.clone()));
-        store.imap_save_rows(&rows)?;
+        store.imap_add_rows(&rows)?;
     }
     Ok(fresh)
 }
@@ -331,6 +331,7 @@ fn file(threads: &mut [Thread], categories: &HashMap<String, Category>) {
 }
 
 fn rebuild(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
+    let _filing = store.filing();
     let mut roles = store.imap_roles()?;
     for (name, role, _) in &pass.walked {
         if let Some(role) = role {

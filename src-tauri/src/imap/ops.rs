@@ -114,8 +114,9 @@ pub async fn set_flags(session: &mut Connection, set: &str, change: &str) -> Res
     if set.is_empty() {
         return Ok(());
     }
-    let _: Vec<Fetch> = session.uid_store(set, change).await?.try_collect().await?;
-    Ok(())
+    Ok(session
+        .run_command_and_check_ok(format!("UID STORE {set} {change}"))
+        .await?)
 }
 
 pub async fn delete(session: &mut Connection, set: &str) -> Result<()> {

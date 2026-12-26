@@ -178,21 +178,24 @@ pub async fn load_thread(state: AppStateRef<'_>, account: String, id: String) ->
 }
 
 #[tauri::command]
-pub fn modify_thread(
-    state: AppStateRef,
+pub async fn modify_threads(
+    state: AppStateRef<'_>,
     account: String,
-    id: String,
+    ids: Vec<String>,
     change: ThreadChange,
 ) -> Result<()> {
     let mailbox = state.mailbox(&account)?;
-    if let Some(folder) = change.folder {
-        mailbox.store.unsnooze(&id)?;
-        mailbox.store.settle_reminder(&id, folder)?;
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    for id in &ids {
+        if let Some(folder) = change.folder {
+            mailbox.store.unsnooze(id)?;
+            mailbox.store.settle_reminder(id, folder)?;
+        }
+        if change.folder == Some(Folder::Inbox) {
+            mailbox.store.set_muted(id, false)?;
+        }
     }
-    if change.folder == Some(Folder::Inbox) {
-        mailbox.store.set_muted(&id, false)?;
-    }
-    changes::queue(&mailbox, &id, &change)
+    changes::queue(&mailbox, &ids, &change)
 }
 
 #[tauri::command]

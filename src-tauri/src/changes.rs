@@ -10,6 +10,8 @@ use crate::{
     store::Store,
 };
 
+const MARK_BATCH: usize = 500;
+
 #[derive(Debug)]
 pub struct Queued {
     pub thread_id: String,
@@ -18,17 +20,20 @@ pub struct Queued {
 }
 
 impl Store {
-    pub fn queue_change(&self, thread_id: &str, change: &ThreadChange) -> Result<()> {
+    pub fn queue_change(&self, thread_ids: &[&str], change: &ThreadChange) -> Result<()> {
         let change = serde_json::to_string(change)?;
         self.with(|db| {
-            db.execute(
-                "INSERT INTO changes (thread_id, change, revision) VALUES (?1, ?2, 0)
-                 ON CONFLICT (thread_id) DO UPDATE
-                 SET change = json_patch(change, excluded.change), revision = revision + 1",
-                params![thread_id, change],
-            )
-        })?;
-        Ok(())
+            let tx = db.transaction()?;
+            for id in thread_ids {
+                tx.prepare_cached(
+                    "INSERT INTO changes (thread_id, change, revision) VALUES (?1, ?2, 0)
+                     ON CONFLICT (thread_id) DO UPDATE
+                     SET change = json_patch(change, excluded.change), revision = revision + 1",
+                )?
+                .execute(params![id, change])?;
+            }
+            tx.commit()
+        })
     }
 
     pub fn queued_changes(&self) -> Result<Vec<Queued>> {
@@ -48,14 +53,15 @@ impl Store {
             .collect()
     }
 
-    fn finish_change(&self, queued: &Queued) -> Result<()> {
+    fn finish_changes(&self, done: &[Queued]) -> Result<()> {
         self.with(|db| {
-            db.execute(
-                "DELETE FROM changes WHERE thread_id = ?1 AND revision = ?2",
-                params![queued.thread_id, queued.revision],
-            )
-        })?;
-        Ok(())
+            let tx = db.transaction()?;
+            for queued in done {
+                tx.prepare_cached("DELETE FROM changes WHERE thread_id = ?1 AND revision = ?2")?
+                    .execute(params![queued.thread_id, queued.revision])?;
+            }
+            tx.commit()
+        })
     }
 
     pub fn with_queued(&self, mut threads: Vec<Thread>) -> Result<Vec<Thread>> {
@@ -78,13 +84,36 @@ impl Store {
     }
 }
 
-pub fn queue(mailbox: &Mailbox, thread_id: &str, change: &ThreadChange) -> Result<()> {
-    mailbox.store.queue_change(thread_id, change)?;
+pub fn queue(mailbox: &Mailbox, thread_ids: &[&str], change: &ThreadChange) -> Result<()> {
+    mailbox.store.queue_change(thread_ids, change)?;
     mailbox.queued.notify_one();
     Ok(())
 }
 
+async fn push_marks(mailbox: &Mailbox, unread: bool) -> Result<()> {
+    let marks: Vec<Queued> = mailbox
+        .store
+        .queued_changes()?
+        .into_iter()
+        .filter(|queued| queued.change == ThreadChange::mark(unread))
+        .collect();
+    for batch in marks.chunks(MARK_BATCH) {
+        let ids: Vec<&str> = batch
+            .iter()
+            .map(|queued| queued.thread_id.as_str())
+            .collect();
+        match remote::mark(mailbox, &ids, unread).await {
+            Ok(()) => mailbox.store.finish_changes(batch)?,
+            Err(error) if error.is_temporary() => return Err(error),
+            Err(error) => eprintln!("could not mark mail together, will try each: {error:?}"),
+        }
+    }
+    Ok(())
+}
+
 pub async fn push(mailbox: &Mailbox, mut refused: impl FnMut(&str, &Error)) -> Result<()> {
+    push_marks(mailbox, false).await?;
+    push_marks(mailbox, true).await?;
     for queued in mailbox.store.queued_changes()? {
         match remote::modify(mailbox, &queued.thread_id, &queued.change).await {
             Err(Error::Api { status, message }) if Error::is_busy(status) => {
@@ -93,10 +122,14 @@ pub async fn push(mailbox: &Mailbox, mut refused: impl FnMut(&str, &Error)) -> R
             }
             Err(error) if error.is_temporary() => return Err(error),
             Err(error) if !matches!(error, Error::NotFound(_)) => {
-                mailbox.store.finish_change(&queued)?;
+                mailbox
+                    .store
+                    .finish_changes(std::slice::from_ref(&queued))?;
                 refused(&queued.thread_id, &error);
             }
-            _ => mailbox.store.finish_change(&queued)?,
+            _ => mailbox
+                .store
+                .finish_changes(std::slice::from_ref(&queued))?,
         }
     }
     Ok(())
@@ -130,13 +163,6 @@ mod tests {
         }
     }
 
-    fn read() -> ThreadChange {
-        ThreadChange {
-            unread: Some(false),
-            ..Default::default()
-        }
-    }
-
     fn offline_mailbox() -> Mailbox {
         let servers = Servers {
             imap_host: "127.0.0.1".into(),
@@ -162,9 +188,11 @@ mod tests {
     fn shows_queued_changes_over_what_the_server_last_said() {
         let store = Store::in_memory().unwrap();
         store.upsert_threads(&[thread("t")]).unwrap();
-        store.queue_change("t", &to(Folder::Trash)).unwrap();
-        store.queue_change("t", &read()).unwrap();
-        store.queue_change("t", &to(Folder::Archive)).unwrap();
+        store.queue_change(&["t"], &to(Folder::Trash)).unwrap();
+        store
+            .queue_change(&["t"], &ThreadChange::mark(false))
+            .unwrap();
+        store.queue_change(&["t"], &to(Folder::Archive)).unwrap();
 
         let shown = store.shown_thread("t").unwrap().unwrap();
         assert_eq!((shown.folder, shown.unread), (Folder::Archive, false));
@@ -180,13 +208,13 @@ mod tests {
     #[test]
     fn keeps_a_change_made_while_an_older_one_was_sent() {
         let store = Store::in_memory().unwrap();
-        store.queue_change("t", &to(Folder::Archive)).unwrap();
+        store.queue_change(&["t"], &to(Folder::Archive)).unwrap();
         let sending = store.queued_changes().unwrap().remove(0);
-        store.queue_change("t", &to(Folder::Inbox)).unwrap();
-        store.finish_change(&sending).unwrap();
+        store.queue_change(&["t"], &to(Folder::Inbox)).unwrap();
+        store.finish_changes(&[sending]).unwrap();
         let left = store.queued_changes().unwrap().remove(0);
         assert_eq!(left.change.folder, Some(Folder::Inbox));
-        store.finish_change(&left).unwrap();
+        store.finish_changes(&[left]).unwrap();
         assert!(store.queued_changes().unwrap().is_empty());
     }
 
@@ -194,7 +222,7 @@ mod tests {
     async fn keeps_changes_until_the_server_can_be_reached() {
         let mailbox = offline_mailbox();
         mailbox.store.upsert_threads(&[thread("t")]).unwrap();
-        queue(&mailbox, "t", &to(Folder::Archive)).unwrap();
+        queue(&mailbox, &["t"], &to(Folder::Archive)).unwrap();
         let mut refused = 0;
         assert!(push(&mailbox, |_, _| refused += 1).await.is_err());
         assert_eq!(refused, 0);
@@ -204,7 +232,7 @@ mod tests {
     #[tokio::test]
     async fn forgets_changes_to_threads_that_are_gone() {
         let mailbox = offline_mailbox();
-        queue(&mailbox, "gone", &to(Folder::Archive)).unwrap();
+        queue(&mailbox, &["gone"], &to(Folder::Archive)).unwrap();
         let mut refused = 0;
         push(&mailbox, |_, _| refused += 1).await.unwrap();
         assert_eq!(refused, 0);

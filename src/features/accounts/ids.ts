@@ -12,6 +12,17 @@ export function splitId(id: string) {
   return { account: id.slice(0, at), id: id.slice(at + 1) };
 }
 
+export function idsByAccount(threadIds: string[]) {
+  const byAccount = new Map<string, string[]>();
+  for (const threadId of threadIds) {
+    const { account, id } = splitId(threadId);
+    const ids = byAccount.get(account);
+    if (ids) ids.push(id);
+    else byAccount.set(account, [id]);
+  }
+  return byAccount;
+}
+
 export function tagThread(account: string, thread: StoredThread): Thread {
   return {
     ...thread,

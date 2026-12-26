@@ -32,6 +32,20 @@ describe("keyedQueue", () => {
     await expect(enqueue("t2", async () => "done")).resolves.toBe("done");
   });
 
+  it("holds a task with several keys until each of them is free", async () => {
+    const { enqueue, idle } = keyedQueue();
+    const first = deferred();
+    const order: string[] = [];
+    enqueue("t2", () => first.promise.then(() => order.push("one")));
+    enqueue(["t1", "t2"], async () => order.push("both"));
+    enqueue("t1", async () => order.push("after"));
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    first.resolve();
+    await idle();
+    expect(order).toEqual(["one", "both", "after"]);
+  });
+
   it("keeps going after a task fails", async () => {
     const { enqueue } = keyedQueue();
     const failed = enqueue("t1", () => Promise.reject(new Error("offline")));

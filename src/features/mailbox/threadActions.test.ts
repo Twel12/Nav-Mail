@@ -66,11 +66,11 @@ describe("threadActions", () => {
     const thread = makeThread({ unread: true });
     const mailbox = ops();
     for (const action of threadActions([thread], mailbox)) action.run();
-    expect(mailbox.archive).toHaveBeenCalledWith(thread.id);
-    expect(mailbox.trash).toHaveBeenCalledWith(thread.id);
-    expect(mailbox.reportSpam).toHaveBeenCalledWith(thread.id);
-    expect(mailbox.setUnread).toHaveBeenCalledWith(thread.id, false);
-    expect(mailbox.setStarred).toHaveBeenCalledWith(thread.id, true);
+    expect(mailbox.archive).toHaveBeenCalledWith([thread.id]);
+    expect(mailbox.trash).toHaveBeenCalledWith([thread.id]);
+    expect(mailbox.reportSpam).toHaveBeenCalledWith([thread.id]);
+    expect(mailbox.setUnread).toHaveBeenCalledWith([thread.id], false);
+    expect(mailbox.setStarred).toHaveBeenCalledWith([thread.id], true);
   });
 });
 
@@ -100,14 +100,8 @@ describe("threadActions on a selection", () => {
     expect(star).toMatchObject({ label: "Star", active: false });
     read.run();
     star.run();
-    expect(mailbox.setUnread.mock.calls).toEqual([
-      [a.id, false],
-      [b.id, false],
-    ]);
-    expect(mailbox.setStarred.mock.calls).toEqual([
-      [a.id, true],
-      [b.id, true],
-    ]);
+    expect(mailbox.setUnread.mock.calls).toEqual([[[a.id, b.id], false]]);
+    expect(mailbox.setStarred.mock.calls).toEqual([[[a.id, b.id], true]]);
   });
 
   it("describes what can be undone", () => {
@@ -152,11 +146,11 @@ describe("threadActions on a selection", () => {
     }
   });
 
-  it("archives every selected thread", () => {
+  it("archives every selected thread at once", () => {
     const threads = [makeThread(), makeThread()];
     const mailbox = ops();
     threadActions(threads, mailbox)[0].run();
-    expect(mailbox.archive.mock.calls).toEqual(threads.map((t) => [t.id]));
+    expect(mailbox.archive.mock.calls).toEqual([[threads.map((t) => t.id)]]);
   });
 });
 

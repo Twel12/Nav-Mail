@@ -1,9 +1,9 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use super::{Gmail, label_edit, to_saved_draft};
+use super::{Gmail, UNREAD, label_edit, to_saved_draft};
 use crate::{
     error::{Error, Result},
-    model::{Category, OutgoingAttachment, SavedDraft, ThreadChange},
+    model::{Category, OutgoingAttachment, SavedDraft, Thread, ThreadChange},
     store::Store,
 };
 
@@ -19,6 +19,26 @@ pub async fn modify(gmail: &Gmail, store: &Store, id: &str, change: &ThreadChang
         gmail.modify_thread(id, &edit.add, &edit.remove).await?;
     }
     store.update_thread(id, change)
+}
+
+const MODIFY_LIMIT: usize = 1000;
+
+pub async fn mark(gmail: &Gmail, store: &Store, threads: &[Thread], unread: bool) -> Result<()> {
+    let messages: Vec<&str> = threads
+        .iter()
+        .flat_map(|thread| &thread.messages)
+        .map(|message| message.id.as_str())
+        .collect();
+    let (add, remove): (&[&str], &[&str]) = if unread {
+        (&[UNREAD], &[])
+    } else {
+        (&[], &[UNREAD])
+    };
+    for batch in messages.chunks(MODIFY_LIMIT) {
+        gmail.modify_messages(batch, add, remove).await?;
+    }
+    let ids: Vec<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
+    store.edit_threads(&ids, |thread| thread.unread = unread)
 }
 
 const CATEGORIZE_LIMIT: u32 = 100;

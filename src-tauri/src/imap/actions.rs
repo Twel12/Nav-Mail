@@ -70,7 +70,7 @@ pub async fn modify(
     id: &str,
     change: &ThreadChange,
 ) -> Result<()> {
-    let mut thread = store
+    let thread = store
         .thread_without_bodies(id)?
         .ok_or(Error::NotFound("Thread"))?;
     let roles = store.imap_roles()?;
@@ -78,18 +78,7 @@ pub async fn modify(
     let mut rows = store.imap_thread_rows(id)?;
     let mut session = imap.connect().await?;
     if let Some(unread) = change.unread {
-        let received: Vec<&mut Row> = rows
-            .iter_mut()
-            .filter(|row| !matches!(role_of(row), Some(Role::Sent | Role::Drafts)))
-            .collect();
-        let sign = if unread { '-' } else { '+' };
-        set_flags(
-            &mut session,
-            &received,
-            &format!("{sign}FLAGS.SILENT (\\Seen)"),
-        )
-        .await?;
-        received.into_iter().for_each(|row| row.seen = !unread);
+        set_unread(&mut session, &roles, &mut rows, unread).await?;
     }
     if let Some(starred) = change.starred {
         let last = thread
@@ -160,9 +149,41 @@ pub async fn modify(
         store.imap_save_rows(&arrived)?;
     }
     session.logout().await.ok();
-    thread.apply(change);
-    thread.labels.retain(|label| !left.contains(label));
-    store.upsert_threads(std::slice::from_ref(&thread))
+    let _filing = store.filing();
+    store.edit_threads(&[id], |thread| {
+        thread.apply(change);
+        thread.labels.retain(|label| !left.contains(label));
+    })
+}
+
+pub async fn mark(imap: &Imap, store: &Store, ids: &[&str], unread: bool) -> Result<()> {
+    let roles = store.imap_roles()?;
+    let mut rows = Vec::new();
+    for id in ids {
+        rows.extend(store.imap_thread_rows(id)?);
+    }
+    let mut session = imap.connect().await?;
+    set_unread(&mut session, &roles, &mut rows, unread).await?;
+    session.logout().await.ok();
+    let _filing = store.filing();
+    store.imap_save_rows(&rows)?;
+    store.edit_threads(ids, |thread| thread.unread = unread)
+}
+
+async fn set_unread(
+    session: &mut Connection,
+    roles: &HashMap<String, Role>,
+    rows: &mut [Row],
+    unread: bool,
+) -> Result<()> {
+    let received: Vec<&mut Row> = rows
+        .iter_mut()
+        .filter(|row| !matches!(roles.get(&row.mailbox), Some(Role::Sent | Role::Drafts)))
+        .collect();
+    let sign = if unread { '-' } else { '+' };
+    set_flags(session, &received, &format!("{sign}FLAGS.SILENT (\\Seen)")).await?;
+    received.into_iter().for_each(|row| row.seen = !unread);
+    Ok(())
 }
 
 async fn relocate(
@@ -323,6 +344,7 @@ pub async fn file_sent(
         flagged: false,
     };
     let id = incoming.thread_id.clone();
+    let _filing = store.filing();
     let thread =
         build(store, &roles, &id, &[incoming], vec![copy])?.ok_or(Error::NotFound("Thread"))?;
     store.upsert_threads(std::slice::from_ref(&thread))?;

@@ -10,7 +10,7 @@ pub fn snooze(mailbox: &Mailbox, id: &str, until: i64) -> Result<()> {
         folder: Some(Folder::Archive),
         ..Default::default()
     };
-    changes::queue(mailbox, id, &archive)?;
+    changes::queue(mailbox, &[id], &archive)?;
     mailbox.store.snooze(id, until)
 }
 
@@ -33,7 +33,7 @@ pub fn wake(mailbox: &Mailbox, now: i64) -> Result<Vec<String>> {
             unread: Some(true),
             starred: None,
         };
-        changes::queue(mailbox, &thread.id, &back)?;
+        changes::queue(mailbox, &[&thread.id], &back)?;
         mailbox.store.unsnooze(&thread.id)?;
         woken.push(thread.subject);
     }

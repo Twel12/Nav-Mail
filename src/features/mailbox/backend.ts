@@ -45,7 +45,7 @@ export interface MailBackend {
   loadThread: (id: string) => Promise<Thread>;
   search: (query: string) => Promise<FoundMail>;
   searchCached: (query: string) => Promise<string[]>;
-  modifyThread: (id: string, change: ThreadChange) => Promise<void>;
+  modifyThreads: (ids: string[], change: ThreadChange) => Promise<void>;
   listSnoozes: () => Promise<Snooze[]>;
   snooze: (id: string, until: number) => Promise<void>;
   listMuted: () => Promise<string[]>;

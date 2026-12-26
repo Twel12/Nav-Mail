@@ -120,7 +120,7 @@ pub fn run() {
             commands::search,
             commands::search_cached,
             commands::load_thread,
-            commands::modify_thread,
+            commands::modify_threads,
             commands::send_message,
             commands::save_draft,
             commands::delete_draft,

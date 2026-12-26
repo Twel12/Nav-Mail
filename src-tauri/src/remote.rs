@@ -141,6 +141,25 @@ pub async fn modify(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Resul
     apply(mailbox, id, &change).await
 }
 
+pub async fn mark(mailbox: &Mailbox, ids: &[&str], unread: bool) -> Result<()> {
+    let _syncing = mailbox.sync_lock.lock().await;
+    let mut threads = Vec::new();
+    for id in ids {
+        threads.extend(mailbox.store.thread_without_bodies(id)?);
+    }
+    threads.retain(|thread| thread.unread != unread);
+    if threads.is_empty() {
+        return Ok(());
+    }
+    match &mailbox.remote {
+        Remote::Gmail(gmail) => gmail::mark(gmail, &mailbox.store, &threads, unread).await,
+        Remote::Imap(imap) => {
+            let ids: Vec<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
+            imap::mark(imap, &mailbox.store, &ids, unread).await
+        }
+    }
+}
+
 async fn apply(mailbox: &Mailbox, id: &str, change: &ThreadChange) -> Result<()> {
     match &mailbox.remote {
         Remote::Gmail(gmail) => gmail::modify(gmail, &mailbox.store, id, change).await,

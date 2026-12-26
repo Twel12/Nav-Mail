@@ -41,12 +41,12 @@ export interface Mailbox {
   threads: Thread[];
   loaded: boolean;
   blocked: BlockedSender[];
-  archive: (id: string) => void;
-  trash: (id: string) => void;
-  reportSpam: (id: string) => void;
-  moveToInbox: (id: string) => void;
-  setUnread: (id: string, unread: boolean) => void;
-  setStarred: (id: string, starred: boolean) => void;
+  archive: (ids: string[]) => void;
+  trash: (ids: string[]) => void;
+  reportSpam: (ids: string[]) => void;
+  moveToInbox: (ids: string[]) => void;
+  setUnread: (ids: string[], unread: boolean) => void;
+  setStarred: (ids: string[], starred: boolean) => void;
   snooze: (id: string, until: number) => void;
   mute: (id: string, muted: boolean) => void;
   dropReminder: (id: string) => void;

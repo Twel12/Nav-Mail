@@ -247,6 +247,7 @@ async fn works_against_a_real_imap_server() {
     syncs_custom_folders(&mut server).await;
     keeps_muted_threads_out_of_the_inbox(&mut server).await;
     queues_changes_until_pushed(&mut server).await;
+    marks_many_threads_together(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -578,7 +579,12 @@ async fn queues_changes_until_pushed(server: &mut Server) {
         ..Default::default()
     };
     let in_inbox = server.uids("INBOX", "SUBJECT \"Project kickoff\"").await;
-    changes::queue(&server.mailbox, &kickoff.id, &change(Folder::Trash, true)).unwrap();
+    changes::queue(
+        &server.mailbox,
+        &[&kickoff.id],
+        &change(Folder::Trash, true),
+    )
+    .unwrap();
     server.sync().await;
     let shown = server.store().shown_thread(&kickoff.id).unwrap().unwrap();
     assert_eq!((shown.folder, shown.starred), (Folder::Trash, true));
@@ -588,7 +594,7 @@ async fn queues_changes_until_pushed(server: &mut Server) {
     );
 
     let undo = change(kickoff.folder, kickoff.starred);
-    changes::queue(&server.mailbox, &kickoff.id, &undo).unwrap();
+    changes::queue(&server.mailbox, &[&kickoff.id], &undo).unwrap();
     server.push().await;
     assert_eq!(
         server.uids("INBOX", "SUBJECT \"Project kickoff\"").await,
@@ -597,7 +603,7 @@ async fn queues_changes_until_pushed(server: &mut Server) {
 
     changes::queue(
         &server.mailbox,
-        &kickoff.id,
+        &[&kickoff.id],
         &change(Folder::Archive, false),
     )
     .unwrap();
@@ -609,6 +615,31 @@ async fn queues_changes_until_pushed(server: &mut Server) {
             .await
             .is_empty()
     );
+}
+
+async fn marks_many_threads_together(server: &mut Server) {
+    let threads: Vec<Thread> = server
+        .store()
+        .threads()
+        .unwrap()
+        .into_iter()
+        .filter(|thread| thread.folder == Folder::Inbox)
+        .collect();
+    assert!(threads.len() > 150);
+    let ids: Vec<&str> = threads.iter().map(|thread| thread.id.as_str()).collect();
+    for unread in [true, false] {
+        changes::queue(&server.mailbox, &ids, &ThreadChange::mark(unread)).unwrap();
+        let started = std::time::Instant::now();
+        server.push().await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let unseen = server.uids("INBOX", "UNSEEN").await.len();
+        assert_eq!(unseen > 0, unread);
+        server.sync().await;
+        for id in &ids {
+            let stored = server.store().thread_without_bodies(id).unwrap().unwrap();
+            assert_eq!(stored.unread, unread);
+        }
+    }
 }
 
 async fn reminds_and_holds_mail_until_a_reply(server: &mut Server) {

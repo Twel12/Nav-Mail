@@ -192,6 +192,14 @@ impl Gmail {
             .map(drop)
     }
 
+    pub async fn modify_messages(&self, ids: &[&str], add: &[&str], remove: &[&str]) -> Result<()> {
+        let body = json!({ "ids": ids, "addLabelIds": add, "removeLabelIds": remove });
+        let request = self.http.post(format!("{API}/messages/batchModify"));
+        self.request(request.json(&body).timeout(API_TIMEOUT))
+            .await
+            .map(drop)
+    }
+
     pub async fn set_trashed(&self, id: &str, trashed: bool) -> Result<()> {
         let action = if trashed { "trash" } else { "untrash" };
         self.post::<serde_json::Value>(&format!("/threads/{id}/{action}"), &json!({}))

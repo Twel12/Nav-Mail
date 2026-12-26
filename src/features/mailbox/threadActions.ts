@@ -62,7 +62,7 @@ const moveToInboxLabels: Partial<Record<Thread["folder"], [string, LucideIcon]>>
 
 export function threadActions(threads: Thread[], ops: Operations): ThreadAction[] {
   const every = (test: (thread: Thread) => boolean) => threads.every(test);
-  const forEach = (run: (id: string) => void) => () => threads.forEach((thread) => run(thread.id));
+  const together = (run: (ids: string[]) => void) => () => run(threads.map((thread) => thread.id));
   const folders = new Set(threads.map((thread) => thread.folder));
   const actions: ThreadAction[] = [];
 
@@ -74,7 +74,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
         label: "Cancel send",
         icon: CalendarX2,
         removes: true,
-        run: forEach(ops.unschedule),
+        run: () => threads.forEach((thread) => ops.unschedule(thread.id)),
       },
     ];
   }
@@ -86,7 +86,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       icon: Archive,
       hotkey: "e",
       removes: true,
-      run: forEach(ops.archive),
+      run: together(ops.archive),
       done: (n) => `Archived ${conversations(n)}`,
     });
   } else if (every((thread) => thread.folder !== "inbox")) {
@@ -100,7 +100,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       label,
       icon,
       removes: true,
-      run: forEach(ops.moveToInbox),
+      run: together(ops.moveToInbox),
       done: (n) => `Moved ${conversations(n)} to the inbox`,
     });
   }
@@ -123,7 +123,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       icon: OctagonAlert,
       hotkey: "!",
       removes: true,
-      run: forEach(ops.reportSpam),
+      run: together(ops.reportSpam),
       done: (n) => `Reported ${conversations(n)} as spam`,
     });
   }
@@ -135,7 +135,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       icon: Trash2,
       hotkey: "#",
       removes: true,
-      run: forEach(ops.trash),
+      run: together(ops.trash),
       done: (n) => `Deleted ${conversations(n)}`,
     });
   }
@@ -149,7 +149,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       icon: unread ? MailOpen : Mail,
       hotkey: "u",
       removes: false,
-      run: forEach((id) => ops.setUnread(id, !unread)),
+      run: together((ids) => ops.setUnread(ids, !unread)),
     },
     {
       id: "star",
@@ -158,7 +158,7 @@ export function threadActions(threads: Thread[], ops: Operations): ThreadAction[
       hotkey: "s",
       removes: false,
       active: starred,
-      run: forEach((id) => ops.setStarred(id, !starred)),
+      run: together((ids) => ops.setStarred(ids, !starred)),
     },
   );
 

@@ -6,7 +6,7 @@ mod convert;
 mod labels;
 mod sync;
 
-pub use actions::{categorize, modify, open_draft};
+pub use actions::{categorize, mark, modify, open_draft};
 pub use api::AddedMessage;
 pub use client::{Format, Gmail};
 pub use convert::{InlineImage, inline_images, to_saved_draft, to_thread};

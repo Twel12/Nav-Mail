@@ -164,6 +164,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const setSnooze = useCallback(
     (id: string, until?: number) =>
       setSnoozes((current) => {
+        if (!until && !(id in current)) return current;
         const next = { ...current };
         if (until) next[id] = until;
         else delete next[id];
@@ -175,6 +176,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   const setMutedFlag = useCallback(
     (id: string, flag: boolean) =>
       setMuted((current) => {
+        if (current.has(id) === flag) return current;
         const next = new Set(current);
         if (flag) next.add(id);
         else next.delete(id);
@@ -203,14 +205,16 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
   );
 
   const modify = useCallback(
-    (id: string, change: ThreadChange) => {
-      if (change.folder) {
-        setSnooze(id);
-        settleReminder(id, change.folder);
+    (ids: string[], change: ThreadChange) => {
+      for (const id of ids) {
+        if (change.folder) {
+          setSnooze(id);
+          settleReminder(id, change.folder);
+        }
+        if (change.folder === "inbox") setMutedFlag(id, false);
       }
-      if (change.folder === "inbox") setMutedFlag(id, false);
-      dispatch({ type: "patch", id, change });
-      enqueue(id, () => backend.modifyThread(id, change)).catch(fail);
+      dispatch({ type: "patch", ids, change });
+      enqueue(ids, () => backend.modifyThreads(ids, change)).catch(fail);
     },
     [backend, enqueue, fail, setSnooze, settleReminder, setMutedFlag],
   );
@@ -344,12 +348,12 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const operations = useMemo<ThreadOperations>(
     () => ({
-      archive: (id) => modify(id, { folder: "archive" }),
-      trash: (id) => modify(id, { folder: "trash" }),
-      reportSpam: (id) => modify(id, { folder: "spam" }),
-      moveToInbox: (id) => modify(id, { folder: "inbox" }),
-      setUnread: (id, unread) => modify(id, { unread }),
-      setStarred: (id, starred) => modify(id, { starred }),
+      archive: (ids) => modify(ids, { folder: "archive" }),
+      trash: (ids) => modify(ids, { folder: "trash" }),
+      reportSpam: (ids) => modify(ids, { folder: "spam" }),
+      moveToInbox: (ids) => modify(ids, { folder: "inbox" }),
+      setUnread: (ids, unread) => modify(ids, { unread }),
+      setStarred: (ids, starred) => modify(ids, { starred }),
       unschedule: (id) => {
         editScheduled(id)
           .then(
@@ -385,14 +389,14 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     snooze: (id, until) => {
       setSnooze(id, until);
       settleReminder(id, "archive");
-      dispatch({ type: "patch", id, change: { folder: "archive" } });
+      dispatch({ type: "patch", ids: [id], change: { folder: "archive" } });
       enqueue(id, () => backend.snooze(id, until)).catch(fail);
     },
     mute: (id, flag) => {
       setMutedFlag(id, flag);
       enqueue(id, () => backend.mute(id, flag)).catch(fail);
       if (flag && threads.find((t) => t.id === id)?.folder === "inbox") {
-        modify(id, { folder: "archive" });
+        modify([id], { folder: "archive" });
       }
     },
     dropReminder: (id) => {
@@ -405,10 +409,10 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       const filter = addBlock(thread.account, email);
       if (!canReportSpam(thread)) return;
       const change: ThreadChange = { folder: "spam" };
-      dispatch({ type: "patch", id, change });
+      dispatch({ type: "patch", ids: [id], change });
       enqueue(id, () =>
         filter.then(
-          () => backend.modifyThread(id, change),
+          () => backend.modifyThreads([id], change),
           () => {},
         ),
       ).catch(fail);
@@ -439,17 +443,22 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
       });
     },
     restore: (states) => {
+      const current = new Map(threads.map((thread) => [thread.id, thread]));
+      const changes = new Map<string, { ids: string[]; change: ThreadChange }>();
       for (const state of states) {
-        const { change, reminder } = restoreState(
-          threads.find((t) => t.id === state.id)!,
-          state,
-        );
-        if (change) modify(state.id, change);
+        const { change, reminder } = restoreState(current.get(state.id)!, state);
+        if (change) {
+          const key = JSON.stringify(change);
+          const same = changes.get(key);
+          if (same) same.ids.push(state.id);
+          else changes.set(key, { ids: [state.id], change });
+        }
         if (reminder) {
           setReminder(state.id, () => reminder);
           enqueue(state.id, () => backend.setReminder(reminder)).catch(fail);
         }
       }
+      for (const { ids, change } of changes.values()) modify(ids, change);
     },
     send: (from, draft, options, threadId, draftId) => {
       const message = { key: Date.now(), from, draft, threadId, draftId, options };

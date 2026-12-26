@@ -18,7 +18,7 @@ describe("mailboxReducer", () => {
   it("patches one thread and leaves the rest untouched", () => {
     const next = mailboxReducer(state, {
       type: "patch",
-      id: thread.id,
+      ids: [thread.id],
       change: { folder: "archive", unread: true },
     });
     expect(next.threads[0]).toMatchObject({ folder: "archive", unread: true });
@@ -61,7 +61,11 @@ describe("mailboxReducer", () => {
   });
 
   it("keeps changes made while a thread was loading", () => {
-    const read = mailboxReducer(state, { type: "patch", id: thread.id, change: { unread: false } });
+    const read = mailboxReducer(state, {
+      type: "patch",
+      ids: [thread.id],
+      change: { unread: false },
+    });
     const loaded = { ...thread, unread: true, subject: "Loaded" };
     const next = mailboxReducer(read, { type: "upsert", thread: loaded });
     expect(next.threads[0]).toMatchObject({ unread: false, subject: "Loaded" });

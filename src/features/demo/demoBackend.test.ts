@@ -17,7 +17,7 @@ describe("createDemoBackend", () => {
   it("remembers changes between calls", async () => {
     const thread = makeThread();
     const backend = createDemoBackend([thread]);
-    await backend.modifyThread(thread.id, { folder: "archive" });
+    await backend.modifyThreads([thread.id], { folder: "archive" });
     const [saved] = await backend.listThreads();
     expect(saved.folder).toBe("archive");
   });

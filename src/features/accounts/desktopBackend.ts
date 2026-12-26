@@ -7,6 +7,7 @@ import type { Account, Label, Reminder, SavedDraft, Signature, Snooze } from "@/
 import { gmailCategories, gmailFolders, gmailViews } from "@/features/gmail/gmailViews";
 import {
   type StoredScheduled,
+  idsByAccount,
   splitId,
   type StoredThread,
   tagId,
@@ -57,20 +58,14 @@ export function createDesktopBackend({ accounts, signedOut, configured }: Sessio
           threads.map((thread) => tagThread(id, thread)),
         ),
       ),
-    listThreadsById: (threadIds) => {
-      const byAccount = new Map<string, string[]>();
-      for (const threadId of threadIds) {
-        const { account, id } = splitId(threadId);
-        byAccount.set(account, [...(byAccount.get(account) ?? []), id]);
-      }
-      return Promise.all(
-        [...byAccount].map(([account, ids]) =>
+    listThreadsById: (threadIds) =>
+      Promise.all(
+        [...idsByAccount(threadIds)].map(([account, ids]) =>
           invoke<StoredThread[]>("list_threads_by_id", { account, ids }).then((threads) =>
             threads.map((thread) => tagThread(account, thread)),
           ),
         ),
-      ).then((lists) => lists.flat());
-    },
+      ).then((lists) => lists.flat()),
     search: async (query) => {
       const searches = await Promise.allSettled(
         accounts.map(({ id }) => invoke<StoredThread[]>("search", { account: id, query })),
@@ -96,7 +91,13 @@ export function createDesktopBackend({ accounts, signedOut, configured }: Sessio
         tagThread(account, thread),
       );
     },
-    modifyThread: (threadId, change) => invoke("modify_thread", { ...splitId(threadId), change }),
+    modifyThreads: async (threadIds, change) => {
+      await Promise.all(
+        [...idsByAccount(threadIds)].map(([account, ids]) =>
+          invoke("modify_threads", { account, ids, change }),
+        ),
+      );
+    },
     listSnoozes: () =>
       perAccount(({ id }) =>
         invoke<Snooze[]>("list_snoozes", { account: id }).then((snoozes) =>

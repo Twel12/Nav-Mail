@@ -176,6 +176,13 @@ pub struct ThreadChange {
 }
 
 impl ThreadChange {
+    pub fn mark(unread: bool) -> Self {
+        Self {
+            unread: Some(unread),
+            ..Default::default()
+        }
+    }
+
     pub fn beyond(&self, thread: &Thread) -> Self {
         Self {
             folder: self.folder.filter(|folder| *folder != thread.folder),
