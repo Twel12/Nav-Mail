@@ -3,6 +3,8 @@ mod address;
 mod api;
 mod client;
 mod convert;
+#[cfg(test)]
+mod fake_server;
 mod labels;
 mod sync;
 

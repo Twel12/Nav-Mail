@@ -19,7 +19,12 @@ use crate::{
     model::{Attachment, Category, Signature},
 };
 
+#[cfg(not(test))]
 const API: &str = "https://gmail.googleapis.com/gmail/v1/users/me";
+#[cfg(test)]
+const API: &str = "http://127.0.0.1:18099";
+#[cfg(test)]
+pub const FAKE_ADDRESS: &str = "127.0.0.1:18099";
 const UPLOAD: &str = "https://gmail.googleapis.com/upload/gmail/v1/users/me";
 const API_TIMEOUT: Duration = Duration::from_secs(60);
 const METADATA_HEADERS: [&str; 11] = [

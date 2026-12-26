@@ -248,6 +248,8 @@ async fn works_against_a_real_imap_server() {
     keeps_muted_threads_out_of_the_inbox(&mut server).await;
     queues_changes_until_pushed(&mut server).await;
     marks_many_threads_together(&mut server).await;
+    stays_read_while_opened_synced_and_searched(&mut server).await;
+    reports_marks_the_server_refuses(&mut server).await;
 }
 
 async fn syncs_searches_and_backfills(server: &mut Server) {
@@ -640,6 +642,63 @@ async fn marks_many_threads_together(server: &mut Server) {
             assert_eq!(stored.unread, unread);
         }
     }
+}
+
+async fn stays_read_while_opened_synced_and_searched(server: &mut Server) {
+    for i in 0..600 {
+        let id = format!("bulk{i}@example.com");
+        server
+            .append(from_bob(&format!("Bulk {i}"), &id, 240 + i % 400, "walrus"))
+            .await;
+    }
+    server.sync().await;
+    let bulk: Vec<String> = server
+        .store()
+        .threads()
+        .unwrap()
+        .into_iter()
+        .filter(|thread| thread.subject.starts_with("Bulk "))
+        .map(|thread| thread.id)
+        .collect();
+    assert_eq!(bulk.len(), 600);
+    let all: Vec<&str> = bulk.iter().map(String::as_str).collect();
+    for round in all.chunks(120) {
+        server
+            .store()
+            .with(|db| db.execute("DELETE FROM bodies", []))
+            .unwrap();
+        changes::queue(&server.mailbox, round, &ThreadChange::mark(false)).unwrap();
+        let shared = &*server;
+        let opened = round[..20]
+            .iter()
+            .map(|id| async move { remote::load_thread(&shared.mailbox, id).await.unwrap() });
+        tokio::join!(
+            futures_util::future::join_all(opened),
+            shared.push(),
+            shared.search("walrus"),
+            async {
+                let _syncing = shared.mailbox.sync_lock.lock().await;
+                shared.sync().await;
+            },
+        );
+    }
+    server.sync().await;
+    for id in &all {
+        let thread = server.store().thread_without_bodies(id).unwrap().unwrap();
+        assert!(!thread.unread, "{} went back to unread", thread.subject);
+    }
+    assert!(
+        server
+            .uids("INBOX", "UNSEEN SUBJECT \"Bulk\"")
+            .await
+            .is_empty()
+    );
+}
+
+async fn reports_marks_the_server_refuses(server: &mut Server) {
+    server.admin.select("INBOX").await.unwrap();
+    let refused = imap::ops::set_flags(&mut server.admin, "1", "+BOGUS (\\Seen)").await;
+    assert!(refused.is_err());
 }
 
 async fn reminds_and_holds_mail_until_a_reply(server: &mut Server) {
