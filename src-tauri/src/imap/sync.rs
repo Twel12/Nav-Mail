@@ -330,7 +330,12 @@ fn file(threads: &mut [Thread], categories: &HashMap<String, Category>) {
 }
 
 fn rebuild(store: &Store, pass: &Pass) -> Result<Vec<Thread>> {
-    let roles = store.imap_roles()?;
+    let mut roles = store.imap_roles()?;
+    for (name, role, _) in &pass.walked {
+        if let Some(role) = role {
+            roles.insert(name.clone(), *role);
+        }
+    }
     let mut threads = Vec::new();
     let mut removed = Vec::new();
     for id in &pass.touched {
@@ -603,6 +608,37 @@ mod tests {
         file(&mut threads, &categories);
         assert_eq!(threads[0].labels, ["CATEGORY_UPDATES"]);
         assert!(threads[1].labels.is_empty());
+    }
+
+    #[test]
+    fn files_mail_from_a_mailbox_seen_for_the_first_time() {
+        let store = Store::in_memory().unwrap();
+        let raw = b"From: maya@example.com\r\nMessage-ID: <first@example.com>\r\n\r\nHi";
+        let incoming = parse::read(raw, "fallback", 1, true).unwrap();
+        store
+            .imap_save_rows(&[Row {
+                mailbox: "INBOX".into(),
+                uid: 1,
+                message_id: incoming.message.id.clone(),
+                thread_id: incoming.thread_id.clone(),
+                seen: false,
+                flagged: false,
+            }])
+            .unwrap();
+        let state = MailboxState {
+            uid_validity: 1,
+            uid_next: 2,
+            oldest_uid: 1,
+            walked: 1,
+            modseq: 0,
+        };
+        let mut pass = Pass::default();
+        pass.touched.insert(incoming.thread_id.clone());
+        pass.walked.push(("INBOX".into(), Some(Role::Inbox), state));
+        keep(&mut pass, incoming);
+        let threads = finish(&store, &pass).unwrap();
+        assert_eq!(threads[0].folder, Folder::Inbox);
+        assert!(threads[0].labels.is_empty());
     }
 
     #[test]
