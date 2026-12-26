@@ -12,7 +12,7 @@ use reqwest::Client;
 use crate::{
     accounts::Accounts,
     error::{Error, Result},
-    model::Account,
+    model::{Account, Person},
     remote::Remote,
     store::Store,
 };
@@ -48,6 +48,10 @@ impl Mailbox {
         self.open.load(Ordering::SeqCst)
     }
 
+    pub fn sender(&self) -> Result<Person> {
+        self.store.account()?.ok_or(Error::NotSignedIn)
+    }
+
     fn close(&self) {
         self.open.store(false, Ordering::SeqCst);
     }
@@ -59,6 +63,7 @@ pub struct AppState {
     dir: PathBuf,
     mailboxes: Mutex<Vec<Arc<Mailbox>>>,
     waiting: Mutex<Vec<Account>>,
+    pub sign_in_cancelled: tokio::sync::Notify,
 }
 
 impl AppState {
@@ -69,6 +74,7 @@ impl AppState {
             dir,
             mailboxes: Mutex::new(Vec::new()),
             waiting: Mutex::new(Vec::new()),
+            sign_in_cancelled: tokio::sync::Notify::new(),
         })
     }
 

@@ -1,0 +1,293 @@
+.accounts__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 14px;
+}
+
+.accounts__head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.button.accounts__button {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+}
+
+.button.accounts__button:not(.settings__danger) {
+  color: var(--text);
+}
+
+.accounts__list {
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.accounts__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+}
+
+.accounts__row + .accounts__row {
+  border-top: 1px solid var(--border);
+}
+
+.accounts__row:hover {
+  background: var(--hover);
+}
+
+.accounts__row > svg {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+
+.accounts__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.accounts__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.accounts__name strong {
+  font-weight: 600;
+}
+
+.accounts__name span {
+  margin-left: 6px;
+  color: var(--text-2);
+}
+
+.accounts__info,
+.accounts__status {
+  color: var(--text-2);
+}
+
+.accounts__status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.accounts__status.is-ok {
+  color: var(--c-green);
+}
+
+.accounts__status.is-failed,
+.accounts__status.is-signedOut {
+  color: var(--c-red);
+}
+
+.settings__input.accounts__from {
+  flex: 0 1 200px;
+}
+
+.accounts__add {
+  max-width: 380px;
+  margin: 0 auto;
+  padding: 24px 0 8px;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 16px;
+}
+
+.account__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account__head > .icon-button {
+  margin-left: -6px;
+}
+
+.account__who {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.account__who h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 22px;
+  color: var(--text);
+}
+
+.account__facts {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 0.8fr;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--hover);
+}
+
+.account__facts > div {
+  padding: 11px 14px;
+}
+
+.account__facts dt {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.account__facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.account h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.account__line + .account__line {
+  border-top: 1px solid var(--border);
+}
+
+.account__key {
+  flex: 0 0 110px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.account__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account__empty {
+  color: var(--text-2);
+}
+
+.account__signature .settings__empty {
+  padding: 6px 0 0;
+}
+
+.account__signature .button {
+  margin: 4px 0 0 -8px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.account__problem {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-red) 10%, transparent);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.account__problem > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--c-red);
+}
+
+.account__problem p {
+  margin: 0;
+}
+
+.account__problem strong {
+  font-weight: 600;
+}
+
+.account__fixes,
+.account__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account__fixes {
+  margin-top: 12px;
+}
+
+.account__fixes .button {
+  background: var(--bg-popover);
+}
+
+.account__confirm {
+  justify-content: flex-end;
+}
+
+.account__remove {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.account__text {
+  margin: 0;
+  line-height: 21px;
+}
+
+.account__losses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.account__losses strong {
+  font-weight: 600;
+}
+
+.button.account__delete {
+  height: 30px;
+  background: var(--c-red);
+  font-size: 13px;
+  color: #fff;
+}

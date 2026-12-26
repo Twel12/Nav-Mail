@@ -67,7 +67,7 @@ export function labelView(label: Label): View {
 export function accountView(account: Account): View {
   return {
     id: `account:${account.id}`,
-    name: account.email,
+    name: account.label || account.email,
     icon: <Avatar person={account} size={18} />,
     matches: (t) => t.account === account.id && t.folder === "inbox",
   };

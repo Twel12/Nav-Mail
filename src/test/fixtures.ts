@@ -5,6 +5,8 @@ export const account: Account = {
   name: "Alex Morgan",
   email: "alex@example.com",
   kind: { type: "gmail" },
+  label: "",
+  notify: true,
 };
 export const maya: Person = { name: "Maya Chen", email: "maya@example.com" };
 export const leo: Person = { name: "Leo Okafor", email: "leo@example.com" };

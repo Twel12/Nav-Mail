@@ -28,6 +28,16 @@ export type AccountKind = { type: "gmail" } | ({ type: "imap" } & Servers);
 export interface Account extends Person {
   id: string;
   kind: AccountKind;
+  label: string;
+  notify: boolean;
+}
+
+export interface AccountDetails {
+  conversations: number;
+  scheduled: number;
+  queued: number;
+  checkedAt: number | null;
+  size: number;
 }
 
 export interface ImapLogin extends Person {

@@ -101,7 +101,9 @@ On macOS, notifications only work in the built app, not under `tauri dev`. Run t
 
 ## Connecting IMAP accounts
 
-Choose **Use another email provider** on the sign-in screen, or **Add other account** under Settings → Accounts. Known providers are filled in from your address; for others, enter the IMAP and SMTP servers. iCloud, Yahoo and similar providers need an app password instead of your normal one.
+Enter your address on the welcome screen, or under Settings → Accounts → **Add account**. Nav Mail knows the servers of common providers and walks you through making an app password where one is needed, as for iCloud and Yahoo. Outlook and Microsoft 365 aren't supported yet.
+
+For any other domain it looks the servers up. That sends the part of your address after the @, and nothing else, to Cloudflare's DNS service and [Thunderbird's list of mail servers](https://autoconfig.thunderbird.net), and asks the domain itself. If nothing turns up, you can type the servers in.
 
 ## Connecting Gmail
 
@@ -113,7 +115,7 @@ Nav Mail talks to Gmail directly from your machine with your own Google OAuth cl
 4. Under **Clients**, create a client of type **Desktop app**.
 5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
 
-While the app is in Testing mode, Google asks you to sign in again every 7 days. To avoid that, or to skip the Google Cloud setup, add the account with a [Google app password](https://myaccount.google.com/apppasswords) instead: choose **Use another email provider** and enter your Gmail address. It needs 2-Step Verification. Categories, filters and Gmail signatures only work with Google sign-in, and archived mail goes to an **Archive** label.
+While the app is in Testing mode, Google asks you to sign in again every 7 days. To avoid that, or to skip the Google Cloud setup, add the account with a [Google app password](https://myaccount.google.com/apppasswords) instead: enter your Gmail address and choose **Use an app password instead**. It needs 2-Step Verification. Categories, filters and Gmail signatures only work with Google sign-in, and archived mail goes to an **Archive** label.
 
 How your data is handled:
 
@@ -167,6 +169,7 @@ src-tauri/src/
   remote.rs       Picks Gmail or IMAP for each account
   background.rs   Sync loop, snoozes and scheduled sends
   store.rs        SQLite cache
+  discover.rs     Mail server lookup for an address
   changes.rs      Changes waiting to reach the server
   search.rs       Full-text index over cached mail
   reminders.rs    Reminders for mail nobody answered

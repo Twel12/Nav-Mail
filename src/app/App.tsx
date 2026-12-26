@@ -17,7 +17,8 @@ import { useSelection } from "@/features/mailbox/useSelection";
 import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView } from "@/features/mailbox/views";
-import { Settings } from "@/features/settings/Settings";
+import { Welcome } from "@/features/onboarding/Welcome";
+import { Settings, type SettingsPage } from "@/features/settings/Settings";
 import { ShortcutSheet } from "@/features/shortcuts/ShortcutSheet";
 import { SnoozeContext } from "@/features/snooze/snoozeContext";
 import { CategoryContext } from "@/features/categories/categoryContext";
@@ -70,7 +71,7 @@ export function App() {
     setComposing({ saved, from, key: ++composerCount.current });
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<SettingsPage | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -198,9 +199,10 @@ export function App() {
 
   const compose = () => openComposer();
   const search = () => setPaletteOpen(true);
-  const openSettings = () => setSettingsOpen(true);
+  const openSettings = () => setSettings({ tab: "general" });
+  const addAccount = () => setSettings({ tab: "accounts", adding: true });
   const shortcutsEnabled =
-    !composing && !paletteOpen && !settingsOpen && !shortcutsOpen && !snoozing && !categorizing;
+    !composing && !paletteOpen && !settings && !shortcutsOpen && !snoozing && !categorizing;
 
   const snoozeUntil = (until: number) => {
     runAction(snoozing!, snoozeAction(snoozing!, until, mailbox.snooze));
@@ -262,6 +264,7 @@ export function App() {
             onCompose={compose}
             onSearch={search}
             onOpenSettings={openSettings}
+            onOpenAccount={(account) => setSettings({ tab: "accounts", account })}
             onClose={() => setSidebarOpen(false)}
           />
           <main className="app__main">
@@ -282,7 +285,9 @@ export function App() {
               onToggleUnreadOnly={toggleUnreadOnly}
             />
             {!nav.openThread && layout === "split" && (
-              <div className="app__empty-pane" data-tauri-drag-region />
+              <div className="app__empty-pane" data-tauri-drag-region>
+                <Welcome onAddAccount={addAccount} />
+              </div>
             )}
             {nav.openThread && (
               <ThreadView
@@ -349,13 +354,14 @@ export function App() {
               onClose={() => setComposing(null)}
             />
           )}
-          {settingsOpen && (
+          {settings && (
             <Settings
+              page={settings}
               themeChoice={choice}
               layout={layout}
               onThemeChoice={setChoice}
               onLayout={setLayout}
-              onClose={() => setSettingsOpen(false)}
+              onClose={() => setSettings(null)}
             />
           )}
           {paletteOpen && (
@@ -364,6 +370,7 @@ export function App() {
               onCompose={compose}
               onToggleTheme={toggleTheme}
               onOpenSettings={openSettings}
+              onAddAccount={mailbox.setup && addAccount}
               onShowShortcuts={() => setShortcutsOpen(true)}
               unreadOnly={unreadOnly}
               onToggleUnreadOnly={toggleUnreadOnly}

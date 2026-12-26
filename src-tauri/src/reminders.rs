@@ -121,12 +121,12 @@ mod tests {
             smtp_port: 465,
             username: String::new(),
         };
-        let account = Account {
-            id: "a1".into(),
-            name: "Alex".into(),
-            email: ME.into(),
-            kind: AccountKind::Imap(servers.clone()),
-        };
+        let account = Account::new(
+            "a1".into(),
+            "Alex".into(),
+            ME.into(),
+            AccountKind::Imap(servers.clone()),
+        );
         Mailbox::new(
             account,
             Store::in_memory().unwrap(),

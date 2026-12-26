@@ -206,19 +206,21 @@ async fn connect() -> Server {
         .await
         .and_then(|response| response.error_for_status())
         .expect("GreenMail is not running, see CONTRIBUTING.md");
-    let account = Account {
-        id: "alex".into(),
-        name: "Alex".into(),
-        email: ME.into(),
-        kind: AccountKind::Imap(servers("alex")),
-    };
+    let account = Account::new(
+        "alex".into(),
+        "Alex".into(),
+        ME.into(),
+        AccountKind::Imap(servers("alex")),
+    );
+    let store = Store::in_memory().unwrap();
+    store.set_account(&account.person()).unwrap();
     Server {
         admin: alex().connect().await.unwrap(),
         bob: Imap::new(servers("bob"), "secret".into())
             .connect()
             .await
             .unwrap(),
-        mailbox: Mailbox::new(account, Store::in_memory().unwrap(), Remote::Imap(alex())),
+        mailbox: Mailbox::new(account, store, Remote::Imap(alex())),
         me: Person {
             name: "Alex".into(),
             email: ME.into(),

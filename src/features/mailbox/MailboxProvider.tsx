@@ -118,6 +118,7 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     refresh().catch(fail);
     return backend.subscribe({
       onStatus: statusStore.set,
+      onAccountStatus: statusStore.setAccount,
       onChanged: (ids) => (ids ? refreshThreads(ids) : refresh()).catch(fail),
     });
   }, [backend, refresh, refreshThreads, fail, statusStore]);
@@ -511,14 +512,18 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
     readAttachment: backend.readAttachment,
     gmailSignature: backend.gmailSignature,
     sync: () => backend.sync().catch(fail),
-    addAccount: backend.addAccount && (() => backend.addAccount!().then(onAccountsChanged, fail)),
-    addImapAccount:
-      backend.addImapAccount && ((login) => backend.addImapAccount!(login).then(onAccountsChanged)),
+    setup: backend.setup,
+    leaveDemo: backend.leaveDemo,
+    accountDetails: backend.accountDetails,
+    updateAccount:
+      backend.updateAccount &&
+      ((account) => {
+        backend.updateAccount!(account).then(onAccountsChanged, fail);
+      }),
     removeAccount:
       backend.removeAccount &&
-      ((account) => {
-        backend.removeAccount!(account).then(onAccountsChanged, fail);
-      }),
+      ((account) => backend.removeAccount!(account).then(onAccountsChanged, fail)),
+    accountsChanged: onAccountsChanged,
   };
 
   return (

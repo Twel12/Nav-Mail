@@ -20,6 +20,7 @@ interface Props {
   onCompose: () => void;
   onSearch: () => void;
   onOpenSettings: () => void;
+  onOpenAccount: (account: string) => void;
   onClose: () => void;
 }
 
@@ -84,7 +85,7 @@ export function Sidebar(props: Props) {
         </nav>
 
         <div className="sidebar__footer">
-          <SidebarAccount />
+          <SidebarAccount onOpenAccount={props.onOpenAccount} />
           <IconButton icon={Settings} label="Settings" onClick={props.onOpenSettings} />
         </div>
         <SidebarResizer width={width} onResize={setWidth} />

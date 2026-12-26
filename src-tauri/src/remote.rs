@@ -174,7 +174,7 @@ pub async fn send(
     draft_id: Option<&str>,
     remind_at: Option<i64>,
 ) -> Result<Option<Thread>> {
-    let from = mailbox.account.person();
+    let from = mailbox.sender()?;
     let outgoing = outgoing(mailbox, &from, draft, thread_id)?;
     let (sent_in, filed) = match &mailbox.remote {
         Remote::Gmail(gmail) => {
@@ -225,7 +225,7 @@ pub async fn save_draft(
     thread_id: Option<&str>,
     draft_id: Option<&str>,
 ) -> Result<String> {
-    let from = mailbox.account.person();
+    let from = mailbox.sender()?;
     let outgoing = outgoing(mailbox, &from, draft, thread_id)?;
     match &mailbox.remote {
         Remote::Gmail(gmail) => {

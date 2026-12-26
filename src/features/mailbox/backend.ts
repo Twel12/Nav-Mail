@@ -1,5 +1,6 @@
 import type {
   Account,
+  AccountDetails,
   Attachment,
   BlockedSender,
   Category,
@@ -8,7 +9,6 @@ import type {
   SendOptions,
   Snooze,
   Draft,
-  ImapLogin,
   Label,
   SavedDraft,
   Signature,
@@ -16,12 +16,14 @@ import type {
   ThreadChange,
   View,
 } from "@/types/mail";
+import type { AccountSetup } from "@/features/accounts/session";
 
 export type SyncStatus =
   { state: "idle" } | { state: "syncing" } | { state: "error"; kind: string; message: string };
 
 export interface SyncListener {
   onStatus: (status: SyncStatus) => void;
+  onAccountStatus: (account: string, status: SyncStatus) => void;
   onChanged: (threadIds?: string[]) => void;
 }
 
@@ -84,7 +86,9 @@ export interface MailBackend {
   sync: () => Promise<void>;
   sendQueued: () => Promise<void>;
   subscribe: (listener: SyncListener) => () => void;
-  addAccount?: () => Promise<void>;
-  addImapAccount?: (login: ImapLogin) => Promise<void>;
+  setup?: AccountSetup;
+  leaveDemo?: () => void;
+  accountDetails: (account: string) => Promise<AccountDetails>;
+  updateAccount?: (account: Account) => Promise<void>;
   removeAccount?: (account: string) => Promise<void>;
 }

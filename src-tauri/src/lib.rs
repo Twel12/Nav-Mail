@@ -8,6 +8,7 @@ mod changes;
 mod commands;
 mod config;
 mod default_app;
+mod discover;
 mod error;
 mod gmail;
 mod imap;
@@ -104,6 +105,11 @@ pub fn run() {
             commands::set_settings,
             commands::sign_in,
             commands::add_imap_account,
+            commands::cancel_sign_in,
+            commands::mail_hosts,
+            commands::find_servers,
+            commands::account_details,
+            commands::update_account,
             commands::remove_account,
             commands::list_labels,
             commands::list_threads,

@@ -6,6 +6,7 @@ import { BlockEditor, type BlockEditorHandle } from "@/features/editor/BlockEdit
 import { ListButtons } from "@/features/editor/ListButtons";
 import { type Block, blocksToHtml, blocksToText, textToBlocks } from "@/features/editor/blocks";
 import { savedFields } from "@/features/mailbox/replies";
+import { sendFrom } from "@/features/mailbox/sendFrom";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { hasRecipients, trimRecipients } from "@/lib/addresses";
 import { cx } from "@/lib/cx";
@@ -30,7 +31,7 @@ interface Props {
 export function Composer({ saved, from: savedFrom, onClose }: Props) {
   const { accounts, send, sendLater } = useMailbox();
   const [options, setOptions] = useState<SendOptions>(saved?.options ?? {});
-  const [from, setFrom] = useState(savedFrom ?? accounts[0].id);
+  const [from, setFrom] = useState(savedFrom ?? sendFrom(accounts));
   const [{ subject: savedSubject, ...savedRecipients }] = useState(() =>
     saved ? savedFields(saved) : emptyFields,
   );

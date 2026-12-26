@@ -4,7 +4,6 @@ import type {
   BlockedSender,
   Category,
   Draft,
-  ImapLogin,
   Label,
   SavedDraft,
   SendOptions,
@@ -94,9 +93,12 @@ export interface Mailbox {
   readAttachment: MailBackend["readAttachment"];
   gmailSignature: MailBackend["gmailSignature"];
   sync: () => void;
-  addAccount?: () => Promise<void>;
-  addImapAccount?: (login: ImapLogin) => Promise<void>;
-  removeAccount?: (account: string) => void;
+  setup: MailBackend["setup"];
+  leaveDemo: MailBackend["leaveDemo"];
+  accountDetails: MailBackend["accountDetails"];
+  updateAccount?: (account: Account) => void;
+  removeAccount?: (account: string) => Promise<void>;
+  accountsChanged: () => void;
 }
 
 export type ThreadOperations = Pick<

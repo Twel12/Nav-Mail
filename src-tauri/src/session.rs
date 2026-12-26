@@ -1,5 +1,6 @@
-use std::{fs, io::ErrorKind, mem::discriminant, sync::Arc};
+use std::{fs, io::ErrorKind, mem::discriminant, pin::pin, sync::Arc};
 
+use futures_util::future::{Either, select};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
@@ -10,24 +11,22 @@ use crate::{
     error::{Error, Result},
     gmail::Gmail,
     imap::Imap,
-    model::{Account, AccountKind, Servers, Session},
+    model::{Account, AccountDetails, AccountKind, Servers, Session},
     remote::Remote,
     state::{AppState, Mailbox},
     store::Store,
 };
 
 pub fn current(state: &AppState) -> Session {
-    let accounts: Vec<Account> = state
-        .mailboxes()
-        .iter()
-        .map(|mailbox| mailbox.account.clone())
-        .collect();
     let waiting = state.waiting();
-    let signed_out = state
+    let (accounts, closed): (Vec<Account>, Vec<Account>) = state
         .accounts
         .all()
         .into_iter()
-        .filter(|account| !accounts.contains(account) && !waiting.contains(account))
+        .partition(|account| state.mailbox(&account.id).is_ok());
+    let signed_out = closed
+        .into_iter()
+        .filter(|account| !waiting.iter().any(|waiting| waiting.id == account.id))
         .collect();
     Session {
         configured: config::google().is_some(),
@@ -95,12 +94,7 @@ fn adopt_single_account_cache(state: &AppState) -> Result<()> {
     let Some(person) = person else {
         return Ok(fs::remove_file(old)?);
     };
-    let account = Account {
-        id: new_id(),
-        name: person.name,
-        email: person.email,
-        kind: AccountKind::Gmail,
-    };
+    let account = Account::new(new_id(), person.name, person.email, AccountKind::Gmail);
     fs::rename(&old, state.cache_path(&account.id))?;
     state.accounts.save(account)
 }
@@ -113,13 +107,27 @@ fn open(state: &AppState, account: Account, remote: Remote) -> Result<Arc<Mailbo
     Ok(mailbox)
 }
 
-pub async fn sign_in(app: &AppHandle, state: &AppState) -> Result<Arc<Mailbox>> {
+pub async fn unless_cancelled<T>(
+    state: &AppState,
+    work: impl Future<Output = Result<T>>,
+) -> Result<T> {
+    match select(pin!(work), pin!(state.sign_in_cancelled.notified())).await {
+        Either::Left((done, _)) => done,
+        Either::Right(_) => Err(Error::Cancelled),
+    }
+}
+
+pub async fn sign_in(
+    app: &AppHandle,
+    state: &AppState,
+    email: Option<&str>,
+) -> Result<Arc<Mailbox>> {
     let config = config::google().ok_or(Error::NotConfigured)?;
     let loopback = Loopback::bind().await?;
     let redirect_uri = loopback.redirect_uri.clone();
     let pkce = Pkce::new();
     let csrf = random_state();
-    let url = auth::authorize_url(&config, &redirect_uri, &pkce.challenge, &csrf);
+    let url = auth::authorize_url(&config, &redirect_uri, &pkce.challenge, &csrf, email);
     app.opener()
         .open_url(url.as_str(), None::<&str>)
         .map_err(|e| Error::Auth(e.to_string()))?;
@@ -129,27 +137,32 @@ pub async fn sign_in(app: &AppHandle, state: &AppState) -> Result<Arc<Mailbox>> 
         auth::exchange_code(&state.http, &config, &code, &pkce.verifier, &redirect_uri).await?;
     let person = auth::fetch_user(&state.http, &tokens).await?;
 
-    let kind = AccountKind::Gmail;
-    let account = Account {
-        id: id_for(state, &person.email, &kind)?,
-        name: person.name,
-        email: person.email,
-        kind,
-    };
+    let account = account_for(state, person.name, person.email, AccountKind::Gmail)?;
     token_store::save(&account.email, &tokens)?;
     state.accounts.save(account.clone())?;
     let remote = gmail(state, &account, config, tokens);
     open(state, account, remote)
 }
 
-fn id_for(state: &AppState, email: &str, kind: &AccountKind) -> Result<String> {
-    match state.accounts.with_email(email) {
-        Some(existing) if discriminant(&existing.kind) == discriminant(kind) => Ok(existing.id),
+fn account_for(
+    state: &AppState,
+    name: String,
+    email: String,
+    kind: AccountKind,
+) -> Result<Account> {
+    match state.accounts.with_email(&email) {
+        Some(existing) if discriminant(&existing.kind) == discriminant(&kind) => {
+            Ok(Account { kind, ..existing })
+        }
         Some(existing) => {
             remove(state, &existing.id)?;
-            Ok(new_id())
+            Ok(Account {
+                id: new_id(),
+                kind,
+                ..existing
+            })
         }
-        None => Ok(new_id()),
+        None => Ok(Account::new(new_id(), name, email, kind)),
     }
 }
 
@@ -159,19 +172,42 @@ pub async fn add_imap(
     email: String,
     servers: Servers,
     password: String,
+    on_signed_in: impl FnOnce(),
 ) -> Result<Arc<Mailbox>> {
     let imap = Imap::new(servers.clone(), password.clone());
-    imap.verify().await?;
-    let kind = AccountKind::Imap(servers);
-    let account = Account {
-        id: id_for(state, &email, &kind)?,
-        name,
-        email,
-        kind,
-    };
+    imap.verify_incoming().await?;
+    on_signed_in();
+    imap.verify_outgoing().await?;
+    let account = account_for(state, name, email, AccountKind::Imap(servers))?;
     password_store::save(&account.id, &password)?;
     state.accounts.save(account.clone())?;
     open(state, account, Remote::Imap(imap))
+}
+
+pub fn update(state: &AppState, id: &str, name: String, label: String, notify: bool) -> Result<()> {
+    let existing = state.accounts.get(id).ok_or(Error::NotFound("Account"))?;
+    let account = Account {
+        name,
+        label,
+        notify,
+        ..existing
+    };
+    if let Ok(mailbox) = state.mailbox(id) {
+        mailbox.store.set_account(&account.person())?;
+    }
+    state.accounts.save(account)
+}
+
+pub fn details(state: &AppState, id: &str) -> Result<AccountDetails> {
+    let path = state.cache_path(id);
+    let details = match state.mailbox(id) {
+        Ok(mailbox) => mailbox.store.details()?,
+        Err(_) => Store::open(&path)?.details()?,
+    };
+    Ok(AccountDetails {
+        size: fs::metadata(path)?.len(),
+        ..details
+    })
 }
 
 pub fn remove(state: &AppState, id: &str) -> Result<()> {
@@ -226,6 +262,85 @@ mod tests {
         assert!(!dir.join("mail.sqlite").exists());
         let moved = Store::open(&state.cache_path(&account.id)).unwrap();
         assert_eq!(moved.account().unwrap(), Some(person));
+    }
+
+    fn servers(host: &str) -> AccountKind {
+        AccountKind::Imap(Servers {
+            imap_host: host.into(),
+            imap_port: 993,
+            smtp_host: host.into(),
+            smtp_port: 465,
+            username: "alex".into(),
+        })
+    }
+
+    #[test]
+    fn signing_in_again_keeps_what_the_user_set() {
+        let state = AppState::new(temp_dir("again")).unwrap();
+        let mut account = Account::new(
+            "a1".into(),
+            "Alex".into(),
+            "alex@example.com".into(),
+            servers("old.example.com"),
+        );
+        account.label = "Work".into();
+        account.notify = false;
+        state.accounts.save(account.clone()).unwrap();
+
+        let again = account_for(
+            &state,
+            "Someone".into(),
+            "Alex@example.com".into(),
+            servers("new.example.com"),
+        )
+        .unwrap();
+        account.kind = servers("new.example.com");
+        assert_eq!(again, account);
+    }
+
+    #[test]
+    fn updates_and_describes_an_account() {
+        let state = AppState::new(temp_dir("update")).unwrap();
+        let account = Account::new(
+            "a1".into(),
+            "Alex".into(),
+            "alex@example.com".into(),
+            servers("mail.example.com"),
+        );
+        state.accounts.save(account.clone()).unwrap();
+        let remote = Remote::Imap(Imap::new(
+            match account.kind.clone() {
+                AccountKind::Imap(servers) => servers,
+                AccountKind::Gmail => unreachable!(),
+            },
+            String::new(),
+        ));
+        let mailbox = open(&state, account, remote).unwrap();
+
+        update(&state, "a1", "Alex M".into(), "Home".into(), false).unwrap();
+        let [shown] = current(&state).accounts.try_into().unwrap();
+        assert_eq!((shown.label.as_str(), shown.notify), ("Home", false));
+        assert_eq!(mailbox.sender().unwrap().name, "Alex M");
+        assert!(current(&state).signed_out.is_empty());
+
+        let open_details = details(&state, "a1").unwrap();
+        assert!(open_details.size > 0);
+        state.remove("a1");
+        assert_eq!(current(&state).signed_out.len(), 1);
+        assert_eq!(details(&state, "a1").unwrap(), open_details);
+        assert!(update(&state, "gone", "".into(), "".into(), true).is_err());
+    }
+
+    #[tokio::test]
+    async fn cancelling_stops_a_sign_in() {
+        let state = AppState::new(temp_dir("cancel")).unwrap();
+        let waiting = unless_cancelled(&state, std::future::pending::<Result<()>>());
+        let (result, ()) = futures_util::future::join(waiting, async {
+            state.sign_in_cancelled.notify_waiters();
+        })
+        .await;
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(unless_cancelled(&state, async { Ok(7) }).await.unwrap(), 7);
     }
 
     #[test]

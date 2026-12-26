@@ -11,7 +11,7 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import { toCommandError } from "@/lib/errors";
 import type { Account } from "@/types/mail";
 
-function SignatureField({ account }: { account: Account }) {
+export function SignatureField({ account }: { account: Account }) {
   const { gmailSignature } = useMailbox();
   const { text, html } = useSignature(account.id);
   const own = ownSignature(account.id);
@@ -39,21 +39,12 @@ function SignatureField({ account }: { account: Account }) {
   };
 
   return (
-    <div className="settings__signature">
-      <div className="settings__signature-head">
-        <label className="settings__title" htmlFor={`signature-${account.id}`}>
-          {account.email}
-        </label>
-        {gmail && own !== undefined && (
-          <Button onClick={switchToGmail} disabled={loading}>
-            Use Gmail signature
-          </Button>
-        )}
-      </div>
+    <div className="account__signature">
       <textarea
-        id={`signature-${account.id}`}
         className="settings__input settings__textarea"
+        aria-label="Signature"
         rows={3}
+        autoFocus
         placeholder={
           gmail && own === undefined
             ? html
@@ -67,30 +58,15 @@ function SignatureField({ account }: { account: Account }) {
           setSignature(account.id, e.target.value);
         }}
       />
-      {note ? (
-        <p className="settings__empty">{note}</p>
-      ) : (
-        gmail &&
-        own === undefined && (
-          <p className="settings__empty">
-            Synced from Gmail. Typing here replaces it with your own.
-          </p>
-        )
+      {note && <p className="settings__empty">{note}</p>}
+      {!note && gmail && own === undefined && (
+        <p className="settings__empty">Synced from Gmail. Typing here replaces it with your own.</p>
+      )}
+      {gmail && own !== undefined && (
+        <Button onClick={switchToGmail} disabled={loading}>
+          Use Gmail signature
+        </Button>
       )}
     </div>
-  );
-}
-
-export function Signatures() {
-  const { accounts } = useMailbox();
-
-  return (
-    <section>
-      <h2 className="settings__section">Signatures</h2>
-      <p className="settings__note">Added below what you write when you send from each account.</p>
-      {accounts.map((account) => (
-        <SignatureField key={account.id} account={account} />
-      ))}
-    </section>
   );
 }

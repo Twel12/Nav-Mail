@@ -1,0 +1,38 @@
+.peek-card {
+  --girl: url("../../assets/peek-light.svg");
+  --girl-shut: url("../../assets/peek-light-shut.svg");
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, 100%);
+}
+
+:root[data-theme="dark"] .peek-card {
+  --girl: url("../../assets/peek-dark.svg");
+  --girl-shut: url("../../assets/peek-dark-shut.svg");
+}
+
+.peek-card__girl {
+  position: relative;
+  width: 128px;
+  height: 87px;
+  margin-bottom: -11px;
+  background: var(--girl) no-repeat center / contain;
+  pointer-events: none;
+}
+
+.peek-card:has(input[type="password"]:focus) .peek-card__girl {
+  background-image: var(--girl-shut);
+}
+
+.peek-card__body {
+  width: 100%;
+  padding: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-popover);
+}
+
+.app:has(.peek-card) .sidebar__peek {
+  visibility: hidden;
+}

@@ -4,6 +4,8 @@ use serde::{Serialize, Serializer, ser::SerializeStruct};
 pub enum Error {
     #[error("Gmail is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env")]
     NotConfigured,
+    #[error("Cancelled")]
+    Cancelled,
     #[error("Not signed in")]
     NotSignedIn,
     #[error("Sign-in failed: {0}")]
@@ -60,6 +62,7 @@ impl Error {
     fn kind(&self) -> &'static str {
         match self {
             Error::NotConfigured => "notConfigured",
+            Error::Cancelled => "cancelled",
             Error::NotSignedIn | Error::Auth(_) => "auth",
             Error::Http(_)
             | Error::Unreachable(_)

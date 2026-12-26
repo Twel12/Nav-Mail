@@ -33,9 +33,13 @@ impl Imap {
         .await
     }
 
-    pub async fn verify(&self) -> Result<()> {
+    pub async fn verify_incoming(&self) -> Result<()> {
         let mut session = self.connect().await?;
         session.logout().await.ok();
+        Ok(())
+    }
+
+    pub async fn verify_outgoing(&self) -> Result<()> {
         smtp::verify(&self.servers, &self.password).await
     }
 

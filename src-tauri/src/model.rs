@@ -228,6 +228,24 @@ pub struct Account {
     pub email: String,
     #[serde(default)]
     pub kind: AccountKind,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default = "notify_by_default")]
+    pub notify: bool,
+}
+
+fn notify_by_default() -> bool {
+    true
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountDetails {
+    pub conversations: i64,
+    pub scheduled: i64,
+    pub queued: i64,
+    pub checked_at: Option<i64>,
+    pub size: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -249,6 +267,17 @@ pub struct Servers {
 }
 
 impl Account {
+    pub fn new(id: String, name: String, email: String, kind: AccountKind) -> Self {
+        Self {
+            id,
+            name,
+            email,
+            kind,
+            label: String::new(),
+            notify: true,
+        }
+    }
+
     pub fn person(&self) -> Person {
         Person {
             name: self.name.clone(),

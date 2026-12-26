@@ -9,7 +9,9 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
     error::Result,
-    model::{Body, Category, Label, Person, Scheduled, Snooze, Thread, ThreadChange},
+    model::{
+        AccountDetails, Body, Category, Label, Person, Scheduled, Snooze, Thread, ThreadChange,
+    },
     search,
 };
 
@@ -107,7 +109,8 @@ CREATE INDEX IF NOT EXISTS imap_messages_thread ON imap_messages (thread_id);
 CREATE INDEX IF NOT EXISTS imap_messages_message ON imap_messages (message_id);
 ";
 
-const ADDED_COLUMNS: [(&str, &str, &str); 4] = [
+const ADDED_COLUMNS: [(&str, &str, &str); 5] = [
+    ("account", "checked_at", "INTEGER"),
     ("imap_mailboxes", "modseq", "INTEGER NOT NULL DEFAULT 0"),
     ("scheduled", "remind_at", "INTEGER"),
     ("scheduled", "unless_after", "INTEGER"),
@@ -200,6 +203,32 @@ impl Store {
                 params![person.name, person.email],
             )
             .map(drop)
+        })
+    }
+
+    pub fn set_checked(&self, at: i64) -> Result<()> {
+        self.with(|db| {
+            db.execute("UPDATE account SET checked_at = ?1", [at])
+                .map(drop)
+        })
+    }
+
+    pub fn details(&self) -> Result<AccountDetails> {
+        self.with(|db| {
+            db.query_row(
+                "SELECT (SELECT count(*) FROM threads), (SELECT count(*) FROM scheduled),
+                 (SELECT count(*) FROM changes), (SELECT checked_at FROM account)",
+                [],
+                |row| {
+                    Ok(AccountDetails {
+                        conversations: row.get(0)?,
+                        scheduled: row.get(1)?,
+                        queued: row.get(2)?,
+                        checked_at: row.get(3)?,
+                        size: 0,
+                    })
+                },
+            )
         })
     }
 
@@ -916,6 +945,21 @@ mod tests {
         store.clear().unwrap();
         assert!(store.account().unwrap().is_none());
         assert!(store.labels().unwrap().is_empty());
+    }
+
+    #[test]
+    fn counts_what_it_holds() {
+        let store = Store::in_memory().unwrap();
+        assert_eq!(store.details().unwrap().checked_at, None);
+        store.set_account(&person("alex@example.com")).unwrap();
+        store
+            .upsert_threads(&[thread("a", 1, None), thread("b", 2, None)])
+            .unwrap();
+        store.set_checked(7).unwrap();
+        store.set_account(&person("alex@example.com")).unwrap();
+        let details = store.details().unwrap();
+        assert_eq!((details.conversations, details.scheduled), (2, 0));
+        assert_eq!(details.checked_at, Some(7));
     }
 
     #[test]

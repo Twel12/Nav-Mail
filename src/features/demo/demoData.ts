@@ -6,6 +6,8 @@ export const demoAccount: Account = {
   name: "Alex Morgan",
   email: "alex@example.com",
   kind: { type: "gmail" },
+  label: "",
+  notify: true,
 };
 
 export const demoLabels: Label[] = [

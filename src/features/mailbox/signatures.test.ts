@@ -4,6 +4,7 @@ import type { Draft } from "@/types/mail";
 import { forwardBody, forwardHtml } from "./replies";
 import {
   followGmailSignature,
+  moveSignature,
   ownSignature,
   setGmailSignature,
   setSignature,
@@ -34,6 +35,14 @@ describe("signatures", () => {
       getItem: (key: string) => values.get(key) ?? null,
       setItem: (key: string, value: string) => values.set(key, value),
     });
+  });
+
+  it("follows an account that is connected another way", () => {
+    setSignature("old", "Alex");
+    moveSignature("old", "new");
+    moveSignature("never set", "other");
+    expect(ownSignature("new")).toBe("Alex");
+    expect(ownSignature("other")).toBeUndefined();
   });
 
   it("keeps one signature per account", () => {

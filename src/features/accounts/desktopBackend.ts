@@ -14,7 +14,13 @@ import {
   tagScheduled,
   tagThread,
 } from "./ids";
-import { addImapAccount, removeAccount, type Session, signIn } from "./session";
+import {
+  accountDetails,
+  accountSetup,
+  removeAccount,
+  type Session,
+  updateAccount,
+} from "./session";
 
 interface SyncFinished {
   account: string;
@@ -26,7 +32,7 @@ interface SyncFailed {
   error: CommandError;
 }
 
-export function createDesktopBackend({ accounts, signedOut }: Session): MailBackend {
+export function createDesktopBackend({ accounts, signedOut, configured }: Session): MailBackend {
   const perAccount = <T>(load: (account: Account) => Promise<T[]>) =>
     Promise.all(accounts.map(load)).then((lists) => lists.flat());
   const accountWith = (id: string) => accounts.find((account) => account.id === id);
@@ -195,9 +201,10 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
       invoke("categorize_sender", { account, email, category }),
     sync: () => invoke("sync_now"),
     sendQueued: () => invoke("send_queued"),
-    addAccount: () => signIn().then(() => {}),
-    addImapAccount: (login) => addImapAccount(login).then(() => {}),
-    removeAccount: (account) => removeAccount(account).then(() => {}),
+    setup: accountSetup(configured),
+    accountDetails,
+    updateAccount,
+    removeAccount,
     subscribe: (listener) => {
       const syncing = new Set<string>();
       const settle = (account: string, status: SyncStatus) => {
@@ -209,11 +216,13 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
           if (!accountWith(payload)) return;
           syncing.add(payload);
           listener.onStatus({ state: "syncing" });
+          listener.onAccountStatus(payload, { state: "syncing" });
         }),
         listen<SyncFinished>("sync-finished", ({ payload }) => {
           if (!accountWith(payload.account)) return;
           const { account, changes } = payload;
           settle(account, { state: "idle" });
+          listener.onAccountStatus(account, { state: "idle" });
           if (changes.kind === "all") listener.onChanged();
           if (changes.kind === "threads") {
             listener.onChanged(changes.ids.map((id) => tagId(account, id)));
@@ -225,6 +234,7 @@ export function createDesktopBackend({ accounts, signedOut }: Session): MailBack
           const { kind, message } = payload.error;
           const where = accounts.length > 1 ? `${account.email}: ` : "";
           settle(account.id, { state: "error", kind, message: where + message });
+          listener.onAccountStatus(account.id, { state: "error", kind, message });
         }),
       ]);
       return () => {

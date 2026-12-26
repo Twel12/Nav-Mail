@@ -24,6 +24,10 @@ impl Accounts {
         self.list.lock().expect("accounts lock poisoned").clone()
     }
 
+    pub fn get(&self, id: &str) -> Option<Account> {
+        self.all().into_iter().find(|account| account.id == id)
+    }
+
     pub fn with_email(&self, email: &str) -> Option<Account> {
         self.all()
             .into_iter()
@@ -75,12 +79,7 @@ mod tests {
     }
 
     fn account(id: &str, email: &str) -> Account {
-        Account {
-            id: id.into(),
-            name: "Alex".into(),
-            email: email.into(),
-            kind: AccountKind::Gmail,
-        }
+        Account::new(id.into(), "Alex".into(), email.into(), AccountKind::Gmail)
     }
 
     #[test]
@@ -121,6 +120,7 @@ mod tests {
             Accounts::open(path).unwrap().all(),
             [account("a", "alex@example.com")]
         );
+        assert!(account("a", "alex@example.com").notify);
     }
 
     #[test]

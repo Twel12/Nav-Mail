@@ -45,6 +45,11 @@ export function followGmailSignature(account: string) {
   save(ownKey, own);
 }
 
+export function moveSignature(from: string, to: string) {
+  const own = saved<string>(ownKey);
+  if (from in own) save(ownKey, { ...own, [to]: own[from] });
+}
+
 export function setGmailSignature(account: string, signature: Signature) {
   save(gmailKey, { ...saved<Signature>(gmailKey), [account]: signature });
 }

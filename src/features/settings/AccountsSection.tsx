@@ -1,91 +1,152 @@
-import { type ReactNode, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
-import { ImapForm } from "@/features/accounts/ImapForm";
+import { AddAccount, type Reconnect } from "@/features/accounts/add/AddAccount";
+import { sendFrom, setSendFrom } from "@/features/mailbox/sendFrom";
 import { useMailbox } from "@/features/mailbox/useMailbox";
+import { cx } from "@/lib/cx";
 import type { Account } from "@/types/mail";
-import { Signatures } from "./Signatures";
+import { AccountPage } from "./AccountPage";
+import "./Accounts.css";
+import { Row } from "./controls";
+import { RemoveAccount } from "./RemoveAccount";
+import { useAccountHealth } from "./useAccountHealth";
 
-function AccountRow({ account, children }: { account: Account; children: ReactNode }) {
+type Page =
+  | { name: "list" }
+  | { name: "account"; id: string }
+  | { name: "remove"; id: string }
+  | { name: "add"; reconnect?: Reconnect };
+
+function AccountRow({ account, onOpen }: { account: Account; onOpen: () => void }) {
+  const { details, state, summary } = useAccountHealth(account);
   return (
-    <div className="settings__row">
-      <Avatar person={account} size={32} />
-      <div className="settings__text">
-        <div className="settings__title">{account.name || account.email}</div>
-        <div className="settings__detail">{account.email}</div>
-      </div>
-      {children}
-    </div>
+    <button type="button" className="accounts__row" onClick={onOpen}>
+      <Avatar person={account} size={34} />
+      <span className="accounts__text">
+        <span className="accounts__name">
+          <strong>{account.label || account.email}</strong>
+          {account.label && <span>{account.email}</span>}
+        </span>
+        <span className={cx("accounts__status", `is-${state}`)}>{summary}</span>
+        {details && (
+          <span className="accounts__info">
+            {details.conversations.toLocaleString()} conversations on this computer
+          </span>
+        )}
+      </span>
+      <ChevronRight size={16} />
+    </button>
   );
 }
 
-export function AccountsSection() {
-  const { accounts, signedOut, addAccount, addImapAccount, removeAccount } = useMailbox();
-  const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<string>();
-  const [imapForm, setImapForm] = useState<{ account?: Account } | null>(null);
+function SendFrom() {
+  const { accounts } = useMailbox();
+  const [from, setFrom] = useState(() => sendFrom(accounts));
+  return (
+    <Row title="Send new mail from" detail="Replies always use the account the mail came to.">
+      <select
+        className="settings__input accounts__from"
+        aria-label="Send new mail from"
+        value={from}
+        onChange={(e) => {
+          setSendFrom(e.target.value);
+          setFrom(e.target.value);
+        }}
+      >
+        {accounts.map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.label || account.email}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
 
-  const add = () => {
-    setAdding(true);
-    addAccount!().finally(() => setAdding(false));
-  };
+interface Props {
+  account?: string;
+  adding?: boolean;
+}
+
+export function AccountsSection({ account: opened, adding }: Props) {
+  const mailbox = useMailbox();
+  const { accounts, signedOut, setup, removeAccount, leaveDemo } = mailbox;
+  const [page, setPage] = useState<Page>(
+    adding ? { name: "add" } : opened ? { name: "account", id: opened } : { name: "list" },
+  );
+  const all = [...accounts, ...signedOut];
+  const list = () => setPage({ name: "list" });
+  const shown = "id" in page ? all.find((account) => account.id === page.id) : undefined;
+
+  if (page.name === "add" && setup) {
+    const { reconnect } = page;
+    return (
+      <div className="accounts__add">
+        <AddAccount
+          setup={setup}
+          accounts={accounts}
+          signedOut={signedOut}
+          reconnect={reconnect}
+          onDone={() => {
+            list();
+            mailbox.accountsChanged();
+          }}
+          onExit={reconnect ? () => setPage({ name: "account", id: reconnect.account.id }) : list}
+        />
+      </div>
+    );
+  }
+  if (page.name === "remove" && shown && removeAccount) {
+    return (
+      <RemoveAccount
+        account={shown}
+        onKeep={() => setPage({ name: "account", id: shown.id })}
+        onRemove={() => removeAccount(shown.id).then(list)}
+      />
+    );
+  }
+  if (page.name === "account" && shown) {
+    return (
+      <AccountPage
+        key={shown.id}
+        account={shown}
+        onBack={list}
+        onReconnect={
+          setup && ((how) => setPage({ name: "add", reconnect: { account: shown, how } }))
+        }
+        onRemove={removeAccount && (() => setPage({ name: "remove", id: shown.id }))}
+      />
+    );
+  }
 
   return (
-    <>
-      <section>
-        <h2 className="settings__section">Accounts</h2>
-        {accounts.map((account) => (
-          <AccountRow key={account.id} account={account}>
-            {removeAccount &&
-              (removing === account.id ? (
-                <>
-                  <Button onClick={() => setRemoving(undefined)}>Keep</Button>
-                  <Button className="settings__danger" onClick={() => removeAccount(account.id)}>
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                <Button onClick={() => setRemoving(account.id)}>Remove</Button>
-              ))}
-          </AccountRow>
-        ))}
-        {signedOut.map((account) => (
-          <AccountRow key={account.id} account={account}>
-            <span className="settings__detail">Signed out</span>
-            {account.kind.type === "gmail" && addAccount && (
-              <Button onClick={add} disabled={adding}>
-                Sign in
-              </Button>
-            )}
-            {account.kind.type === "gmail" && addImapAccount && (
-              <Button onClick={() => setImapForm({ account })}>Use app password</Button>
-            )}
-            {account.kind.type === "imap" && addImapAccount && (
-              <Button onClick={() => setImapForm({ account })}>Sign in</Button>
-            )}
-          </AccountRow>
-        ))}
-        {imapForm && addImapAccount ? (
-          <div className="settings__actions">
-            <ImapForm
-              key={imapForm.account?.id}
-              account={imapForm.account}
-              onSubmit={addImapAccount}
-              onCancel={() => setImapForm(null)}
-            />
-          </div>
-        ) : (
-          <div className="settings__actions">
-            {addAccount && (
-              <Button onClick={add} disabled={adding}>
-                {adding ? "Finish signing in in your browser…" : "Add Google account"}
-              </Button>
-            )}
-            {addImapAccount && <Button onClick={() => setImapForm({})}>Add other account</Button>}
-          </div>
+    <section>
+      <div className="accounts__head">
+        <h2>Your accounts</h2>
+        {setup && (
+          <Button className="accounts__button" onClick={() => setPage({ name: "add" })}>
+            <Plus size={15} />
+            Add account
+          </Button>
         )}
-      </section>
-      <Signatures />
-    </>
+        {leaveDemo && (
+          <Button className="accounts__button" onClick={leaveDemo}>
+            Add your own email
+          </Button>
+        )}
+      </div>
+      <div className="accounts__list">
+        {all.map((account) => (
+          <AccountRow
+            key={account.id}
+            account={account}
+            onOpen={() => setPage({ name: "account", id: account.id })}
+          />
+        ))}
+      </div>
+      {accounts.length > 1 && <SendFrom />}
+    </section>
   );
 }

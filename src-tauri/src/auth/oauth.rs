@@ -61,8 +61,9 @@ pub fn authorize_url(
     redirect_uri: &str,
     challenge: &str,
     state: &str,
+    email: Option<&str>,
 ) -> Url {
-    Url::parse_with_params(
+    let mut url = Url::parse_with_params(
         AUTH_URL,
         [
             ("client_id", config.client_id),
@@ -76,7 +77,11 @@ pub fn authorize_url(
             ("prompt", "consent select_account"),
         ],
     )
-    .expect("static auth url is valid")
+    .expect("static auth url is valid");
+    if let Some(email) = email {
+        url.query_pairs_mut().append_pair("login_hint", email);
+    }
+    url
 }
 
 pub async fn exchange_code(
@@ -177,7 +182,13 @@ mod tests {
             client_id: "id.apps.googleusercontent.com",
             client_secret: "secret",
         };
-        let url = authorize_url(&config, "http://127.0.0.1:5000", "chal", "st");
+        let url = authorize_url(
+            &config,
+            "http://127.0.0.1:5000",
+            "chal",
+            "st",
+            Some("a@b.c"),
+        );
         let params: Vec<(String, String)> = url.query_pairs().into_owned().collect();
         let get = |key: &str| {
             params
@@ -188,6 +199,7 @@ mod tests {
         assert_eq!(get("redirect_uri"), Some("http://127.0.0.1:5000"));
         assert_eq!(get("code_challenge_method"), Some("S256"));
         assert_eq!(get("access_type"), Some("offline"));
+        assert_eq!(get("login_hint"), Some("a@b.c"));
         let scope = get("scope").unwrap();
         assert!(scope.contains(MAIL_SCOPE));
         assert!(scope.contains("gmail.settings.basic"));

@@ -7,6 +7,8 @@ import { createDemoBackend } from "@/features/demo/demoBackend";
 import type { MailBackend } from "@/features/mailbox/backend";
 import { MailboxProvider } from "@/features/mailbox/MailboxProvider";
 import { SignIn } from "@/features/onboarding/SignIn";
+import { accountSetup } from "@/features/accounts/session";
+import { showWelcome } from "@/features/onboarding/welcomeFlag";
 import type { Account } from "@/types/mail";
 import { App } from "./App";
 
@@ -47,16 +49,19 @@ export function Root() {
     case "waiting":
       return (
         <main className="sign-in">
-          <p className="sign-in__lead">Opening your mail…</p>
+          <p>Opening your mail…</p>
         </main>
       );
     case "signedOut":
       return (
         <SignIn
-          configured={phase.configured}
+          setup={accountSetup(phase.configured)}
           signedOut={phase.signedOut}
-          onSignedIn={reload}
-          onDemo={() => setPhase({ name: "ready", backend: createDemoBackend() })}
+          onSignedIn={() => {
+            showWelcome();
+            reload();
+          }}
+          onDemo={() => setPhase({ name: "ready", backend: createDemoBackend(undefined, reload) })}
         />
       );
     case "ready":

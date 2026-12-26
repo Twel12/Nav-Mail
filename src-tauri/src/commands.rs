@@ -5,12 +5,12 @@ use tauri::{
 use tauri_plugin_opener::OpenerExt;
 
 use crate::{
-    attachments, background, changes, default_app,
+    attachments, background, changes, default_app, discover,
     error::{Error, Result},
     mailto::PendingLinks,
     model::{
-        Account, Attachment, Category, Draft, Folder, Label, Reminder, SavedDraft, Scheduled,
-        Servers, Session, Signature, Snooze, Thread, ThreadChange,
+        Account, AccountDetails, Attachment, Category, Draft, Folder, Label, Reminder, SavedDraft,
+        Scheduled, Servers, Session, Signature, Snooze, Thread, ThreadChange,
     },
     reminders, remote, session,
     settings::{Settings, SettingsStore},
@@ -44,8 +44,15 @@ pub fn set_settings(
 }
 
 #[tauri::command]
-pub async fn sign_in(app: AppHandle, state: AppStateRef<'_>) -> Result<Account> {
-    let mailbox = session::sign_in(&app, &state).await?;
+pub async fn sign_in(
+    app: AppHandle,
+    state: AppStateRef<'_>,
+    email: Option<String>,
+) -> Result<Account> {
+    state.sign_in_cancelled.notify_waiters();
+    let signing_in = session::sign_in(&app, &state, email.as_deref());
+    let mailbox = session::unless_cancelled(&state, signing_in).await?;
+    crate::tray::show_window(&app);
     let account = mailbox.account.clone();
     background::start(&app, mailbox);
     Ok(account)
@@ -59,11 +66,50 @@ pub async fn add_imap_account(
     email: String,
     servers: Servers,
     password: String,
+    on_signed_in: Channel<()>,
 ) -> Result<Account> {
-    let mailbox = session::add_imap(&state, name, email, servers, password).await?;
+    let adding = session::add_imap(&state, name, email, servers, password, || {
+        on_signed_in.send(()).ok();
+    });
+    let mailbox = session::unless_cancelled(&state, adding).await?;
     let account = mailbox.account.clone();
     background::start(&app, mailbox);
     Ok(account)
+}
+
+#[tauri::command]
+pub fn cancel_sign_in(state: AppStateRef) {
+    state.sign_in_cancelled.notify_waiters();
+}
+
+#[tauri::command]
+pub async fn mail_hosts(state: AppStateRef<'_>, email: String) -> Result<Vec<String>> {
+    discover::mail_hosts(&state.http, &email).await
+}
+
+#[tauri::command]
+pub async fn find_servers(
+    state: AppStateRef<'_>,
+    email: String,
+    mail_hosts: Vec<String>,
+) -> Result<Option<Servers>> {
+    Ok(discover::servers(&state.http, &email, &mail_hosts).await)
+}
+
+#[tauri::command]
+pub async fn account_details(state: AppStateRef<'_>, account: String) -> Result<AccountDetails> {
+    session::details(&state, &account)
+}
+
+#[tauri::command]
+pub fn update_account(
+    state: AppStateRef,
+    account: String,
+    name: String,
+    label: String,
+    notify: bool,
+) -> Result<()> {
+    session::update(&state, &account, name, label, notify)
 }
 
 #[tauri::command]

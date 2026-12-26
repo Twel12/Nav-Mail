@@ -18,7 +18,14 @@ const tabs: [Tab, string, LucideIcon][] = [
   ["privacy", "Privacy", Shield],
 ];
 
+export interface SettingsPage {
+  tab: Tab;
+  account?: string;
+  adding?: boolean;
+}
+
 interface Props {
+  page: SettingsPage;
   themeChoice: ThemeChoice;
   layout: Layout;
   onThemeChoice: (choice: ThemeChoice) => void;
@@ -26,8 +33,8 @@ interface Props {
   onClose: () => void;
 }
 
-export function Settings({ themeChoice, layout, onThemeChoice, onLayout, onClose }: Props) {
-  const [tab, setTab] = useState<Tab>("general");
+export function Settings({ page, themeChoice, layout, onThemeChoice, onLayout, onClose }: Props) {
+  const [tab, setTab] = useState(page.tab);
 
   return (
     <Modal label="Settings" className="settings" fullscreenOnMobile onClose={onClose}>
@@ -60,7 +67,7 @@ export function Settings({ themeChoice, layout, onThemeChoice, onLayout, onClose
               onLayout={onLayout}
             />
           )}
-          {tab === "accounts" && <AccountsSection />}
+          {tab === "accounts" && <AccountsSection account={page.account} adding={page.adding} />}
           {tab === "privacy" && <PrivacySection />}
         </div>
       </div>

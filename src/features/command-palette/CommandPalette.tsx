@@ -17,7 +17,7 @@ interface Found {
   ids: string[];
 }
 
-interface Props extends Omit<PaletteHandlers, "onSync" | "onAddAccount"> {
+interface Props extends Omit<PaletteHandlers, "onSync"> {
   onClose: () => void;
 }
 
@@ -71,7 +71,6 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
   const items = paletteItems(query, mailbox.threads, ids, allViews(mailbox), people, {
     ...handlers,
     onSync: mailbox.sync,
-    onAddAccount: mailbox.addAccount,
   });
   const current = Math.min(active, items.length - 1);
 

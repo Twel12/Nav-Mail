@@ -19,7 +19,10 @@ import { demoAccount, demoLabels, demoThreads } from "./demoData";
 import { demoFile } from "./demoFiles";
 import { demoCategories, demoFolders, demoViews } from "./demoViews";
 
-export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailBackend {
+export function createDemoBackend(
+  initialThreads: Thread[] = demoThreads,
+  leaveDemo?: () => void,
+): MailBackend {
   let threads = initialThreads;
   let blocked: BlockedSender[] = [];
   const snoozes = new Map<string, number>();
@@ -68,6 +71,14 @@ export function createDemoBackend(initialThreads: Thread[] = demoThreads): MailB
 
   return {
     accounts: [demoAccount],
+    leaveDemo,
+    accountDetails: async () => ({
+      conversations: threads.length,
+      scheduled: scheduled.length,
+      queued: 0,
+      checkedAt: Date.now(),
+      size: 0,
+    }),
     signedOut: [],
     views: demoViews,
     folders: demoFolders,

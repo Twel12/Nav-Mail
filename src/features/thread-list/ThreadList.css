@@ -80,6 +80,53 @@
   margin-bottom: 4px;
 }
 
+.first-mail {
+  padding: 8px 12px;
+}
+
+.first-mail p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.first-mail svg {
+  color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+.first-mail__row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.first-mail__row span {
+  width: 32%;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--active);
+}
+
+.first-mail__row span + span {
+  width: 68%;
+  background: var(--hover);
+}
+
+.first-mail__row:nth-child(odd) span {
+  max-width: 24%;
+}
+
+.first-mail__row:nth-child(odd) span + span {
+  max-width: 82%;
+  width: 82%;
+}
+
 .thread-row {
   --row-bg: var(--bg);
   position: relative;

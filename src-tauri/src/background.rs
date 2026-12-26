@@ -174,8 +174,14 @@ pub async fn sync_now(app: &AppHandle, mailbox: &Mailbox) -> Result<()> {
         app.emit("sync-started", account)?;
         match remote::sync(mailbox).await {
             Ok(synced) => {
+                mailbox.store.set_checked(now())?;
                 if !synced.new_mail.is_empty()
                     && app.state::<SettingsStore>().get().notify
+                    && app
+                        .state::<AppState>()
+                        .accounts
+                        .get(account)
+                        .is_some_and(|account| account.notify)
                     && !window_focused(app)
                 {
                     notify(app, &synced.new_mail);
@@ -335,12 +341,12 @@ mod tests {
             smtp_port: 465,
             username: "alex@example.com".into(),
         };
-        let account = Account {
-            id: "a1".into(),
-            name: "Alex".into(),
-            email: "alex@example.com".into(),
-            kind: AccountKind::Imap(servers.clone()),
-        };
+        let account = Account::new(
+            "a1".into(),
+            "Alex".into(),
+            "alex@example.com".into(),
+            AccountKind::Imap(servers.clone()),
+        );
         let mailbox = Mailbox::new(
             account,
             Store::in_memory().unwrap(),

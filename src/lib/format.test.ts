@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dateGroup, formatLaterTime, formatSize, initials, snippet } from "./format";
+import {
+  dateGroup,
+  formatLaterTime,
+  formatPastTime,
+  formatSize,
+  initials,
+  snippet,
+} from "./format";
 
 describe("dateGroup", () => {
   beforeEach(() => {
@@ -47,6 +54,20 @@ describe("formatSize", () => {
     [1536 * 1024 * 1024, "1.5 GB"],
   ])("formats %i bytes as %s", (bytes, text) => {
     expect(formatSize(bytes)).toBe(text);
+  });
+});
+
+describe("formatPastTime", () => {
+  const now = new Date(2026, 11, 16, 9, 40).getTime();
+  const ago = (minutes: number) => formatPastTime(now - minutes * 60_000, now);
+
+  it("counts minutes, then names the day", () => {
+    expect(ago(0)).toBe("Just now");
+    expect(ago(1)).toBe("1 minute ago");
+    expect(ago(59)).toBe("59 minutes ago");
+    expect(ago(120)).toMatch(/^Today, /);
+    expect(ago(12 * 60)).toMatch(/^Yesterday, /);
+    expect(ago(5 * 24 * 60)).toMatch(/^Dec 11, /);
   });
 });
 

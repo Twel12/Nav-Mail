@@ -16,9 +16,11 @@ import { keyLabel } from "@/lib/keys";
 import { groupByDate } from "@/features/mailbox/selectors";
 import { ThreadActionButtons } from "@/features/mailbox/ThreadActionButtons";
 import type { ThreadAction } from "@/features/mailbox/threadActions";
+import { useSyncStatus } from "@/features/mailbox/syncStatus";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Selection } from "@/features/mailbox/useSelection";
 import type { Thread, View } from "@/types/mail";
+import { FirstMail } from "./FirstMail";
 import { ThreadContextMenu } from "./ThreadContextMenu";
 import { type RowHandlers, ThreadRow } from "./ThreadRow";
 import { useRenderLimit } from "./useRenderLimit";
@@ -55,7 +57,9 @@ export function ThreadList({
   unreadOnly,
   onToggleUnreadOnly,
 }: Props) {
-  const { loaded, accounts, labels } = useMailbox();
+  const { loaded, accounts, labels, threads: allThreads } = useMailbox();
+  const syncing = useSyncStatus().state === "syncing";
+  const gettingMail = syncing && allThreads.length === 0;
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const menuThread = menu && threads.find((thread) => thread.id === menu.id);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -159,7 +163,8 @@ export function ThreadList({
       </header>
 
       <div ref={scroll} className="thread-list__scroll">
-        {loaded && threads.length === 0 && (
+        {loaded && gettingMail && <FirstMail />}
+        {loaded && threads.length === 0 && !gettingMail && (
           <div className="thread-list__empty">
             <MailCheck size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
             <div>{unreadOnly ? "No unread mail here" : "You're all caught up"}</div>
