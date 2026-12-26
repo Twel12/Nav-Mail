@@ -1,7 +1,20 @@
 #[cfg(target_os = "macos")]
 pub use macos::apply;
+#[cfg(not(any(target_os = "macos", windows)))]
+pub use unsupported::apply;
 #[cfg(windows)]
 pub use windows::apply;
+
+#[cfg(not(any(target_os = "macos", windows)))]
+mod unsupported {
+    use tauri::AppHandle;
+
+    use crate::{error::Result, settings::AppIcon};
+
+    pub fn apply(_app: &AppHandle, _icon: AppIcon) -> Result<()> {
+        Ok(())
+    }
+}
 
 #[cfg(target_os = "macos")]
 mod macos {

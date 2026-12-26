@@ -32,13 +32,8 @@ pub fn get_settings(settings: State<SettingsStore>) -> Settings {
 }
 
 #[tauri::command]
-pub fn set_settings(
-    #[cfg(any(target_os = "macos", windows))] app: AppHandle,
-    store: State<SettingsStore>,
-    settings: Settings,
-) -> Result<()> {
+pub fn set_settings(app: AppHandle, store: State<SettingsStore>, settings: Settings) -> Result<()> {
     store.set(settings)?;
-    #[cfg(any(target_os = "macos", windows))]
     crate::app_icon::apply(&app, settings.icon)?;
     Ok(())
 }
