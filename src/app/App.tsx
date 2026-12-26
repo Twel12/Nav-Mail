@@ -16,7 +16,7 @@ import { useMailbox } from "@/features/mailbox/useMailbox";
 import { useSelection } from "@/features/mailbox/useSelection";
 import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
-import { homeViewFor, personView } from "@/features/mailbox/views";
+import { homeViewFor, personView, searchView } from "@/features/mailbox/views";
 import { Welcome } from "@/features/onboarding/Welcome";
 import { Settings, type SettingsPage } from "@/features/settings/Settings";
 import { ShortcutSheet } from "@/features/shortcuts/ShortcutSheet";
@@ -25,6 +25,7 @@ import { CategoryContext } from "@/features/categories/categoryContext";
 import { CategoryPicker } from "@/features/categories/CategoryPicker";
 import { LaterPicker } from "@/features/later/LaterPicker";
 import { Sidebar } from "@/features/sidebar/Sidebar";
+import { useSearch } from "@/features/search/useSearch";
 import { useTheme } from "@/features/theme/useTheme";
 import { ThreadList } from "@/features/thread-list/ThreadList";
 import { ThreadView } from "@/features/thread-view/ThreadView";
@@ -61,6 +62,8 @@ export function App() {
   const { theme, choice, setChoice, toggleTheme } = useTheme();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
+  const [beforeSearch, setBeforeSearch] = useState(view);
+  const results = useSearch(view.search ?? "");
   const [composing, setComposing] = useState<{
     saved?: ResumableDraft;
     from?: string;
@@ -81,7 +84,10 @@ export function App() {
   const [readHere, setReadHere] = useState<string[]>([]);
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  const inView = useMemo(() => threadsInView(mailbox.threads, view), [mailbox.threads, view]);
+  const inView = useMemo(
+    () => threadsInView(mailbox.threads, view.search ? searchView(view.search, results.ids) : view),
+    [mailbox.threads, view, results.ids],
+  );
   const threads = useMemo(
     () =>
       unreadOnly
@@ -109,6 +115,14 @@ export function App() {
     selection.clear();
     setSidebarOpen(false);
   };
+
+  const searchFor = (query: string) => {
+    if (!view.search) setBeforeSearch(view);
+    setUnreadOnly(false);
+    selectView(searchView(query));
+  };
+
+  const closeSearch = () => selectView(beforeSearch);
 
   const runAction = (targets: Thread[], action: ThreadAction) => {
     const states = targets.map(stateOf);
@@ -227,7 +241,11 @@ export function App() {
     ArrowUp: () => nav.step(-1),
     Enter: () => nav.current && open(nav.current.id),
     o: () => nav.current && open(nav.current.id),
-    Escape: () => (selection.checked.length ? selection.clear() : nav.close()),
+    Escape: () => {
+      if (selection.checked.length) selection.clear();
+      else if (view.search && !nav.openThread) closeSearch();
+      else nav.close();
+    },
     x: () => nav.current && selection.toggle(nav.current.id),
     "mod+a": selection.selectAll,
     z: undoLast,
@@ -283,6 +301,9 @@ export function App() {
               onToggleLayout={toggleLayout}
               unreadOnly={unreadOnly}
               onToggleUnreadOnly={toggleUnreadOnly}
+              search={results}
+              onEditSearch={search}
+              onCloseSearch={closeSearch}
             />
             {!nav.openThread && layout === "split" && (
               <div className="app__empty-pane" data-tauri-drag-region>
@@ -366,6 +387,8 @@ export function App() {
           )}
           {paletteOpen && (
             <CommandPalette
+              initialQuery={view.search ?? ""}
+              onSearch={searchFor}
               onClose={() => setPaletteOpen(false)}
               onCompose={compose}
               onToggleTheme={toggleTheme}

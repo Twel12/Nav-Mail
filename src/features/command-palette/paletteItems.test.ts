@@ -13,6 +13,7 @@ const handlers = {
   onSync: vi.fn(),
   onSelectView: vi.fn(),
   onSelectPerson: vi.fn(),
+  onSearch: vi.fn(),
   onOpenThread: vi.fn(),
 };
 
@@ -33,7 +34,7 @@ describe("paletteItems", () => {
     const keys = paletteItems("invoice", threads, [lunch.id], demoViews, [], handlers).map(
       (item) => item.key,
     );
-    expect(keys).toEqual([lunch.id]);
+    expect(keys).toEqual(["search", lunch.id]);
   });
 
   it("finds emails by sender", () => {
@@ -43,14 +44,22 @@ describe("paletteItems", () => {
 
   it("filters commands by title", () => {
     const titles = paletteItems("new", [], [], demoViews, [], handlers).map((item) => item.title);
-    expect(titles).toEqual(["New message", "Newsletters"]);
+    expect(titles).toEqual(["New message", "Newsletters", "See all mail for “new”"]);
   });
 
   it("offers adding an account only when the backend supports it", () => {
     const titles = (onAddAccount?: () => void) =>
       paletteItems("add", [], [], [], [], { ...handlers, onAddAccount }).map((item) => item.title);
-    expect(titles()).toEqual([]);
-    expect(titles(vi.fn())).toEqual(["Add account"]);
+    expect(titles()).toEqual(["See all mail for “add”"]);
+    expect(titles(vi.fn())).toEqual(["Add account", "See all mail for “add”"]);
+  });
+
+  it("searches on Enter unless the text starts a command's name", () => {
+    const first = (query: string) => paletteItems(query, [], [], [], [], handlers)[0];
+    expect(first("settings").key).toBe("settings");
+    expect(first("mail").key).toBe("search");
+    first(" Kotak ").run();
+    expect(handlers.onSearch).toHaveBeenCalledWith("Kotak");
   });
 
   it("switches between unread and all mail", () => {
@@ -74,8 +83,8 @@ describe("paletteItems", () => {
   });
 
   it("selects a person", () => {
-    const [person] = paletteItems("maya", [], [], [], [maya], handlers);
-    person.run();
+    const items = paletteItems("maya", [], [], [], [maya], handlers);
+    items.find((item) => item.section === "People")!.run();
     expect(handlers.onSelectPerson).toHaveBeenCalledWith(maya);
   });
 

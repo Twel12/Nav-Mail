@@ -84,6 +84,22 @@ export function recipientSuggestions(people: Person[], value: string) {
     .slice(0, 5);
 }
 
+function matchesText(thread: Thread, query: string) {
+  return (
+    thread.subject.toLowerCase().includes(query) ||
+    thread.messages.some(
+      (m) => m.from.name.toLowerCase().includes(query) || m.snippet.toLowerCase().includes(query),
+    )
+  );
+}
+
+export function matchesSearch(thread: Thread, query: string, found: string[]) {
+  return (
+    thread.folder !== "trash" &&
+    (matchesText(thread, query.toLowerCase()) || found.includes(thread.id))
+  );
+}
+
 export function threadsInView(threads: Thread[], view: View) {
   return threads
     .filter(view.matches)

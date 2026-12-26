@@ -87,7 +87,7 @@ export function createDemoBackend(
     listThreads: async () => threads,
     listThreadsById: async (ids) => threads.filter((thread) => ids.includes(thread.id)),
     loadThread: async (id) => find(id),
-    search: async (query) => matching(query),
+    search: async (query) => ({ threads: matching(query), failed: [], more: false }),
     searchCached: async (query) => matching(query).map((thread) => thread.id),
     modifyThread: async (id, change) => {
       if (change.folder) {

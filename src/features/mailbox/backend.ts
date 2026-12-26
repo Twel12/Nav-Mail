@@ -27,6 +27,12 @@ export interface SyncListener {
   onChanged: (threadIds?: string[]) => void;
 }
 
+export interface FoundMail {
+  threads: Thread[];
+  failed: string[];
+  more: boolean;
+}
+
 export interface MailBackend {
   accounts: Account[];
   signedOut: Account[];
@@ -37,7 +43,7 @@ export interface MailBackend {
   listThreads: () => Promise<Thread[]>;
   listThreadsById: (threadIds: string[]) => Promise<Thread[]>;
   loadThread: (id: string) => Promise<Thread>;
-  search: (query: string) => Promise<Thread[]>;
+  search: (query: string) => Promise<FoundMail>;
   searchCached: (query: string) => Promise<string[]>;
   modifyThread: (id: string, change: ThreadChange) => Promise<void>;
   listSnoozes: () => Promise<Snooze[]>;

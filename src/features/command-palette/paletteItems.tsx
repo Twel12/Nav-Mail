@@ -1,7 +1,16 @@
-import { Keyboard, ListFilter, Moon, RefreshCw, Settings, SquarePen, UserPlus } from "lucide-react";
+import {
+  Keyboard,
+  ListFilter,
+  Moon,
+  RefreshCw,
+  Search,
+  Settings,
+  SquarePen,
+  UserPlus,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
-import { lastMessage, matchesPerson } from "@/features/mailbox/selectors";
+import { lastMessage, matchesPerson, matchesSearch } from "@/features/mailbox/selectors";
 import type { Person, Thread, View } from "@/types/mail";
 import { keyLabel } from "@/lib/keys";
 
@@ -26,16 +35,8 @@ export interface PaletteHandlers {
   onAddAccount?: () => void;
   onSelectView: (view: View) => void;
   onSelectPerson: (person: Person) => void;
+  onSearch: (query: string) => void;
   onOpenThread: (thread: Thread) => void;
-}
-
-function matchesThread(thread: Thread, query: string) {
-  return (
-    thread.subject.toLowerCase().includes(query) ||
-    thread.messages.some(
-      (m) => m.from.name.toLowerCase().includes(query) || m.snippet.toLowerCase().includes(query),
-    )
-  );
 }
 
 export function paletteItems(
@@ -111,10 +112,7 @@ export function paletteItems(
     }));
 
   const emails = threads
-    .filter(
-      (thread) =>
-        thread.folder !== "trash" && (!q || matchesThread(thread, q) || found.includes(thread.id)),
-    )
+    .filter((thread) => matchesSearch(thread, q, found))
     .slice(0, q ? 8 : 5)
     .map((thread) => ({
       key: thread.id,
@@ -125,9 +123,18 @@ export function paletteItems(
       run: () => handlers.onOpenThread(thread),
     }));
 
-  return [
-    ...actions.filter((item) => !q || item.title.toLowerCase().includes(q)),
-    ...matchingPeople,
-    ...emails,
-  ];
+  if (!q) return [...actions, ...emails];
+
+  const text = query.trim();
+  const search = {
+    key: "search",
+    section: "Search",
+    icon: <Search size={16} />,
+    title: `See all mail for “${text}”`,
+    run: () => handlers.onSearch(text),
+  };
+  const matching = actions.filter((item) => item.title.toLowerCase().includes(q));
+  const named = matching.some((item) => item.title.toLowerCase().startsWith(q));
+
+  return [...(named ? [...matching, search] : [search, ...matching]), ...matchingPeople, ...emails];
 }

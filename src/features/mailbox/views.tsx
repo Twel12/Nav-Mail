@@ -5,6 +5,7 @@ import {
   File,
   type LucideIcon,
   OctagonAlert,
+  Search,
   Send,
   Star,
   Trash2,
@@ -12,7 +13,7 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { LabelDot } from "@/components/LabelTag";
 import type { Account, Category, Label, Person, Thread, View } from "@/types/mail";
-import { involves } from "./selectors";
+import { involves, matchesSearch } from "./selectors";
 
 const inInbox =
   (labelId: string): View["matches"] =>
@@ -79,6 +80,16 @@ export function personView(person: Person): View {
     name: person.name || person.email,
     icon: <Avatar person={person} size={18} />,
     matches: (t) => involves(t, person.email) && !["trash", "spam", "scheduled"].includes(t.folder),
+  };
+}
+
+export function searchView(query: string, found: string[] = []): View {
+  return {
+    id: `search:${query}`,
+    name: query,
+    icon: <Search size={16} />,
+    search: query,
+    matches: (t) => matchesSearch(t, query, found),
   };
 }
 

@@ -247,17 +247,11 @@ export function MailboxProvider({ backend, onAccountsChanged, children }: Props)
 
   const search = useCallback(
     (query: string) =>
-      backend.search(query).then(
-        (found) => {
-          dispatch({ type: "merge", threads: found });
-          return found.map((thread) => thread.id);
-        },
-        (error) => {
-          fail(error);
-          return [];
-        },
-      ),
-    [backend, fail],
+      backend.search(query).then(({ threads: matches, ...outcome }) => {
+        dispatch({ type: "merge", threads: matches });
+        return { ids: matches.map((thread) => thread.id), ...outcome };
+      }),
+    [backend],
   );
 
   const searchCached = useCallback(

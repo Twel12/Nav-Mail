@@ -45,7 +45,7 @@ A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and An
 
 **Desktop**
 
-- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere, with cached mail found as you type
+- Command palette (`⌘K` / `Ctrl+K`) to search mail and people and jump anywhere, with cached mail found as you type and a results page for everything your provider finds
 - Notifications for new mail (only the Personal category on Gmail), with a choice of sounds
 - Unread count on the Dock icon on macOS
 - Keeps running in the tray (the menu bar on macOS) when the window is closed
@@ -152,6 +152,7 @@ src/
     editor/           Block editor with slash commands
     composer/         New message dialog
     command-palette/  ⌘K search and commands
+    search/           Search results bar, progress and status
     settings/         Accounts, signatures, blocked senders and preferences
     snooze/, later/   Snooze and scheduled-send pickers
     categories/       Category picker

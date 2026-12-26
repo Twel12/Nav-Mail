@@ -148,6 +148,7 @@ export interface View {
   id: string;
   name: string;
   icon: ReactNode;
+  search?: string;
   matches: (thread: Thread) => boolean;
 }
 

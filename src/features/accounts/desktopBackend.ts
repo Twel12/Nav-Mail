@@ -22,6 +22,8 @@ import {
   updateAccount,
 } from "./session";
 
+const SEARCH_LIMIT = 25;
+
 interface SyncFinished {
   account: string;
   changes: { kind: "nothing" } | { kind: "threads"; ids: string[] } | { kind: "all" };
@@ -69,12 +71,19 @@ export function createDesktopBackend({ accounts, signedOut, configured }: Sessio
         ),
       ).then((lists) => lists.flat());
     },
-    search: (query) =>
-      perAccount(({ id }) =>
-        invoke<StoredThread[]>("search", { account: id, query }).then((threads) =>
-          threads.map((thread) => tagThread(id, thread)),
+    search: async (query) => {
+      const searches = await Promise.allSettled(
+        accounts.map(({ id }) => invoke<StoredThread[]>("search", { account: id, query })),
+      );
+      const found = searches.map((s) => (s.status === "fulfilled" ? s.value : []));
+      return {
+        threads: found.flatMap((threads, i) =>
+          threads.map((thread) => tagThread(accounts[i].id, thread)),
         ),
-      ),
+        failed: accounts.filter((_, i) => searches[i].status === "rejected").map((a) => a.email),
+        more: found.some((threads) => threads.length >= SEARCH_LIMIT),
+      };
+    },
     searchCached: (query) =>
       perAccount(({ id }) =>
         invoke<string[]>("search_cached", { account: id, query }).then((ids) =>

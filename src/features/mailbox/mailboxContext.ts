@@ -10,7 +10,7 @@ import type {
   Thread,
   View,
 } from "@/types/mail";
-import type { MailBackend } from "./backend";
+import type { FoundMail, MailBackend } from "./backend";
 import type { ThreadState } from "./threads";
 
 export interface Unsent {
@@ -28,6 +28,8 @@ export interface ScheduledNotice {
   sendAt: number;
   offline: boolean;
 }
+
+export type SearchResult = Omit<FoundMail, "threads"> & { ids: string[] };
 
 export interface Mailbox {
   accounts: Account[];
@@ -87,7 +89,7 @@ export interface Mailbox {
   deleteDraft: (id: string) => Promise<void>;
   openDraft: (messageId: string) => Promise<SavedDraft | undefined>;
   loadThread: (id: string) => Promise<void>;
-  search: (query: string) => Promise<string[]>;
+  search: (query: string) => Promise<SearchResult>;
   searchCached: (query: string) => Promise<string[]>;
   saveAttachment: MailBackend["saveAttachment"];
   readAttachment: MailBackend["readAttachment"];

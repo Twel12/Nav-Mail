@@ -1,62 +1,30 @@
 import { Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { cx } from "@/lib/cx";
 import { isComposing, keyLabel } from "@/lib/keys";
-import { contacts } from "@/features/mailbox/selectors";
+import { contacts, matchesSearch } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { allViews } from "@/features/mailbox/views";
+import { SearchStatus } from "@/features/search/SearchStatus";
+import { useSearch } from "@/features/search/useSearch";
 import { type PaletteHandlers, type PaletteItem, paletteItems } from "./paletteItems";
 import "./CommandPalette.css";
 
 const SEARCH_DELAY = 400;
 const SEARCH_MIN = 3;
 
-interface Found {
-  query: string;
-  ids: string[];
-}
-
 interface Props extends Omit<PaletteHandlers, "onSync"> {
+  initialQuery: string;
   onClose: () => void;
 }
 
-export function CommandPalette({ onClose, ...handlers }: Props) {
+export function CommandPalette({ initialQuery, onClose, ...handlers }: Props) {
   const mailbox = useMailbox();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
-  const [cached, setCached] = useState<Found>({ query: "", ids: [] });
-  const [found, setFound] = useState<Found>({ query: "", ids: [] });
   const q = query.trim();
-  const searchable = q.length >= SEARCH_MIN;
-  const { search, searchCached } = mailbox;
-
-  useEffect(() => {
-    if (!searchable) return;
-    let current = true;
-    searchCached(q).then((ids) => {
-      if (current) setCached({ query: q, ids });
-    });
-    return () => {
-      current = false;
-    };
-  }, [q, searchable, searchCached]);
-
-  useEffect(() => {
-    if (!searchable) return;
-    let current = true;
-    const timer = setTimeout(
-      () =>
-        search(q).then((ids) => {
-          if (current) setFound({ query: q, ids });
-        }),
-      SEARCH_DELAY,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [q, searchable, search]);
+  const search = useSearch(q.length >= SEARCH_MIN ? q : "", SEARCH_DELAY);
 
   const people = useMemo(
     () =>
@@ -66,9 +34,7 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
       ),
     [mailbox.threads, mailbox.accounts],
   );
-  const ids = [cached, found].flatMap((result) => (result.query === q ? result.ids : []));
-  const searching = searchable && found.query !== q;
-  const items = paletteItems(query, mailbox.threads, ids, allViews(mailbox), people, {
+  const items = paletteItems(query, mailbox.threads, search.ids, allViews(mailbox), people, {
     ...handlers,
     onSync: mailbox.sync,
   });
@@ -86,6 +52,7 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
         <Search size={18} />
         <input
           autoFocus
+          onFocus={(e) => e.target.select()}
           value={query}
           placeholder="Search mail or type a command…"
           aria-label="Search mail or type a command"
@@ -105,10 +72,14 @@ export function CommandPalette({ onClose, ...handlers }: Props) {
         />
       </div>
 
+      {q.length >= SEARCH_MIN && (
+        <SearchStatus
+          search={search}
+          count={mailbox.threads.filter((thread) => matchesSearch(thread, q, search.ids)).length}
+        />
+      )}
+
       <div className="palette__list" role="listbox">
-        {items.length === 0 && (
-          <div className="palette__empty">{searching ? "Searching…" : "No results"}</div>
-        )}
         {items.map((item, i) => (
           <div key={`${item.section}:${item.key}`}>
             {item.section !== items[i - 1]?.section && (

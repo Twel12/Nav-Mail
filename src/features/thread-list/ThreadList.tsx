@@ -1,6 +1,7 @@
 import {
   MailCheck,
   Menu,
+  SearchX,
   PanelRightClose,
   PanelRightOpen,
   SquareCheck,
@@ -19,6 +20,9 @@ import type { ThreadAction } from "@/features/mailbox/threadActions";
 import { useSyncStatus } from "@/features/mailbox/syncStatus";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import type { Selection } from "@/features/mailbox/useSelection";
+import { SearchBar } from "@/features/search/SearchBar";
+import { SearchStatus } from "@/features/search/SearchStatus";
+import type { Search } from "@/features/search/useSearch";
 import type { Thread, View } from "@/types/mail";
 import { FirstMail } from "./FirstMail";
 import { ThreadContextMenu } from "./ThreadContextMenu";
@@ -40,6 +44,9 @@ interface Props {
   onToggleLayout: () => void;
   unreadOnly: boolean;
   onToggleUnreadOnly: () => void;
+  search: Search;
+  onEditSearch: () => void;
+  onCloseSearch: () => void;
 }
 
 export function ThreadList({
@@ -56,6 +63,9 @@ export function ThreadList({
   onToggleLayout,
   unreadOnly,
   onToggleUnreadOnly,
+  search,
+  onEditSearch,
+  onCloseSearch,
 }: Props) {
   const { loaded, accounts, labels, threads: allThreads } = useMailbox();
   const syncing = useSyncStatus().state === "syncing";
@@ -131,10 +141,16 @@ export function ThreadList({
           </>
         ) : (
           <>
-            <span className="thread-list__icon">{view.icon}</span>
-            <h1 className="thread-list__title">{view.name}</h1>
-            <span className="thread-list__count">{threads.length}</span>
-            <div className="thread-list__spacer" data-tauri-drag-region />
+            {view.search ? (
+              <SearchBar query={view.search} onEdit={onEditSearch} onClose={onCloseSearch} />
+            ) : (
+              <>
+                <span className="thread-list__icon">{view.icon}</span>
+                <h1 className="thread-list__title">{view.name}</h1>
+                <span className="thread-list__count">{threads.length}</span>
+                <div className="thread-list__spacer" data-tauri-drag-region />
+              </>
+            )}
             <button
               type="button"
               className={cx("thread-list__filter", unreadOnly && "is-active")}
@@ -162,9 +178,19 @@ export function ThreadList({
         )}
       </header>
 
+      {view.search && <SearchStatus search={search} count={threads.length} />}
+
       <div ref={scroll} className="thread-list__scroll">
-        {loaded && gettingMail && <FirstMail />}
-        {loaded && threads.length === 0 && !gettingMail && (
+        {loaded && gettingMail && !view.search && <FirstMail />}
+        {view.search && threads.length === 0 && !search.searching && search.failed.length === 0 && (
+          <div className="thread-list__empty">
+            <SearchX size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
+            <div>
+              {unreadOnly ? "No unread mail" : "No mail"} matches “{view.search}”
+            </div>
+          </div>
+        )}
+        {loaded && threads.length === 0 && !gettingMail && !view.search && (
           <div className="thread-list__empty">
             <MailCheck size={36} strokeWidth={1.5} className="thread-list__empty-icon" />
             <div>{unreadOnly ? "No unread mail here" : "You're all caught up"}</div>
