@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Avatar } from "@/components/Avatar";
 import { displayNames, formatAddresses } from "@/lib/addresses";
 import type { Theme } from "@/features/theme/useTheme";
@@ -6,6 +7,7 @@ import type { Account, Message } from "@/types/mail";
 import { MessageBody } from "./MessageBody";
 
 interface Props {
+  ref?: Ref<HTMLDivElement>;
   message: Message;
   account: Account;
   expanded: boolean;
@@ -34,9 +36,9 @@ function recipientTitle({ to, cc, bcc }: Message) {
     .join("\n");
 }
 
-export function MessageItem({ message, account, expanded, onToggle, onRetry, theme }: Props) {
+export function MessageItem({ ref, message, account, expanded, onToggle, onRetry, theme }: Props) {
   return (
-    <div className="message">
+    <div ref={ref} className="message">
       <button type="button" className="message__header" aria-expanded={expanded} onClick={onToggle}>
         <Avatar person={message.from} size={28} />
         <span className="message__from">

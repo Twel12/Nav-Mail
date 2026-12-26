@@ -16,6 +16,7 @@ import { MoreActions } from "./MoreActions";
 import { ReplyActions } from "./ReplyActions";
 import { ReplyBox } from "./ReplyBox";
 import { replyModes } from "./replyModes";
+import { useOpenAtNewest } from "./useOpenAtNewest";
 import "./ThreadView.css";
 
 const LONG_SUBJECT = 60;
@@ -60,6 +61,7 @@ export function ThreadView({
     if (missingBodies && !loadFailed) loadThread(thread.id).catch(() => setLoadFailed(true));
   }, [thread.id, missingBodies, loadThread, loadFailed]);
 
+  const { scroller, newest } = useOpenAtNewest(!resume);
   const lastId = lastMessage(thread).id;
   const isExpanded = (id: string) => (id === lastId) !== toggled.has(id);
 
@@ -111,7 +113,7 @@ export function ThreadView({
         <MoreActions thread={thread} onAction={onAction} />
       </header>
 
-      <div className="thread-view__scroll">
+      <div ref={scroller} className="thread-view__scroll">
         <article className="thread-view__page">
           <h1
             className={
@@ -135,6 +137,7 @@ export function ThreadView({
             .map((message) => (
               <MessageItem
                 key={message.id}
+                ref={message.id === lastId ? newest : undefined}
                 message={message}
                 account={accountOf(accounts, thread)}
                 expanded={isExpanded(message.id)}
