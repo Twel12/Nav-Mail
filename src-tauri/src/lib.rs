@@ -21,6 +21,8 @@ mod notifications;
 mod reminders;
 mod remote;
 mod scheduled;
+#[cfg(target_os = "macos")]
+mod scroll_bars;
 mod search;
 mod sender_check;
 mod session;
@@ -42,6 +44,8 @@ use crate::{mailto::PendingLinks, settings::SettingsStore, state::AppState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    scroll_bars::show_when_scrolling();
     let builder = tauri::Builder::default().manage(PendingLinks::default());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
