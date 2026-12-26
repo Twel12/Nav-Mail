@@ -1,10 +1,21 @@
+<div align="center">
+
+<img src="src/assets/app-icons/classic.svg" alt="" width="112" />
+
 # Nav Mail
 
-A calm, keyboard-first mail client for Linux, Windows and macOS, with iOS and Android to follow. Built with [Tauri 2](https://tauri.app) and React.
+**Mail that minds its own business.**
+
+A calm, keyboard-first, open source mail app for macOS, Windows and Linux.<br />
+It talks straight to your mail provider, with no server of ours in between.
+
+[navmail.app](https://navmail.app) · [Features](#features) · [Getting started](#getting-started) · [Contributing](CONTRIBUTING.md)
+
+</div>
 
 ![Nav Mail inbox with a thread open](docs/screenshot.png)
 
-> **Status:** early. Gmail and IMAP/SMTP accounts work on macOS, Windows and Linux. Mobile builds are next.
+> **Status:** early. Gmail and IMAP/SMTP accounts work on macOS, Windows and Linux. There are no downloads yet, so for now you [build it yourself](#getting-started). Mobile builds are next. Built with [Tauri 2](https://tauri.app), Rust and React.
 
 ## Features
 
@@ -93,7 +104,7 @@ npm run dev         # browser only, at http://localhost:1420
 
 Without Gmail credentials the app still works with IMAP accounts, and the browser build runs on built-in demo data. Build a release bundle for your own OS with `npm run tauri build`.
 
-The **Release** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go, then publishes them as a GitHub release tagged with the app version. Bump the version, then run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain your OAuth client, so share them privately and keep the repository private.
+The **Release** workflow in GitHub Actions makes a macOS universal DMG, a Windows installer and, for Linux, an AppImage, a `.deb`, an `.rpm` and an Arch package in one go, then publishes them as a GitHub release tagged with the app version. Bump the version, then run it from the Actions tab; it needs the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` repository secrets. The builds are unsigned and contain the OAuth client from those secrets.
 
 On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U nav-mail-*.pkg.tar.zst`.
 
