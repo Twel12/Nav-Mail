@@ -250,7 +250,10 @@ export function App() {
   return (
     <SnoozeContext.Provider value={setSnoozing}>
       <CategoryContext.Provider value={setCategorizing}>
-        <div className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}>
+        <div
+          className={cx("app", `app--${layout}`, nav.openThread && "has-thread")}
+          data-tauri-drag-region
+        >
           <Sidebar
             activeView={view}
             open={sidebarOpen}

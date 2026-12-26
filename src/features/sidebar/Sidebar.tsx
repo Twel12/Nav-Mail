@@ -1,6 +1,5 @@
 import { Search, Settings, SquarePen } from "lucide-react";
 import { type CSSProperties, useMemo } from "react";
-import { Avatar } from "@/components/Avatar";
 import { IconButton } from "@/components/IconButton";
 import { cx } from "@/lib/cx";
 import { keyLabel } from "@/lib/keys";
@@ -8,9 +7,9 @@ import { unreadCount } from "@/features/mailbox/selectors";
 import { useMailbox } from "@/features/mailbox/useMailbox";
 import { viewSections } from "@/features/mailbox/views";
 import type { View } from "@/types/mail";
+import { SidebarAccount } from "./SidebarAccount";
 import { SidebarItem } from "./SidebarItem";
 import { SidebarResizer } from "./SidebarResizer";
-import { SyncStatusItem } from "./SyncStatusItem";
 import { useSidebarWidth } from "./useSidebarWidth";
 import "./Sidebar.css";
 
@@ -27,7 +26,6 @@ interface Props {
 export function Sidebar(props: Props) {
   const { activeView, open, onSelectView } = props;
   const mailbox = useMailbox();
-  const { accounts } = mailbox;
   const [width, setWidth] = useSidebarWidth();
   const sections = useMemo(
     () =>
@@ -49,25 +47,24 @@ export function Sidebar(props: Props) {
         style={{ "--sidebar-width": `${width}px` } as CSSProperties}
       >
         <div className="sidebar__header" data-tauri-drag-region>
-          <div className="sidebar__account" data-tauri-drag-region>
-            <Avatar person={accounts[0]} size={22} />
-            <span className="sidebar__account-name">
-              {accounts.length > 1 ? "All accounts" : accounts[0].name || accounts[0].email}
-            </span>
-          </div>
-          <IconButton
-            icon={SquarePen}
-            iconSize={17}
-            label="New message (C)"
-            onClick={props.onCompose}
-          />
+          Nav Mail
+          <div className="sidebar__peek" />
         </div>
 
-        <nav className="sidebar__scroll">
+        <div className="sidebar__actions">
+          <button type="button" className="sidebar__compose" onClick={props.onCompose}>
+            <span className="sidebar-item__icon">
+              <SquarePen size={16} />
+            </span>
+            <span className="sidebar-item__name">New message</span>
+            <kbd>C</kbd>
+          </button>
           <SidebarItem icon={<Search size={16} />} name="Search" onClick={props.onSearch}>
             <kbd>{keyLabel("mod+k")}</kbd>
           </SidebarItem>
+        </div>
 
+        <nav className="sidebar__scroll">
           {sections.map((section) => (
             <section key={section.title}>
               <h2 className="sidebar__section">{section.title}</h2>
@@ -87,12 +84,8 @@ export function Sidebar(props: Props) {
         </nav>
 
         <div className="sidebar__footer">
-          <SyncStatusItem />
-          <SidebarItem
-            icon={<Settings size={16} />}
-            name="Settings"
-            onClick={props.onOpenSettings}
-          />
+          <SidebarAccount />
+          <IconButton icon={Settings} label="Settings" onClick={props.onOpenSettings} />
         </div>
         <SidebarResizer width={width} onResize={setWidth} />
       </aside>

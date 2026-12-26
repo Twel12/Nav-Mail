@@ -14,6 +14,25 @@
   border-left: 1px solid var(--border);
 }
 
+@media screen and (min-width: 761px) {
+  .app {
+    padding: 8px 8px 8px 0;
+    background: var(--bg-sidebar);
+  }
+
+  .app__main {
+    --titlebar: 4px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  .thread-list__header .thread-list__compose {
+    display: none;
+  }
+}
+
 @media (min-width: 761px) {
   .app--split .thread-list {
     flex: 0 0 clamp(260px, 38%, 440px);

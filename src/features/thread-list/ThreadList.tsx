@@ -151,6 +151,7 @@ export function ThreadList({
               icon={SquarePen}
               iconSize={17}
               label="New message (C)"
+              className="thread-list__compose"
               onClick={onCompose}
             />
           </>
