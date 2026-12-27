@@ -36,9 +36,28 @@ When you add an address on a domain Nav Mail doesn't know, it looks the mail ser
 
 See more, and play with a sample inbox, at [navmail.app](https://navmail.app).
 
-## Run it
+## Download
 
-Nav Mail is early and there are no downloads yet. To build it you need Node.js 24+, Rust and the [Tauri system dependencies](https://tauri.app/start/prerequisites/).
+Get the latest version from [Releases](https://github.com/Twel12/nav-mail/releases/latest).
+
+| System  | File                                                                                     |
+| ------- | ---------------------------------------------------------------------------------------- |
+| macOS   | `.dmg`, for Apple silicon and Intel                                                      |
+| Windows | `.exe`                                                                                   |
+| Linux   | `.deb` for Debian and Ubuntu, `.rpm` for Fedora, `.pkg.tar.zst` for Arch, or `.AppImage` |
+
+The builds aren't signed yet, so your system warns you the first time you open the app:
+
+- **macOS:** try to open it once, then go to System Settings → Privacy & Security and choose **Open Anyway**.
+- **Windows:** choose **More info**, then **Run anyway**.
+
+Google is still reviewing Nav Mail. Until it's approved, signing in to Gmail may show an "unverified app" warning, and only 100 people can sign in.
+
+On Fedora, use the `.rpm`. The AppImage can crash there when it draws emoji.
+
+## Build it yourself
+
+You need Node.js 24+, Rust and the [Tauri system dependencies](https://tauri.app/start/prerequisites/).
 
 ```sh
 npm install

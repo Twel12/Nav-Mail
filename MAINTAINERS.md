@@ -8,7 +8,7 @@
 
 - Review and merge pull requests
 - Triage issues: label them, ask for missing details, close duplicates
-- Make releases and share the builds
+- Make releases
 - Look after the repository secrets and the Google OAuth client
 - Handle security reports and enforce the [Code of Conduct](CODE_OF_CONDUCT.md)
 
@@ -23,20 +23,22 @@
 ## Releasing
 
 1. Merge the pull request that bumps the version, and check that CI on `main` is green.
-2. Run the **Build** workflow on `main`, from the Actions tab or with:
+2. Run the **Release** workflow on `main`, from the Actions tab or with:
 
    ```sh
-   gh workflow run build.yml --ref main
+   gh workflow run release.yml --ref main
    ```
 
-3. Download the artifacts: the macOS universal DMG, the Windows installer, and the Linux AppImage, `.deb`, `.rpm` and Arch package. They are kept for 7 days.
-4. Share the builds privately. They contain the Google OAuth client, so never attach them to a public GitHub release.
+3. It builds the macOS universal DMG, the Windows installer, and the Linux AppImage, `.deb`, `.rpm` and Arch package, then publishes them as a GitHub release tagged with the version. It stops if that version is already released.
+4. Download a build from the release and check that it opens and signs in to Gmail.
 
 ## Secrets
 
-The Build workflow reads `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the repository secrets. Nothing else uses them.
+The Release workflow reads `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the repository secrets. Nothing else uses them.
 
-If the client leaks, create a new client secret in the Google Cloud console, delete the old one, and update the repository secret. Builds made with the old secret stop signing in to Gmail.
+Every build contains the client, so anyone can read it from a release. Google doesn't treat a desktop app's client secret as confidential.
+
+If someone misuses the client, create a new client secret in the Google Cloud console, delete the old one, and update the repository secret. Builds made with the old secret stop signing in to Gmail.
 
 ## Becoming a maintainer
 
