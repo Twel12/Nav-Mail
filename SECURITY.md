@@ -29,4 +29,4 @@ Only the latest version gets security fixes.
 - Attachments saved without the operating system's download protections
 - Anything that lets one account read or send as another
 
-Builds made with the Build workflow contain the Google OAuth client on purpose. Desktop apps can't keep that client secret, which is why the builds are only shared privately.
+Release builds contain the Google OAuth client on purpose. Desktop apps can't keep that client secret, and Google doesn't treat it as confidential.
