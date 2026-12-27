@@ -12,9 +12,31 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 
 ## Setup
 
-Follow [Getting started](README.md#getting-started), then run the app with `npm run tauri dev` or `npm run dev`.
+You need Node.js 24+, Rust (stable) and the [Tauri system dependencies](https://tauri.app/start/prerequisites/) for your OS.
 
-`npm run dev` runs the interface in the browser on demo data, which is the quickest way to work on UI. Gmail needs your own OAuth client in `.env`; IMAP accounts work without one.
+```sh
+npm install
+npm run tauri dev   # desktop app
+npm run dev         # interface only, on demo data, at http://localhost:1420
+```
+
+`npm run dev` is the quickest way to work on UI. Gmail needs your own OAuth client, set up as below; IMAP accounts work without one.
+
+On Linux, prefer the package for your distribution over the AppImage: it uses the system's WebKit, which keeps up with newer fonts and graphics drivers. On Arch and its derivatives such as CachyOS, install the Arch package with `sudo pacman -U nav-mail-*.pkg.tar.zst`.
+
+On macOS, notifications only work in the built app, not under `tauri dev`. Run the app from a normal folder such as Applications, then allow Nav Mail in System Settings → Notifications.
+
+### Connecting Gmail
+
+Nav Mail talks to Gmail directly from your machine with your own Google OAuth client. Nothing goes through a server.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
+2. Under **Google Auth Platform**, set the audience to **External**, keep it in **Testing** and add your Gmail address as a test user.
+3. Under **Data access**, add the scopes `https://mail.google.com/` (reading, sending and hearing about new mail instantly over IMAP) and `https://www.googleapis.com/auth/gmail.settings.basic` (filters for blocking senders and sorting them into categories).
+4. Under **Clients**, create a client of type **Desktop app**.
+5. Copy `.env.example` to `.env` and fill in the client ID and secret, then restart `npm run tauri dev`.
+
+While the app is in Testing mode, Google asks you to sign in again every 7 days. To avoid that, or to skip the Google Cloud setup, add the account with a [Google app password](https://myaccount.google.com/apppasswords) instead: enter your Gmail address and choose **Use an app password instead**. It needs 2-Step Verification. Categories, filters and Gmail signatures only work with Google sign-in, and archived mail goes to an **Archive** label.
 
 ## Making a change
 
@@ -75,6 +97,53 @@ cargo test greenmail -- --ignored
 For UI changes, check them in the app as well as in tests, and add before and after screenshots to the pull request.
 
 Never commit `.env` or real OAuth credentials.
+
+## Project structure
+
+```
+src/
+  app/          App shell: layout, view state and keyboard shortcuts
+  components/   Shared UI primitives (Button, IconButton, Modal, Avatar, LabelTag)
+  features/
+    mailbox/          State, backend interface, selectors, thread actions and navigation
+    accounts/         Desktop backend (talks to the Rust side), IMAP sign-in and providers
+    gmail/            Gmail views
+    demo/             In-memory demo backend and data
+    onboarding/       Sign-in screen
+    sidebar/          Account, views, mailboxes and labels
+    thread-list/      Date-grouped inbox list
+    thread-view/      Reader, messages and reply box
+    editor/           Block editor with slash commands
+    composer/         New message dialog
+    command-palette/  ⌘K search and commands
+    search/           Search results bar, progress and status
+    settings/         Accounts, signatures, blocked senders and preferences
+    snooze/, later/   Snooze and scheduled-send pickers
+    categories/       Category picker
+    shortcuts/        Keyboard shortcut sheet
+    theme/            Light and dark mode
+  hooks/        Generic React hooks
+  lib/          Framework-free helpers
+  styles/       Design tokens, label colors and base styles
+  test/         Shared test fixtures
+src-tauri/src/
+  auth/           OAuth with PKCE, loopback redirect and keychain storage
+  gmail/          Gmail API client, message conversion, labels and filters
+  imap/           IMAP sync, folders, actions and the GreenMail end-to-end test
+  smtp.rs         Sending for IMAP accounts
+  remote.rs       Picks Gmail or IMAP for each account
+  background.rs   Sync loop, snoozes and scheduled sends
+  store.rs        SQLite cache
+  discover.rs     Mail server lookup for an address
+  changes.rs      Changes waiting to reach the server
+  search.rs       Full-text index over cached mail
+  reminders.rs    Reminders for mail nobody answered
+  commands.rs     Commands the frontend calls
+```
+
+Each feature folder owns its components, styles, logic and tests. Logic that can be pure lives in plain `.ts` modules next to the components that use it, so it can be unit tested without a DOM.
+
+The UI only talks to a `MailBackend` (`src/features/mailbox/backend.ts`). The desktop backend and the demo are its two implementations. On the Rust side each account is either Gmail or IMAP behind `remote.rs`, so the UI doesn't care which kind it is.
 
 ## Guidelines
 
