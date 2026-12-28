@@ -18,6 +18,7 @@ import { undoSendSeconds } from "@/features/mailbox/undoSend";
 import { useThreadNavigation } from "@/features/mailbox/useThreadNavigation";
 import { homeViewFor, personView, searchView } from "@/features/mailbox/views";
 import { Welcome } from "@/features/onboarding/Welcome";
+import { useAppSettings } from "@/features/settings/appSettings";
 import { Settings, type SettingsPage } from "@/features/settings/Settings";
 import { ShortcutSheet } from "@/features/shortcuts/ShortcutSheet";
 import { SnoozeContext } from "@/features/snooze/snoozeContext";
@@ -60,6 +61,7 @@ import "./App.css";
 export function App() {
   const mailbox = useMailbox();
   const { theme, choice, setChoice, toggleTheme } = useTheme();
+  useAppSettings();
   const { layout, setLayout, toggleLayout } = useLayout();
   const [view, setView] = useState<View>(mailbox.views[0]);
   const [beforeSearch, setBeforeSearch] = useState(view);

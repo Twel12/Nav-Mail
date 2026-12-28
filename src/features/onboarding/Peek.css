@@ -1,15 +1,8 @@
 .peek-card {
-  --girl: url("../../assets/peek-light.svg");
-  --girl-shut: url("../../assets/peek-light-shut.svg");
   display: flex;
   flex-direction: column;
   align-items: center;
   width: min(420px, 100%);
-}
-
-:root[data-theme="dark"] .peek-card {
-  --girl: url("../../assets/peek-dark.svg");
-  --girl-shut: url("../../assets/peek-dark-shut.svg");
 }
 
 .peek-card__girl {
@@ -18,6 +11,7 @@
   height: 87px;
   margin-bottom: -11px;
   background: var(--girl) no-repeat center / contain;
+  filter: var(--girl-outline);
   pointer-events: none;
 }
 
