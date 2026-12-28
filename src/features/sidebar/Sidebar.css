@@ -28,12 +28,9 @@
   z-index: 1;
   width: 64px;
   height: 44px;
-  background: url("../../assets/peek-light.svg") no-repeat center / contain;
+  background: var(--girl) no-repeat center / contain;
+  filter: var(--girl-outline);
   pointer-events: none;
-}
-
-:root[data-theme="dark"] .sidebar__peek {
-  background-image: url("../../assets/peek-dark.svg");
 }
 
 .sidebar__actions {

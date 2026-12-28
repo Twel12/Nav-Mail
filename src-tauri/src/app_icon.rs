@@ -19,8 +19,8 @@ mod unsupported {
 #[cfg(target_os = "macos")]
 mod macos {
     use objc2::{AllocAnyThread, MainThreadMarker};
-    use objc2_app_kit::{NSApplication, NSImage};
-    use objc2_foundation::NSData;
+    use objc2_app_kit::{NSApplication, NSImage, NSWorkspace, NSWorkspaceIconCreationOptions};
+    use objc2_foundation::{NSBundle, NSData};
     use tauri::AppHandle;
 
     use crate::{error::Result, settings::AppIcon};
@@ -34,6 +34,16 @@ mod macos {
             unsafe {
                 NSApplication::sharedApplication(main).setApplicationIconImage(image.as_deref())
             };
+            let bundle = NSBundle::mainBundle().bundlePath();
+            if bundle.to_string().ends_with(".app")
+                && !NSWorkspace::sharedWorkspace().setIcon_forFile_options(
+                    image.as_deref(),
+                    &bundle,
+                    NSWorkspaceIconCreationOptions::empty(),
+                )
+            {
+                eprintln!("could not change the icon of the app file");
+            }
         })?)
     }
 

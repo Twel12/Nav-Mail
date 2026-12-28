@@ -4,6 +4,10 @@
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   --font-mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 
+  --girl: url("../assets/girls/classic.svg");
+  --girl-shut: url("../assets/girls/classic-shut.svg");
+  --girl-outline: none;
+
   --bg: #ffffff;
   --bg-sidebar: #f8f8f7;
   --bg-popover: #ffffff;
@@ -52,6 +56,8 @@
 }
 
 :root[data-theme="dark"] {
+  --girl-outline: drop-shadow(0 0 0.8px rgba(255, 255, 255, 0.75));
+
   --bg: #191919;
   --bg-sidebar: #202020;
   --bg-popover: #252525;

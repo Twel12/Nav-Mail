@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { showGirl } from "./girl";
 
 export type NotificationSound = "subtle" | "chime" | "mail" | "system" | "off";
 
@@ -19,6 +20,11 @@ export function useAppSettings() {
   useEffect(() => {
     if (isTauri()) invoke<AppSettings>("get_settings").then(setSettings);
   }, []);
+
+  const icon = settings?.icon;
+  useEffect(() => {
+    if (icon) showGirl(icon);
+  }, [icon]);
 
   const update = (change: Partial<AppSettings>) => {
     if (!settings) return;

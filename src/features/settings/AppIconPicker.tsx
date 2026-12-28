@@ -34,8 +34,8 @@ export function AppIconPicker({ value, onChange }: Props) {
       <div className="settings__title">App icon</div>
       <div className="settings__detail">
         {isMac
-          ? "Shown in the Dock while Nav Mail is running."
-          : "Shown on the taskbar and in the tray while Nav Mail is running."}
+          ? "Shown in the Dock, in notifications and at the top of the sidebar."
+          : "Shown on the taskbar, in the tray and at the top of the sidebar."}
       </div>
       <div className="settings__icon-list" role="radiogroup" aria-label="App icon">
         {icons.map(([icon, name, image]) => (
